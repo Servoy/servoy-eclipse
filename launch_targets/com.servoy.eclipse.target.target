@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?pde version="3.8"?>
-<target includeMode="feature" name="eclipse_sources" sequenceNumber="61">
+<target includeMode="feature" name="eclipse_sources" sequenceNumber="62">
     <locations>    
         <location includeAllPlatforms="false" includeConfigurePhase="true" includeMode="planner" includeSource="true" type="InstallableUnit">
             <unit id="net.sourceforge.sqlexplorer.feature.feature.group" version="3.6.2"/>
@@ -573,13 +573,13 @@
                 <dependency>
                     <groupId>org.mockito</groupId>
                     <artifactId>mockito-core</artifactId>
-                    <version>5.24.0</version>
+                    <version>5.25.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>org.mockito</groupId>
                     <artifactId>mockito-junit-jupiter</artifactId>
-                    <version>5.24.0</version>
+                    <version>5.25.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
