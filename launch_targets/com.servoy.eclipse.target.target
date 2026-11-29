@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <?pde version="3.8"?>
-<target includeMode="feature" name="eclipse_sources" sequenceNumber="62">
+<target includeMode="feature" name="eclipse_sources" sequenceNumber="63">
     <locations>    
         <location includeAllPlatforms="false" includeConfigurePhase="true" includeMode="planner" includeSource="true" type="InstallableUnit">
             <unit id="net.sourceforge.sqlexplorer.feature.feature.group" version="3.6.2"/>
@@ -57,49 +57,49 @@
                 <dependency>
                     <groupId>com.auth0</groupId>
                     <artifactId>jwks-rsa</artifactId>
-                    <version>0.24.1</version>
+                    <version>0.24.2</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.cocoa.macosx.aarch64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.cocoa.macosx.x86_64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.gtk.linux.aarch64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.gtk.linux.x86_64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.win32.win32.aarch64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.win32.win32.x86_64</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium</artifactId>
-                    <version>150.0.3</version>
+                    <version>150.0.5</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -111,31 +111,31 @@
                 <dependency>
                     <groupId>com.fasterxml.jackson.core</groupId>
                     <artifactId>jackson-annotations</artifactId>
-                    <version>2.22</version>
+                    <version>2.23</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.core</groupId>
                     <artifactId>jackson-core</artifactId>
-                    <version>2.22.3</version>
+                    <version>2.23.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.core</groupId>
                     <artifactId>jackson-databind</artifactId>
-                    <version>2.22.3</version>
+                    <version>2.23.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.dataformat</groupId>
                     <artifactId>jackson-dataformat-xml</artifactId>
-                    <version>2.22.3</version>
+                    <version>2.23.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.dataformat</groupId>
                     <artifactId>jackson-dataformat-yaml</artifactId>
-                    <version>2.22.3</version>
+                    <version>2.23.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -279,25 +279,25 @@
                 <dependency>
                     <groupId>io.modelcontextprotocol.sdk</groupId>
                     <artifactId>mcp-core</artifactId>
-                    <version>2.0.1</version>
+                    <version>2.2.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>io.modelcontextprotocol.sdk</groupId>
                     <artifactId>mcp-json-jackson2</artifactId>
-                    <version>2.0.1</version>
+                    <version>2.2.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>io.projectreactor</groupId>
                     <artifactId>reactor-core</artifactId>
-                    <version>3.8.7</version>
+                    <version>3.9.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>io.smallrye</groupId>
                     <artifactId>jandex</artifactId>
-                    <version>3.6.0</version>
+                    <version>3.6.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -447,7 +447,7 @@
                 <dependency>
                     <groupId>org.apache.commons</groupId>
                     <artifactId>commons-lang3</artifactId>
-                    <version>3.21.0</version>
+                    <version>3.22.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -489,25 +489,25 @@
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcpg-jdk18on</artifactId>
-                    <version>1.86</version>
+                    <version>1.87</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcpkix-jdk18on</artifactId>
-                    <version>1.86</version>
+                    <version>1.87</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcprov-jdk18on</artifactId>
-                    <version>1.86</version>
+                    <version>1.87</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcutil-jdk18on</artifactId>
-                    <version>1.86</version>
+                    <version>1.87</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -561,7 +561,7 @@
                 <dependency>
                     <groupId>org.jsoup</groupId>
                     <artifactId>jsoup</artifactId>
-                    <version>1.23.2</version>
+                    <version>1.24.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -591,7 +591,7 @@
                 <dependency>
                     <groupId>org.owasp.encoder</groupId>
                     <artifactId>encoder</artifactId>
-                    <version>1.5.0</version>
+                    <version>1.6.0</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
