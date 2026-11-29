@@ -16,6 +16,9 @@
  */
 package com.servoy.eclipse.ui.property;
 
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.eclipse.jface.viewers.CellEditor;
 import org.eclipse.jface.viewers.ICellEditorValidator;
 import org.eclipse.jface.viewers.LabelProvider;
@@ -26,7 +29,6 @@ import org.eclipse.swt.widgets.Composite;
 import com.servoy.eclipse.ui.Messages;
 import com.servoy.eclipse.ui.editors.ColorCellEditor;
 import com.servoy.eclipse.ui.resource.ColorResource;
-import com.servoy.j2db.util.TreeBidiMap;
 import com.servoy.j2db.util.Utils;
 
 /**
@@ -42,28 +44,28 @@ public class ColorPropertyController extends PropertyDescriptorWithTooltip imple
 	public static final ColorLabelProvider COLOR_LABEL_PROVIDER = new ColorLabelProvider();
 	public static final ColorStringValidator COLOR_STRING_VALIDATOR = new ColorStringValidator();
 
-	private static final TreeBidiMap<String, String> colorsMap = new TreeBidiMap<String, String>();
-	static
-	{
-		// The 17 standard css colors
-		colorsMap.put("black", "#000000");
-		colorsMap.put("silver", "#c0c0c0");
-//		colorsMap.put("gray", "#808080");
-		colorsMap.put("grey", "#808080");
-		colorsMap.put("white", "#ffffff");
-		colorsMap.put("maroon", "#800000");
-		colorsMap.put("red", "#ff0000");
-		colorsMap.put("purple", "#800080");
-		colorsMap.put("fuchsia", "#ff00ff");
-		colorsMap.put("green", "#008000");
-		colorsMap.put("lime", "#00ff00");
-		colorsMap.put("olive", "#808000");
-		colorsMap.put("yellow", "#ffff00");
-		colorsMap.put("navy", "#000080");
-		colorsMap.put("blue", "#0000ff");
-		colorsMap.put("teal", "#008080");
-		colorsMap.put("aqua", "#00ffff");
-	}
+	// The 17 standard css colors, gray is mapped to grey in convertValue (both have the same hex value, and the map must be one-to-one)
+	private static final Map<String, String> COLOR_NAME_TO_HEX = Map.ofEntries( //
+		Map.entry("black", "#000000"), //
+		Map.entry("silver", "#c0c0c0"), //
+		Map.entry("grey", "#808080"), //
+		Map.entry("white", "#ffffff"), //
+		Map.entry("maroon", "#800000"), //
+		Map.entry("red", "#ff0000"), //
+		Map.entry("purple", "#800080"), //
+		Map.entry("fuchsia", "#ff00ff"), //
+		Map.entry("green", "#008000"), //
+		Map.entry("lime", "#00ff00"), //
+		Map.entry("olive", "#808000"), //
+		Map.entry("yellow", "#ffff00"), //
+		Map.entry("navy", "#000080"), //
+		Map.entry("blue", "#0000ff"), //
+		Map.entry("teal", "#008080"), //
+		Map.entry("aqua", "#00ffff"));
+
+	// the reverse lookup, hex value to color name; toUnmodifiableMap fails on a duplicate hex value
+	private static final Map<String, String> COLOR_HEX_TO_NAME = COLOR_NAME_TO_HEX.entrySet().stream()
+		.collect(Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
 
 	public ColorPropertyController(Object id, String displayName)
 	{
@@ -143,7 +145,7 @@ public class ColorPropertyController extends PropertyDescriptorWithTooltip imple
 		public java.awt.Color convertValue(Object id, String string)
 		{
 			if (string == null || string.trim().length() == 0) return null;
-			String hex = colorsMap.get("gray".equalsIgnoreCase(string) ? "grey" : string.toLowerCase());
+			String hex = COLOR_NAME_TO_HEX.get("gray".equalsIgnoreCase(string) ? "grey" : string.toLowerCase());
 			if (hex == null)
 			{
 				hex = string;
@@ -175,7 +177,7 @@ public class ColorPropertyController extends PropertyDescriptorWithTooltip imple
 				return Messages.LabelDefault;
 			}
 
-			String named = colorsMap.getKey(element);
+			String named = COLOR_HEX_TO_NAME.get(element);
 			if (named != null)
 			{
 				return Utils.stringInitCap(named);
