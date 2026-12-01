@@ -1338,6 +1338,10 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 						if (new File(file, "package.json").exists())
 						{
 							// this is already the package (root of node modules, like rxjs)
+							// only delete it if the root has the exact same version; a different (major) version in the root
+							// (for example css-select 7 pulled in by the angular build while cheerio-select needs css-select 5)
+							// would otherwise be resolved instead of the version that npm installed for the solution
+							if (!isSamePackageVersion(file, new File(rootNodeModules, file.getName()))) return;
 							try
 							{
 								Files.walkFileTree(file.toPath(), DeletePathVisitor.INSTANCE);
@@ -1352,7 +1356,8 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 							// sub dirs are the package, this is a group dir like angular/aggrid
 							SortedList<File> nestedResult = filterFunction.apply(file.listFiles(), new File(rootNodeModules, file.getName()).listFiles());
 							nestedResult.forEach(nested -> {
-								if (nested.isDirectory() && new File(nested, "package.json").exists())
+								if (nested.isDirectory() && new File(nested, "package.json").exists() &&
+									isSamePackageVersion(nested, new File(new File(rootNodeModules, file.getName()), nested.getName())))
 								{
 									try
 									{
@@ -1368,6 +1373,30 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 
 					}
 				});
+			}
+		}
+
+		/**
+		 * @return true if both package folders have a package.json with the same, non empty "version".
+		 */
+		private static boolean isSamePackageVersion(File projectPackage, File rootPackage)
+		{
+			String projectVersion = readPackageVersion(projectPackage);
+			return projectVersion != null && projectVersion.equals(readPackageVersion(rootPackage));
+		}
+
+		private static String readPackageVersion(File packageFolder)
+		{
+			File packageJson = new File(packageFolder, "package.json");
+			if (!packageJson.isFile()) return null;
+			try
+			{
+				String version = new JSONObject(Files.readString(packageJson.toPath(), java.nio.charset.StandardCharsets.UTF_8)).optString("version", "");
+				return version.isEmpty() ? null : version;
+			}
+			catch (IOException | JSONException e)
+			{
+				return null;
 			}
 		}
 
