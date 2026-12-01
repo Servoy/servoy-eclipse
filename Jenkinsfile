@@ -195,7 +195,8 @@ pipeline {
 
         stage('Integration Tests') {
             when {
-                expression { !params.WIPE_WORKSPACE }
+                // skipped when only the target platform is built (goals contains -Ptarget)
+                expression { !params.WIPE_WORKSPACE && !params.goals.contains('-Ptarget') }
             }
             steps {
                 wrap([$class: 'Xvfb', installationName: 'xvfb', autoDisplayName: true]) {
@@ -220,7 +221,8 @@ pipeline {
         // reports its own classes against it. -Pplugins: activating a profile deactivates the activeByDefault one.
         stage('Coverage Report') {
             when {
-                expression { !params.WIPE_WORKSPACE }
+                // skipped when only the target platform is built (goals contains -Ptarget)
+                expression { !params.WIPE_WORKSPACE && !params.goals.contains('-Ptarget') }
             }
             steps {
                 configFileProvider([
