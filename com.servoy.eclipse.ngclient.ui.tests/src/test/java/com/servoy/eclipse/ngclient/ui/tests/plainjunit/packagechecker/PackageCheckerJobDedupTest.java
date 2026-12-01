@@ -57,7 +57,11 @@ class PackageCheckerJobDedupTest {
 	}
 
 	private void pkg(String root, String path) throws IOException {
-		ProjectFiles.write(new File(tmp, root), "node_modules/" + path + "/package.json", "{}");
+		pkg(root, path, "1.0.0");
+	}
+
+	private void pkg(String root, String path, String version) throws IOException {
+		ProjectFiles.write(new File(tmp, root), "node_modules/" + path + "/package.json", "{\"version\":\"" + version + "\"}");
 		ProjectFiles.write(new File(tmp, root), "node_modules/" + path + "/index.js", "x");
 	}
 
@@ -92,6 +96,30 @@ class PackageCheckerJobDedupTest {
 		assertTrue(exists("proj", "@angular/animations"));
 		assertTrue(exists("proj", "@angular"), "the group folder itself stays");
 		assertTrue(exists("", "@angular/common"));
+	}
+
+	@Test
+	void aPackageWithADifferentVersionInTheRootIsKeptInTheSolution() throws IOException {
+		// css-select 5 is needed by cheerio-select in the solution, the root has css-select 7 (angular build)
+		pkg("proj", "css-select", "5.2.2");
+		pkg("", "css-select", "7.0.0");
+		pkg("proj", "@scope/a", "1.0.0");
+		pkg("", "@scope/a", "2.0.0");
+
+		PackageCheckerJob.dedupAgainstRootNodeModules(projectFolder, env.console());
+
+		assertTrue(exists("proj", "css-select"));
+		assertTrue(exists("proj", "@scope/a"));
+	}
+
+	@Test
+	void aPackageWithoutAVersionIsKeptInTheSolution() throws IOException {
+		ProjectFiles.write(projectFolder, "node_modules/noversion/package.json", "{}");
+		ProjectFiles.write(tmp, "node_modules/noversion/package.json", "{}");
+
+		PackageCheckerJob.dedupAgainstRootNodeModules(projectFolder, env.console());
+
+		assertTrue(exists("proj", "noversion"));
 	}
 
 	@Test
