@@ -37,7 +37,8 @@
 			<plugin>
 				<groupId>com.github.eirslett</groupId>
 				<artifactId>frontend-maven-plugin</artifactId>
-				<version>1.15.4</version>
+				<!-- 2.x is needed for pnpm 11+ (runs bin/pnpm.mjs instead of the removed bin/pnpm.cjs) -->
+				<version>2.0.2</version>
 				<executions>
 
 					<!-- 1. Install node and npm locally -->
@@ -53,15 +54,31 @@
 						</configuration>
 					</execution>
 
+					<!-- 1b. Install pnpm locally (npm stays installed for 'npm run' and 'npm pack' in the scripts) -->
+					<execution>
+						<id>install node and pnpm</id>
+						<phase>initialize</phase>
+						<goals>
+							<goal>install-node-and-pnpm</goal>
+						</goals>
+						<configuration>
+							<workingDirectory>node</workingDirectory>
+							<nodeVersion>v26.13.1</nodeVersion>
+							<pnpmVersion>12.22.0</pnpmVersion>
+						</configuration>
+					</execution>
+
+					<!-- 2. pnpm install: never frozen, a changed lockfile or local tarball is accepted instead of failing
+					     the build (pnpm defaults to a frozen lockfile when CI is set). node/pnpm-workspace.yaml sets the hoisted linker. -->
                     <execution>
-                        <id>npm install</id>
+                        <id>pnpm install</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>npm</goal>
+                            <goal>pnpm</goal>
                         </goals>
                         <configuration>
                             <workingDirectory>node</workingDirectory>
-                            <arguments>install</arguments>
+                            <arguments>install --no-frozen-lockfile --config.confirm-modules-purge=false</arguments>
                         </configuration>
                     </execution>
 
@@ -79,81 +96,86 @@
                     </execution>
                     
                     <execution>
-                        <id>install node and npm (defaults)</id>
+                        <id>install node and pnpm (defaults)</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>install-node-and-npm</goal>
+                            <goal>install-node-and-pnpm</goal>
                         </goals>
                         <configuration>
                             <workingDirectory>node/projects/servoydefault</workingDirectory>
                             <nodeVersion>v26.13.1</nodeVersion>
+                            <pnpmVersion>12.22.0</pnpmVersion>
                         </configuration>
                     </execution>
 
                     <execution>
-                        <id>install node and npm (dialogs)</id>
+                        <id>install node and pnpm (dialogs)</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>install-node-and-npm</goal>
+                            <goal>install-node-and-pnpm</goal>
                         </goals>
                         <configuration>
                             <workingDirectory>node/projects/dialogs</workingDirectory>
                             <nodeVersion>v26.13.1</nodeVersion>
+                            <pnpmVersion>12.22.0</pnpmVersion>
                         </configuration>
                     </execution>
 
                     <execution>
-                        <id>install node and npm (window)</id>
+                        <id>install node and pnpm (window)</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>install-node-and-npm</goal>
+                            <goal>install-node-and-pnpm</goal>
                         </goals>
                         <configuration>
                             <workingDirectory>node/projects/window</workingDirectory>
                             <nodeVersion>v26.13.1</nodeVersion>
+                            <pnpmVersion>12.22.0</pnpmVersion>
                         </configuration>
                     </execution>
 
-					<!-- run npm install over the projects -->
+					<!-- run pnpm install over the projects. Each is a standalone install (ignore-workspace: node/pnpm-workspace.yaml
+					     must not turn it into a root install) with the hoisted linker (real folders that vitest-ng-bootstrap-link.ts
+					     links into the root), without a lockfile (pnpm-lock.yaml is gitignored there anyway). -->
 					<execution>
-						<id>npm install servoydefault</id>
+						<id>pnpm install servoydefault</id>
 						<phase>initialize</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>pnpm</goal>
 						</goals>
 						<configuration>
 							<workingDirectory>node/projects/servoydefault</workingDirectory>
-							<!-- omit=peer: install only this project's own deps (ng-bootstrap, cdk, tinymce, ...)
+							<!-- auto-install-peers=false (npm's omit=peer): install only this project's own deps (ng-bootstrap, cdk, tinymce, ...)
 							     and NOT their Angular peers, so @angular/core is taken from the parent node/node_modules.
 							     Without this, a second @angular/core is installed here, causing INPUT_SIGNAL_BRAND
 							     mismatches when the servoydefault templates are AOT-compiled. -->
-							<arguments>install --omit=peer</arguments>
+							<arguments>install --ignore-workspace --no-frozen-lockfile --config.node-linker=hoisted --config.auto-install-peers=false --config.confirm-modules-purge=false</arguments>
 						</configuration>
 					</execution>
 
 					<execution>
-						<id>npm install dialogs</id>
+						<id>pnpm install dialogs</id>
 						<phase>initialize</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>pnpm</goal>
 						</goals>
 						<configuration>
 							<workingDirectory>node/projects/dialogs</workingDirectory>
-							<!-- omit=peer so @angular/* peers come from the parent node/node_modules, not a 2nd copy. -->
-							<arguments>install --omit=peer</arguments>
+							<!-- auto-install-peers=false so @angular/* peers come from the parent node/node_modules, not a 2nd copy. -->
+							<arguments>install --ignore-workspace --no-frozen-lockfile --config.node-linker=hoisted --config.auto-install-peers=false --config.confirm-modules-purge=false</arguments>
 						</configuration>
 					</execution>
 
                     <execution>
-                        <id>npm install window</id>
+                        <id>pnpm install window</id>
                         <phase>initialize</phase>
                         <goals>
-                            <goal>npm</goal>
+                            <goal>pnpm</goal>
                         </goals>
                         <configuration>
                             <workingDirectory>node/projects/window</workingDirectory>
-                            <!-- omit=peer so @angular/* peers come from the parent node/node_modules, not a 2nd copy. -->
-                            <arguments>install --omit=peer</arguments>
+                            <!-- auto-install-peers=false so @angular/* peers come from the parent node/node_modules, not a 2nd copy. -->
+                            <arguments>install --ignore-workspace --no-frozen-lockfile --config.node-linker=hoisted --config.auto-install-peers=false --config.confirm-modules-purge=false</arguments>
                         </configuration>
                     </execution>
 

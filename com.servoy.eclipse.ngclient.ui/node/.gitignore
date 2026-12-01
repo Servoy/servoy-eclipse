@@ -55,3 +55,5 @@ Thumbs.db
 /locales/
 /.eslintcache
 /pnpm-lock.yaml
+# the Maven build installs projects/* standalone with pnpm (no lockfile used), see pom.xml
+/projects/*/pnpm-lock.yaml
