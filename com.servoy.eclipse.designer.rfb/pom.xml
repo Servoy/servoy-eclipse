@@ -18,7 +18,8 @@
 			<plugin>
 				<groupId>com.github.eirslett</groupId>
 				<artifactId>frontend-maven-plugin</artifactId>
-				<version>1.15.4</version>
+				<!-- 2.x is needed for pnpm 11+ (runs bin/pnpm.mjs instead of the removed bin/pnpm.cjs) -->
+				<version>2.0.2</version>
 				<configuration>
 				  <workingDirectory>node</workingDirectory>
 				</configuration>
@@ -51,15 +52,31 @@
 						</configuration>
 					</execution>
 
-					<!-- 3. npm install -->
+					<!-- 2b. Install pnpm locally (npm stays installed for 'npm run' and npx) -->
 					<execution>
-						<id>npm install</id>
+						<id>install node and pnpm</id>
 						<phase>process-resources</phase>
 						<goals>
-							<goal>npm</goal>
+							<goal>install-node-and-pnpm</goal>
 						</goals>
 						<configuration>
 							<skipTests>${maven.test.skip}</skipTests>
+							<nodeVersion>v26.13.1</nodeVersion>
+							<pnpmVersion>12.22.0</pnpmVersion>
+						</configuration>
+					</execution>
+
+					<!-- 3. pnpm install: never frozen, so the freshly packed @servoy/* tarballs (new integrity every build)
+					     are accepted instead of failing the build (pnpm defaults to a frozen lockfile when CI is set) -->
+					<execution>
+						<id>pnpm install</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>pnpm</goal>
+						</goals>
+						<configuration>
+							<skipTests>${maven.test.skip}</skipTests>
+							<arguments>install --no-frozen-lockfile --config.confirm-modules-purge=false</arguments>
 						</configuration>
 					</execution>
 
