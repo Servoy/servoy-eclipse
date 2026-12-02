@@ -121,6 +121,12 @@ public final class WorkspaceMarkers implements AutoCloseable
 		platform.when(Platform::getExtensionRegistry).thenReturn(registry);
 	}
 
+	/** The static mock of {@link Platform} of this workspace, for tests that give it an extension registry or adapter manager (it is closed with this object). */
+	public MockedStatic<Platform> platform()
+	{
+		return platform;
+	}
+
 	/** An existing workspace file at the given path that records the markers created on it. */
 	public IFile file(String path)
 	{
