@@ -35,9 +35,6 @@ import org.eclipse.gef.editparts.LayerManager;
 import org.eclipse.swt.widgets.Display;
 
 import com.servoy.eclipse.core.elements.ElementFactory;
-import com.servoy.eclipse.designer.internal.core.FormImageNotifier;
-import com.servoy.eclipse.designer.internal.core.IImageNotifier;
-import com.servoy.eclipse.designer.internal.core.ImageFigureController;
 import com.servoy.eclipse.designer.util.BoundsImageFigure;
 import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -65,9 +62,6 @@ public class FormBorderGraphicalEditPart extends BaseGraphicalEditPart
 	public static final int BORDER_MARGIN = 10;
 
 	private final IApplication application;
-
-	protected ImageFigureController imageFigureController;
-	private FormImageNotifier borderImageNotifier;
 
 	private List<Handle> handles;
 
@@ -146,8 +140,6 @@ public class FormBorderGraphicalEditPart extends BaseGraphicalEditPart
 	protected IFigure createFigure()
 	{
 		BoundsImageFigure fig = new BoundsImageFigure();
-		imageFigureController = new ImageFigureController();
-		imageFigureController.setImageFigure(fig);
 		return updateFigure(fig);
 	}
 
@@ -198,7 +190,6 @@ public class FormBorderGraphicalEditPart extends BaseGraphicalEditPart
 	{
 		super.refreshVisuals();
 		updateFigure(getFigure());
-		imageFigureController.setImageNotifier(getFieldImageNotifier());
 	}
 
 	@Override
@@ -217,7 +208,6 @@ public class FormBorderGraphicalEditPart extends BaseGraphicalEditPart
 	public void activate()
 	{
 		super.activate();
-		imageFigureController.setImageNotifier(getFieldImageNotifier());
 		createHandles();
 		// scroll form so that border is shown, have to asyncExec because layout is not done yet.
 		Display.getCurrent().asyncExec(new Runnable()
@@ -232,21 +222,8 @@ public class FormBorderGraphicalEditPart extends BaseGraphicalEditPart
 	@Override
 	public void deactivate()
 	{
-		if (imageFigureController != null)
-		{
-			imageFigureController.deactivate();
-		}
 		removeHandles();
 		super.deactivate();
-	}
-
-	protected IImageNotifier getFieldImageNotifier()
-	{
-		if (borderImageNotifier == null)
-		{
-			borderImageNotifier = new FormImageNotifier(application, getModel().form);
-		}
-		return borderImageNotifier;
 	}
 
 	/**

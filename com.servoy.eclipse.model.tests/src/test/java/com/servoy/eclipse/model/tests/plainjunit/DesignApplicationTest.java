@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,22 +44,21 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IDebugClientHandler;
-import com.servoy.j2db.IDebugJ2DBClient;
+import com.servoy.j2db.IDebugNGClient;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Settings;
 
 /**
- * {@link DesignApplication}: the application the designers use. It runs on the debug smart client that the application server hands out (created
+ * {@link DesignApplication}: the application the designers use. It runs on the debug NG client that the application server hands out (created
  * once, when it is first needed) and forwards almost everything to it; what it decides itself is the solution and flattened solution (the editing
- * ones of the active project), the built in style for mobile solutions, and the settings based locale. The application server, the debug client
+ * ones of the active project), and the settings based locale. The application server, the debug client
  * and the model are mocks.
  */
 class DesignApplicationTest
 {
 	private IServoyModel model;
-	private IDebugJ2DBClient client;
+	private IDebugNGClient client;
 	private IApplicationServerSingleton server;
 	private DesignApplication application;
 
@@ -69,9 +67,9 @@ class DesignApplicationTest
 	{
 		model = ModelTestAccess.installMockServoyModel();
 		server = ModelTestAccess.installMockApplicationServer();
-		client = mock(IDebugJ2DBClient.class);
+		client = mock(IDebugNGClient.class);
 		IDebugClientHandler handler = mock(IDebugClientHandler.class);
-		when(handler.getDebugSmartClient()).thenReturn(client);
+		when(handler.getDebugNGClient()).thenReturn(client);
 		when(server.getDebugClientHandler()).thenReturn(handler);
 		application = new DesignApplication();
 	}
@@ -90,7 +88,7 @@ class DesignApplicationTest
 		application.getClientID();
 		application.getUserName();
 
-		verify(server.getDebugClientHandler(), times(1)).getDebugSmartClient();
+		verify(server.getDebugClientHandler(), times(1)).getDebugNGClient();
 	}
 
 	@Test
@@ -214,7 +212,7 @@ class DesignApplicationTest
 	}
 
 	@Test
-	@DisplayName("the design application describes itself, and has nothing to show in a window")
+	@DisplayName("the design application describes itself")
 	void ownAnswers()
 	{
 		assertAll(() -> assertEquals("Servoy Client", application.getApplicationName()), () -> assertEquals(IApplication.CLIENT, application.getApplicationType()),
@@ -222,15 +220,8 @@ class DesignApplicationTest
 			() -> assertTrue(application.haveRepositoryAccess()), () -> assertTrue(application.closeSolution(false, null)),
 			() -> assertEquals("function()", application.generateBrowserFunction("function()")),
 			() -> assertEquals(System.getProperty("os.name"), application.getClientOSName()),
-			() -> assertEquals(java.util.TimeZone.getDefault(), application.getTimeZone()), () -> assertNull(application.getMainApplicationFrame()),
-			() -> assertNull(application.getExportMenu()), () -> assertNull(application.getImportMenu()), () -> assertNull(application.getToolbarPanel()),
-			() -> assertNull(application.showI18NDialog("key", "nl")), () -> assertNull(application.showCalendar("dd", null)),
-			() -> assertNull(application.showColorChooser("red")), () -> assertNull(application.showFontChooser("Arial")),
-			() -> assertNull(application.getClipboardString()), () -> assertNull(application.getWindow("main")),
-			() -> assertEquals(0, application.getPaintTableImmediately()), () -> assertTrue(application.getRuntimeProperties().isEmpty()),
-			() -> assertTrue(application.isFormElementsEditableInFindMode()));
-		application.setFormElementsEditableInFindMode(false);
-		assertFalse(application.isFormElementsEditableInFindMode());
+			() -> assertEquals(java.util.TimeZone.getDefault(), application.getTimeZone()),
+			() -> assertTrue(application.getRuntimeProperties().isEmpty()));
 	}
 
 	@Test
@@ -252,51 +243,6 @@ class DesignApplicationTest
 		assertSame(solution, application.getSolution());
 		assertTrue(application.isSolutionLoaded());
 		assertSame(flattened, application.getFlattenedSolution());
-	}
-
-	@Test
-	@DisplayName("a mobile solution gets the built in mobile style once")
-	void mobileStyleIsInstalled()
-	{
-		FlattenedSolution flattened = mock(FlattenedSolution.class);
-		SolutionMetaData metaData = mock(SolutionMetaData.class);
-		when(metaData.getSolutionType()).thenReturn(SolutionMetaData.MOBILE);
-		when(flattened.getMainSolutionMetaData()).thenReturn(metaData);
-
-		DesignApplication.installServoyMobileInternalStyle(flattened);
-
-		verify(flattened).createStyle(eq("_servoy_mobile"), argThat((String css) -> css.contains("headertext.b") && css.contains("button.e") && css.contains("#262626")));
-		verify(flattened, never()).removeStyle("_servoy_mobile");
-	}
-
-	@Test
-	@DisplayName("a mobile solution that already has the style keeps it")
-	void mobileStyleIsNotInstalledTwice()
-	{
-		FlattenedSolution flattened = mock(FlattenedSolution.class);
-		SolutionMetaData metaData = mock(SolutionMetaData.class);
-		when(metaData.getSolutionType()).thenReturn(SolutionMetaData.MOBILE);
-		when(flattened.getMainSolutionMetaData()).thenReturn(metaData);
-		when(flattened.getStyle("_servoy_mobile")).thenReturn(mock(com.servoy.j2db.persistence.Style.class));
-
-		DesignApplication.installServoyMobileInternalStyle(flattened);
-
-		verify(flattened, never()).createStyle(eq("_servoy_mobile"), argThat((String css) -> true));
-	}
-
-	@Test
-	@DisplayName("a solution that is not mobile has the mobile style removed, no solution is left alone")
-	void mobileStyleIsRemovedForOtherSolutions()
-	{
-		FlattenedSolution flattened = mock(FlattenedSolution.class);
-		SolutionMetaData metaData = mock(SolutionMetaData.class);
-		when(metaData.getSolutionType()).thenReturn(SolutionMetaData.SOLUTION);
-		when(flattened.getMainSolutionMetaData()).thenReturn(metaData);
-
-		DesignApplication.installServoyMobileInternalStyle(flattened);
-		DesignApplication.installServoyMobileInternalStyle(null);
-
-		verify(flattened).removeStyle("_servoy_mobile");
 	}
 
 	@Test
@@ -346,12 +292,12 @@ class DesignApplicationTest
 	@DisplayName("the i18n column filters are those of the client when it keeps them")
 	void i18nFilters()
 	{
-		com.servoy.j2db.IMessagesCallback callback = mock(com.servoy.j2db.IMessagesCallback.class, org.mockito.Mockito.withSettings().extraInterfaces(IDebugJ2DBClient.class));
-		IDebugJ2DBClient messagesClient = (IDebugJ2DBClient)callback;
+		com.servoy.j2db.IMessagesCallback callback = mock(com.servoy.j2db.IMessagesCallback.class, org.mockito.Mockito.withSettings().extraInterfaces(IDebugNGClient.class));
+		IDebugNGClient messagesClient = (IDebugNGClient)callback;
 		when(callback.getI18NColumnNameFilter()).thenReturn("language");
 		when(callback.getI18NColumnValueFilter()).thenReturn(new String[] { "nl" });
 		IDebugClientHandler handler = mock(IDebugClientHandler.class);
-		when(handler.getDebugSmartClient()).thenReturn(messagesClient);
+		when(handler.getDebugNGClient()).thenReturn(messagesClient);
 		when(server.getDebugClientHandler()).thenReturn(handler);
 
 		DesignApplication other = new DesignApplication();

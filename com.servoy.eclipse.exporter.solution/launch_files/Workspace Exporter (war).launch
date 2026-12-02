@@ -429,7 +429,6 @@
         <setEntry value="servoy_ngclient.tests@default:false"/>
         <setEntry value="servoy_ngclient@default:default"/>
         <setEntry value="servoy_shared@default:default"/>
-        <setEntry value="servoy_smart_client@default:default"/>
     </setAttribute>
     <booleanAttribute key="show_selected_only" value="false"/>
     <stringAttribute key="templateConfig" value="D:\Temp\config.ini"/>

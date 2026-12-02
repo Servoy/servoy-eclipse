@@ -28,7 +28,6 @@ public class Messages extends NLS
 	private static final String BUNDLE_NAME = "com.servoy.eclipse.debug.scriptingconsole.messages";
 	public static String ScriptingConsole_activeClients;
 	public static String ScriptingConsole_headlessClientName;
-	public static String ScriptingConsole_smartClientName;
 	public static String ScriptingConsole_testClientsJobName;
 	public static String ScriptingConsole_webClientName;
 	public static String ScriptingConsole_ngClientName;

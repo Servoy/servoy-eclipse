@@ -32,7 +32,7 @@ File->Import->General->Existing projects into Workspace
 
 first import the root of rhino (should result in a org.eclipse.dltk.javascript.rhino project)
 
-then import direct sub dirs of the "servoy-client" dir (servoy_base, servoy_debug, servoy_doc,servoy_headless_client,servoy_ngclient,servoy_shared,servoy_smart_client) (don't include servoy_ngclient.tests or close that project)
+then import direct sub dirs of the "servoy-client" dir (servoy_base, servoy_debug, servoy_doc,servoy_headless_client,servoy_ngclient,servoy_shared) (don't include servoy_ngclient.tests or close that project)
 
 then import all the direct sub dirs of "servoy-eclipse"
 

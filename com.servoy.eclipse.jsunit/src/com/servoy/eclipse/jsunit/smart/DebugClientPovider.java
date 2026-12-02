@@ -30,10 +30,4 @@ public class DebugClientPovider implements IDebugClientPovider<DebugTestClient>
 		return null;
 	}
 
-	@Override
-	public boolean isSwingClient()
-	{
-		return true;
-	}
-
 }

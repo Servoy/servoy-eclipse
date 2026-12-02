@@ -22,6 +22,8 @@ import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
+import org.eclipse.swt.events.VerifyEvent;
+import org.eclipse.swt.events.VerifyListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -31,7 +33,6 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
-import com.servoy.eclipse.ui.dialogs.PageFormatDialog.NumberVerifyListener;
 import com.servoy.eclipse.ui.util.EditorUtil;
 import com.servoy.j2db.persistence.CSSPositionUtils;
 
@@ -251,5 +252,23 @@ public class CSSPositionDialog extends Dialog
 			value = "calc( " + calc1Text.getText() + calc1Combo.getText() + " " + signCombo.getText() + " " + calc2Text.getText() + calc2Combo.getText() + ")";
 		}
 		super.okPressed();
+	}
+
+	public static class NumberVerifyListener implements VerifyListener
+	{
+		public void verifyText(VerifyEvent e)
+		{
+			String string = e.text;
+			char[] chars = new char[string.length()];
+			string.getChars(0, chars.length, chars, 0);
+			for (char element : chars)
+			{
+				if (element != '.' && !('0' <= element && element <= '9'))
+				{
+					e.doit = false;
+					return;
+				}
+			}
+		}
 	}
 }

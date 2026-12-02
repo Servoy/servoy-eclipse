@@ -156,7 +156,6 @@ public class WarExporter
 		"servoy_ngclient_" + ClientVersion.getPureVersion() + "*.jar", //
 		"servoy_base_" + ClientVersion.getPureVersion() + "*.jar", //
 		"servoy_shared_" + ClientVersion.getPureVersion() + "*.jar", //
-		"servoy_smart_client_" + ClientVersion.getPureVersion() + "*.jar", //
 		"servoy_headless_client_" + ClientVersion.getPureVersion() + "*.jar", //
 		"servoy_mcp_" + ClientVersion.getPureVersion() + "*.jar", //
 		"j2db_log4j_" + ClientVersion.getPureVersion() + "*.jar", //

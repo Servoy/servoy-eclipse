@@ -34,12 +34,8 @@ import org.sablo.specification.WebLayoutSpecification;
 import org.sablo.specification.WebObjectFunctionDefinition;
 import org.sablo.specification.WebObjectSpecification;
 
-import com.servoy.base.persistence.IMobileProperties;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
-import com.servoy.eclipse.designer.mobile.property.MobileComponentWithTitlePropertySource;
-import com.servoy.eclipse.designer.mobile.property.MobileListPropertySource;
-import com.servoy.eclipse.designer.mobile.property.MobilePersistPropertySource;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -51,7 +47,6 @@ import com.servoy.eclipse.ui.property.ComplexProperty;
 import com.servoy.eclipse.ui.property.DimensionPropertySource;
 import com.servoy.eclipse.ui.property.IModelSavePropertySource;
 import com.servoy.eclipse.ui.property.IPropertyHandler;
-import com.servoy.eclipse.ui.property.MobileListModel;
 import com.servoy.eclipse.ui.property.PDPropertySource;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
@@ -74,7 +69,6 @@ import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Menu;
 import com.servoy.j2db.persistence.MenuItem;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StringResource;
 import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.WebComponent;
@@ -88,7 +82,7 @@ import com.servoy.j2db.util.PersistHelper;
  */
 public class DesignerPropertyAdapterFactory implements IAdapterFactory
 {
-	private static Class[] ADAPTERS = new Class[] { IPropertySource.class, IPersist.class, IResource.class, FormElementGroup.class, MobileListModel.class, Openable.class };
+	private static Class[] ADAPTERS = new Class[] { IPropertySource.class, IPersist.class, IResource.class, FormElementGroup.class, Openable.class };
 
 	public Class[] getAdapterList()
 	{
@@ -97,11 +91,6 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 
 	public Object getAdapter(Object obj, Class key)
 	{
-		if (obj instanceof MobileListModel && key == IPropertySource.class)
-		{
-			MobileListModel model = getEditingMobileListModel((MobileListModel)obj);
-			return MobileListPropertySource.getMobileListPropertySource(model, model.form);
-		}
 		if (obj instanceof Dimension && key == IPropertySource.class)
 		{
 			return new DimensionPropertySource(new ComplexProperty<Dimension>((Dimension)obj), null);
@@ -142,19 +131,6 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 					realObject = ((Object[])realObject)[0];
 				}
 
-				if (key == MobileListModel.class)
-				{
-					if (realObject instanceof MobileListModel)
-					{
-						return getEditingMobileListModel((MobileListModel)realObject);
-					}
-					return null;
-				}
-				if (realObject instanceof MobileListModel && key == IPropertySource.class)
-				{
-					MobileListModel model = getEditingMobileListModel((MobileListModel)realObject);
-					return new RetargetToEditorPersistProperties(MobileListPropertySource.getMobileListPropertySource(model, model.form));
-				}
 				if (realObject instanceof FormElementGroup && key == FormElementGroup.class)
 				{
 					return getEditingFormElementGroup((FormElementGroup)realObject);
@@ -207,15 +183,6 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 				if (key == FormElementGroup.class)
 				{
 					return getEditingFormElementGroup((FormElementGroup)model);
-				}
-				return null;
-			}
-
-			if (model instanceof MobileListModel)
-			{
-				if (key == IPropertySource.class)
-				{
-					return MobileListPropertySource.getMobileListPropertySource(getEditingMobileListModel((MobileListModel)model), contextForm);
 				}
 				return null;
 			}
@@ -400,23 +367,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 
 				if (persistProperties == null)
 				{
-					Form form = (Form)persistContext.getContext().getAncestor(IRepository.FORMS);
-					boolean mobile = form != null && form.getCustomMobileProperty(IMobileProperties.MOBILE_FORM.propertyName) != null;
-					if (!mobile)
-					{
-						Solution solution = (Solution)persistContext.getContext().getAncestor(IRepository.SOLUTIONS);
-						mobile = solution != null && solution.getSolutionType() == SolutionMetaData.MOBILE;
-					}
-					if (mobile)
-					{
-						// mobile form or mobile solution
-						persistProperties = new MobilePersistPropertySource(persistContext, false);
-					}
-					else
-					{
-						// regular
-						persistProperties = new PersistPropertySource(persistContext, false);
-					}
+					persistProperties = new PersistPropertySource(persistContext, false);
 				}
 
 				if (autoSave)
@@ -468,17 +419,6 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 			AbstractRepository.searchPersist(servoyProject.getEditingSolution(), group.getParent()));
 	}
 
-	private static MobileListModel getEditingMobileListModel(MobileListModel model)
-	{
-		if (model == null)
-		{
-			return null;
-		}
-
-		return new MobileListModel(getEditingPersist(model.form), getEditingPersist(model.component), getEditingPersist(model.header),
-			getEditingPersist(model.button), getEditingPersist(model.subtext), getEditingPersist(model.countBubble), getEditingPersist(model.image));
-	}
-
 	private static <T extends IPersist> T getEditingPersist(T persist)
 	{
 		if (persist == null)
@@ -512,8 +452,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 	{
 		Form form = group.getParent();
 		FormElementGroup editingGroup = getEditingFormElementGroup(group);
-		boolean mobile = form != null && form.getCustomMobileProperty(IMobileProperties.MOBILE_FORM.propertyName) != null;
-		return mobile ? new MobileComponentWithTitlePropertySource(editingGroup, context) : new FormElementGroupPropertySource(editingGroup, context);
+		return new FormElementGroupPropertySource(editingGroup, context);
 	}
 
 	/**

@@ -779,7 +779,6 @@
         <setEntry value="servoy_ngclient.tests@default:false"/>
         <setEntry value="servoy_ngclient@default:default"/>
         <setEntry value="servoy_shared@default:default"/>
-        <setEntry value="servoy_smart_client@default:default"/>
         <setEntry value="servoyextra@default:default"/>
         <setEntry value="smartdocumenteditor@default:default"/>
         <setEntry value="svycanvas@default:default"/>

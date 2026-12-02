@@ -45,7 +45,6 @@ import org.eclipse.swt.widgets.Text;
 import org.osgi.service.prefs.BackingStoreException;
 
 import com.servoy.eclipse.core.Activator;
-import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.dialogs.I18NServerTableDialog;
@@ -415,8 +414,6 @@ public class I18NConfigurationBlock extends AbstractConfigurationBlock
 		if (defaultI18NTable.getText().equals(SELECTION_NONE)) settings.put(DEFAULT_MESSAGES_TABLE, "");
 		else settings.put(DEFAULT_MESSAGES_TABLE, defaultI18NTable.getText());
 		Locale.setDefault(newLocale);
-		// refresh the i18n messages from the design client so that the visual designer will use new messages if changed
-		Activator.getDefault().getDesignClient().refreshI18NMessages();
 	}
 
 	private class LocaleSorter implements Comparator<Locale>

@@ -22,9 +22,6 @@ import org.eclipse.draw2d.IFigure;
 import org.eclipse.draw2d.ImageFigure;
 import org.eclipse.draw2d.geometry.Rectangle;
 
-import com.servoy.eclipse.designer.internal.core.IImageNotifier;
-import com.servoy.eclipse.designer.internal.core.ImageFigureController;
-import com.servoy.eclipse.designer.internal.core.PartImageNotifier;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.Part;
@@ -41,9 +38,6 @@ public class FormPartpanelGraphicalEditPart extends BaseGraphicalEditPart
 {
 	private final IApplication application;
 
-	protected ImageFigureController imageFigureController;
-	private PartImageNotifier partImageNotifier;
-
 	public FormPartpanelGraphicalEditPart(IApplication application, PartpanelModel model)
 	{
 		this.application = application;
@@ -59,8 +53,6 @@ public class FormPartpanelGraphicalEditPart extends BaseGraphicalEditPart
 	protected IFigure createFigure()
 	{
 		ImageFigure fig = new ImageFigure();
-		imageFigureController = new ImageFigureController();
-		imageFigureController.setImageFigure(fig);
 		return updateFigure(fig);
 	}
 
@@ -78,7 +70,6 @@ public class FormPartpanelGraphicalEditPart extends BaseGraphicalEditPart
 	{
 		super.refreshVisuals();
 		updateFigure(getFigure());
-		imageFigureController.setImageNotifier(getFieldImageNotifier());
 	}
 
 	@Override
@@ -91,32 +82,6 @@ public class FormPartpanelGraphicalEditPart extends BaseGraphicalEditPart
 	public PartpanelModel getModel()
 	{
 		return (PartpanelModel)super.getModel();
-	}
-
-	@Override
-	public void activate()
-	{
-		super.activate();
-		imageFigureController.setImageNotifier(getFieldImageNotifier());
-	}
-
-	@Override
-	public void deactivate()
-	{
-		if (imageFigureController != null)
-		{
-			imageFigureController.deactivate();
-		}
-		super.deactivate();
-	}
-
-	protected IImageNotifier getFieldImageNotifier()
-	{
-		if (partImageNotifier == null)
-		{
-			partImageNotifier = new PartImageNotifier(application, getModel().part, getModel().context);
-		}
-		return partImageNotifier;
 	}
 
 	/**

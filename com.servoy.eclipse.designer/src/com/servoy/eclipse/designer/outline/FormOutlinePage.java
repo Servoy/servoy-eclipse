@@ -55,10 +55,8 @@ import org.eclipse.ui.actions.ActionFactory;
 import org.eclipse.ui.part.IPageSite;
 import org.eclipse.ui.views.contentoutline.ContentOutlinePage;
 
-import com.servoy.base.persistence.IMobileProperties;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.UIUtils;
-import com.servoy.eclipse.designer.editor.mobile.editparts.MobileListGraphicalEditPart;
 import com.servoy.eclipse.designer.editor.rfb.actions.handlers.ChangeParentCommand;
 import com.servoy.eclipse.designer.util.DesignerUtil;
 import com.servoy.eclipse.dnd.FormElementTransfer;
@@ -67,7 +65,6 @@ import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.model.util.WebFormComponentChildType;
 import com.servoy.eclipse.ui.labelproviders.DelegatingDecoratingStyledCellLabelProvider;
 import com.servoy.eclipse.ui.labelproviders.FormContextDelegateLabelProvider;
-import com.servoy.eclipse.ui.property.MobileListModel;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.util.ElementUtil;
 import com.servoy.j2db.FlattenedSolution;
@@ -120,12 +117,10 @@ public class FormOutlinePage extends ContentOutlinePage implements ISelectionLis
 	public void createControl(Composite parent)
 	{
 		super.createControl(parent);
-		boolean mobile = form != null && form.getCustomMobileProperty(IMobileProperties.MOBILE_FORM.propertyName) != null;
-
 		ColumnViewerToolTipSupport.enableFor(getTreeViewer());
-		getTreeViewer().setContentProvider(mobile ? new MobileFormOutlineContentProvider(form) : new FormOutlineContentProvider(form));
+		getTreeViewer().setContentProvider(new FormOutlineContentProvider(form));
 		getTreeViewer().setLabelProvider(new DelegatingDecoratingStyledCellLabelProvider(new FormContextDelegateLabelProvider(
-			mobile ? MobileFormOutlineLabelprovider.MOBILE_FORM_OUTLINE_LABEL_PROVIDER_INSTANCE : FormOutlineLabelprovider.FORM_OUTLINE_LABEL_PROVIDER_INSTANCE,
+			FormOutlineLabelprovider.FORM_OUTLINE_LABEL_PROVIDER_INSTANCE,
 			form)));
 		getTreeViewer().setInput(form);
 
@@ -476,13 +471,6 @@ public class FormOutlinePage extends ContentOutlinePage implements ISelectionLis
 				{
 					FormElementGroup formElementGroup = Platform.getAdapterManager().getAdapter(selectionObject, FormElementGroup.class);
 					if (formElementGroup != null) selectionPath.add(formElementGroup);
-					else
-					{
-						MobileListModel mobileListModel = Platform.getAdapterManager().getAdapter(selectionObject, MobileListModel.class);
-						if (mobileListModel == null && selectionObject instanceof MobileListGraphicalEditPart)
-							mobileListModel = ((MobileListGraphicalEditPart)selectionObject).getModel();
-						if (mobileListModel != null) selectionPath.add(mobileListModel);
-					}
 				}
 			}
 			if (selectionPath.size() > 0)

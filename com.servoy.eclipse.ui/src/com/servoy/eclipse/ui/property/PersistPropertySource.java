@@ -16,7 +16,6 @@
  */
 package com.servoy.eclipse.ui.property;
 
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Point;
@@ -89,7 +88,6 @@ import org.sablo.specification.property.types.ValuesPropertyType;
 import com.servoy.base.persistence.IMobileProperties;
 import com.servoy.base.util.DataSourceUtilsBase;
 import com.servoy.eclipse.core.Activator;
-import com.servoy.eclipse.core.DesignComponentFactory;
 import com.servoy.eclipse.core.IActiveProjectListener;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.repository.I18NMessagesUtil;
@@ -240,7 +238,6 @@ import com.servoy.j2db.server.ngclient.property.types.TagStringPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.ValueListPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.ValuelistConfigPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.VariantPropertyType;
-import com.servoy.j2db.smart.dataui.InvisibleBean;
 import com.servoy.j2db.util.ComponentFactoryHelper;
 import com.servoy.j2db.util.DataSourceUtils;
 import com.servoy.j2db.util.Debug;
@@ -634,22 +631,7 @@ public class PersistPropertySource implements ISetterAwarePropertySource, IPrope
 	 */
 	protected Object getValueObject(FlattenedSolution flattenedEditingSolution, Form form)
 	{
-		Object valueObject = null;
-		if (persistContext.getPersist() instanceof Bean) //step into the bean instance
-		{
-			valueObject = DesignComponentFactory.getBeanDesignInstance(Activator.getDefault().getDesignClient(), flattenedEditingSolution,
-				(Bean)persistContext.getPersist(), form);
-			if (valueObject instanceof InvisibleBean) //step into the invisible bean instance
-			{
-				valueObject = ((InvisibleBean)valueObject).getDelegate();
-			}
-		}
-		else
-		{
-			valueObject = persistContext.getPersist();
-		}
-
-		return valueObject;
+		return persistContext.getPersist();
 	}
 
 	protected IPropertyHandler[] createPropertyHandlers(Object valueObject)
@@ -2585,17 +2567,6 @@ public class PersistPropertySource implements ISetterAwarePropertySource, IPrope
 					catch (RepositoryException e)
 					{
 						ServoyLog.logError(e);
-					}
-				}
-
-				if (persistContext.getPersist() instanceof Bean && "size".equals(id))
-				{
-					// size, location and name are set on persist, not on bean instance
-					Object beanDesignInstance = ModelUtils.getEditingFlattenedSolution(persistContext.getPersist()).getBeanDesignInstance(
-						(Bean)persistContext.getPersist());
-					if (beanDesignInstance instanceof Component)
-					{
-						((Component)beanDesignInstance).setSize((Dimension)getPersistPropertyValue(id));
 					}
 				}
 			}

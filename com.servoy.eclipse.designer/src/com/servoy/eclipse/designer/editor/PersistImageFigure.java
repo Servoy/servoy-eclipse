@@ -25,9 +25,6 @@ import org.eclipse.draw2d.geometry.Point;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 
-import com.servoy.eclipse.designer.internal.core.IImageNotifier;
-import com.servoy.eclipse.designer.internal.core.ImageFigureController;
-import com.servoy.eclipse.designer.internal.core.PersistImageNotifier;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
 import com.servoy.eclipse.ui.resource.FontResource;
 import com.servoy.j2db.IApplication;
@@ -42,40 +39,16 @@ import com.servoy.j2db.persistence.IPersist;
  */
 public class PersistImageFigure extends ImageFigure
 {
-	private final IApplication application;
 	private final IPersist persist;
-	private final Form form;
-
-	private final ImageFigureController imageFigureController;
-	private IImageNotifier persistImageNotifier;
-
 
 	public PersistImageFigure(IApplication application, IPersist persist, Form form)
 	{
-		this.application = application;
 		this.persist = persist;
-		this.form = form;
-		imageFigureController = new ImageFigureController();
-		imageFigureController.setImageFigure(this);
 	}
 
 	public IPersist getPersist()
 	{
 		return persist;
-	}
-
-	protected IImageNotifier getFieldImageNotifier()
-	{
-		if (persistImageNotifier == null)
-		{
-			persistImageNotifier = createImageNotifier();
-		}
-		return persistImageNotifier;
-	}
-
-	protected IImageNotifier createImageNotifier()
-	{
-		return new PersistImageNotifier(application, persist, form, this);
 	}
 
 	protected Font createDrawnameFont()
@@ -103,19 +76,6 @@ public class PersistImageFigure extends ImageFigure
 			{
 				graphics.setFont(saveFont);
 			}
-		}
-	}
-
-	public void refresh()
-	{
-		imageFigureController.setImageNotifier(getFieldImageNotifier());
-	}
-
-	public void deactivate()
-	{
-		if (imageFigureController != null)
-		{
-			imageFigureController.deactivate();
 		}
 	}
 }

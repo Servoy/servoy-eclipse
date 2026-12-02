@@ -62,7 +62,6 @@ import com.servoy.eclipse.ui.property.BorderPropertyController;
 import com.servoy.eclipse.ui.property.BorderPropertyController.BorderType;
 import com.servoy.eclipse.ui.property.ComplexProperty;
 import com.servoy.eclipse.ui.property.PersistPropertyHandler;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.persistence.Field;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IContentSpecConstants;
@@ -595,19 +594,6 @@ public class VisualFormEditorPaletteFactory extends BaseVisualFormEditorPaletteF
 		{
 			public Dimension getSize()
 			{
-				try
-				{
-					java.awt.Dimension prefferredSize = ElementFactory.getBeanPrefferredSize(
-						ComponentFactory.getBeanInstanceFromXML(com.servoy.eclipse.core.Activator.getDefault().getDesignClient(), beanClassName, null));
-					if (prefferredSize != null)
-					{
-						return new Dimension(prefferredSize.width, prefferredSize.height);
-					}
-				}
-				catch (Exception e)
-				{
-					ServoyLog.logError("Could not instantiate bean " + beanClassName, e);
-				}
 				return new Dimension(80, 80);
 			}
 		});

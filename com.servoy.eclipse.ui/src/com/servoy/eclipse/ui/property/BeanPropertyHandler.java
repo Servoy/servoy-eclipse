@@ -17,14 +17,10 @@
 
 package com.servoy.eclipse.ui.property;
 
-import java.awt.Component;
-import java.awt.Dimension;
-
 import org.eclipse.ui.views.properties.IPropertySource;
 import org.sablo.specification.PropertyDescription;
 import org.sablo.specification.PropertyDescriptionBuilder;
 
-import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.persistence.Bean;
 import com.servoy.j2db.server.ngclient.property.types.TagStringPropertyType;
@@ -58,19 +54,7 @@ public class BeanPropertyHandler extends BasePropertyHandler
 	{
 		super.setValue(obj, value, persistContext);
 
-		if (obj instanceof Bean)
-		{
-			// size, location and name are set on persist, not on bean instance
-			if ("size".equals(propertyDescriptor.getName()) && (value == null || value instanceof Dimension))
-			{
-				Object beanDesignInstance = ModelUtils.getEditingFlattenedSolution((Bean)obj).getBeanDesignInstance((Bean)obj);
-				if (beanDesignInstance instanceof Component)
-				{
-					((Component)beanDesignInstance).setSize((Dimension)value);
-				}
-			}
-		}
-		else
+		if (!(obj instanceof Bean))
 		{
 			// obj is bean instance
 			if (persistContext != null && persistContext.getPersist() instanceof Bean) // null for subproperties

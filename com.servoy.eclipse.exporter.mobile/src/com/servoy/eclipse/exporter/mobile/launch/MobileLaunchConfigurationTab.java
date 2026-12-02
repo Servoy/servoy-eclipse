@@ -396,7 +396,7 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 
 	protected String getDefaultApplicationURL()
 	{
-		return StartMobileClientHandler.getDefaultApplicationURL(false);
+		return StartMobileClientHandler.getDefaultApplicationURL();
 	}
 
 	@Override

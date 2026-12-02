@@ -15,27 +15,24 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.editor.mobile.commands;
+package com.servoy.eclipse.designer.editor.commands;
 
 import org.eclipse.gef.commands.Command;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.swt.widgets.Display;
 
-import com.servoy.eclipse.designer.editor.commands.ISupportModels;
-import com.servoy.eclipse.designer.editor.commands.RefreshingCommand;
-
 /**
- * Wrapper for commands, set the selection after execute.
+ * Wrapper for commands, set the selection (of an {@link ISelectionProvider}) after execute.
  *
  * @author rgansevles
  *
  */
-public class SelectModelsCommandWrapper extends RefreshingCommand<Command>
+public class SelectionProviderModelsCommandWrapper extends RefreshingCommand<Command>
 {
 	private final ISelectionProvider selectionProvider;
 
-	public SelectModelsCommandWrapper(ISelectionProvider selectionProvider, Command command)
+	public SelectionProviderModelsCommandWrapper(ISelectionProvider selectionProvider, Command command)
 	{
 		super(command);
 		this.selectionProvider = selectionProvider;

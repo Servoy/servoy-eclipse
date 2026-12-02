@@ -18,7 +18,6 @@
 package com.servoy.eclipse.model.mobile.exporter;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -59,7 +58,6 @@ import org.sablo.specification.WebObjectSpecification;
 import org.sablo.specification.WebServiceSpecProvider;
 import org.sablo.websocket.utils.JSONUtils.EmbeddableJSONWriter;
 
-import com.servoy.base.nongwt.test.LineMapper;
 import com.servoy.base.persistence.constants.IComponentConstants;
 import com.servoy.base.persistence.constants.IValueListConstants;
 import com.servoy.base.util.I18NProvider;
@@ -70,8 +68,6 @@ import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.repository.EclipseMessages;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
-import com.servoy.eclipse.model.test.SolutionJSUnitSuiteCodeBuilder;
-import com.servoy.eclipse.model.test.TestTarget;
 import com.servoy.eclipse.model.util.IValueFilter;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.model.war.exporter.ITiNGExportModel;
@@ -127,18 +123,12 @@ import com.servoy.j2db.util.Utils;
 public class MobileExporter
 {
 
-	public static final String TEST_WAR_SUFFIX = "_TEST"; // do not change this; or if you do update Jenkins scripts both in R&D Jenkins and on "Building a Software Factory" wiki page
-
 	public static final int DEFAULT_SYNC_TIMEOUT = 30;
 
 	private static final String RELATIVE_TEMPLATE_PATH = "resources/solution.js";
 	private static final String RELATIVE_WAR_PATH = "resources/servoy_mobile.war";
 	private static final String HTML_FILE = "servoy_mobile.html";
 	private static final String MOBILE_MODULE_NAME = "mobileclient";
-
-	private static final String RELATIVE_TEST_WAR_PATH = "resources/servoy_mobile_jsunit.war";
-	private static final String HTML_TEST_FILE = "servoy_mobile_jsunit.html";
-	private static final String MOBILE_TEST_MODULE_NAME = "mobiletestclient";
 
 	private static final String FORM_LOOP_START = "${loop_forms}";
 	private static final String FORM_LOOP_END = "${endloop_forms}";
@@ -167,8 +157,6 @@ public class MobileExporter
 	private static final String JQUERY_MOBILE_THEME_FILE = "jquery.mobile.theme.css";
 	private static final String JQUERY_MOBILE_ICONS_FILE = "jquery.mobile.icons.css";
 
-	// this constant is also defined in testing.js inside servoy_mobile_testing and TestSuiteController.java; please update those as well if you change the value
-	private static final String SCOPE_NAME_SEPARATOR = "_sNS_";
 
 	private File outputFolder;
 	private String serverURL;
@@ -177,11 +165,8 @@ public class MobileExporter
 	private int timeout = DEFAULT_SYNC_TIMEOUT;
 	private File configFile = null;
 	private boolean skipConnect = false;
-	private boolean useTestWar = false;
-	private String testSuiteCode;
 
 	private FlattenedSolution fs;
-	private LineMapper lineMapper;
 
 	private List<String> mediaOrder;
 
@@ -281,7 +266,7 @@ public class MobileExporter
 					isJqueryThemeOverwriten = true;
 				}
 
-				String mediaOutputFolder = isThemeCSS ? (useTestWar ? MOBILE_TEST_MODULE_NAME : MOBILE_MODULE_NAME) : "media";
+				String mediaOutputFolder = isThemeCSS ? MOBILE_MODULE_NAME : "media";
 				addZipEntry(mediaOutputFolder + "/" + media.getName(), zos, new ByteArrayInputStream(content)); //$NON-NLS-1$
 				if (outputFolder != null)
 				{
@@ -607,7 +592,7 @@ public class MobileExporter
 		if (flattenedSolution != null)
 		{
 			String template = Utils.getTXTFileContent(getClass().getResourceAsStream(RELATIVE_TEMPLATE_PATH), Charset.forName("UTF8"));
-			ScriptStringBuilder builder = new ScriptStringBuilder(useTestWar); // when creating test war code we need to map line numbers so as to show correct stacks for failures/errors
+			ScriptStringBuilder builder = new ScriptStringBuilder(false);
 
 			int formsLoopStartIndex = template.indexOf(FORM_LOOP_START);
 			int formsLoopEndIndex = template.indexOf(FORM_LOOP_END);
@@ -655,7 +640,6 @@ public class MobileExporter
 
 	public File doExport(boolean exportAsZip, IProgressMonitor monitor) throws IOException
 	{
-		lineMapper = useTestWar ? new LineMapper() : null;
 		// first generate the dist TiNG folder:
 		File tmpWarDir = createTempDir();
 		Activator.getDefault().exportNG2ToWar(new ING2WarExportModel()
@@ -769,14 +753,14 @@ public class MobileExporter
 		}
 
 		File exportedFile = null;
-		InputStream is = this.getClass().getResourceAsStream(useTestWar ? RELATIVE_TEST_WAR_PATH : RELATIVE_WAR_PATH);
+		InputStream is = this.getClass().getResourceAsStream(RELATIVE_WAR_PATH);
 		if (is != null)
 		{
-			String moduleName = useTestWar ? MOBILE_TEST_MODULE_NAME : MOBILE_MODULE_NAME;
-			String htmlFile = useTestWar ? HTML_TEST_FILE : HTML_FILE;
+			String moduleName = MOBILE_MODULE_NAME;
+			String htmlFile = HTML_FILE;
 			Map<String, String> renameMap = new HashMap<String, String>();
 			buildRenameEntriesList(renameMap);
-			String fileNameWithoutExtension = solutionName + (useTestWar ? "_TEST" : "");
+			String fileNameWithoutExtension = solutionName;
 			exportedFile = new File(outputFolder, fileNameWithoutExtension + (exportAsZip ? ".zip" : ".war"));
 			exportedFile.getParentFile().mkdirs();
 			final ZipOutputStream warStream = new ZipOutputStream(new FileOutputStream(exportedFile));
@@ -826,12 +810,6 @@ public class MobileExporter
 						}
 						contentStream = Utils.getUTF8EncodedStream(fileContent);
 					}
-					else if (useTestWar && entryName.equals("WEB-INF/web.xml"))
-					{
-						String fileContent = Utils.getTXTFileContent(zipStream, Charset.forName("UTF8"), false);
-						fileContent = fileContent.replaceAll(Pattern.quote("___DEPLOYED_CONTEXT_NAME___"), fileNameWithoutExtension);
-						contentStream = Utils.getUTF8EncodedStream(fileContent);
-					}
 
 					if (renameMap.containsKey(entryName))
 					{
@@ -856,16 +834,6 @@ public class MobileExporter
 				addZipEntry(moduleName + "/" + renameMap.get("solution.js"), warStream, Utils.getUTF8EncodedStream(solutionJavascript));
 				addZipEntry(moduleName + "/" + renameMap.get("clientsidetypes_json.js"), warStream,
 					Utils.getUTF8EncodedStream(clientSideTypesDataString));
-
-				// for unit test client
-				if (useTestWar && testSuiteCode != null)
-				{
-					String generatedJSLocation = renameMap.get("testSuite_generatedCode.js");
-					addZipEntry(moduleName + "/" + generatedJSLocation, warStream, Utils.getUTF8EncodedStream(testSuiteCode));
-					addZipEntry(moduleName + "/" + renameMap.get("testSuite_generatedCodeLocation.js"), warStream,
-						Utils.getUTF8EncodedStream("var __generatedCodeLocation = '" + generatedJSLocation + "';"));
-					addZipEntry(moduleName + "/lineMapping.properties", warStream, lineMapper.toProperties());
-				}
 
 				if (exportAsZip && configFile != null && configFile.exists())
 				{
@@ -928,10 +896,9 @@ public class MobileExporter
 
 	private void buildRenameEntriesList(Map<String, String> renameMap)
 	{
-		String moduleName = useTestWar ? MOBILE_TEST_MODULE_NAME : MOBILE_MODULE_NAME;
+		String moduleName = MOBILE_MODULE_NAME;
 
-		String htmlFile = useTestWar ? HTML_TEST_FILE : HTML_FILE;
-		renameMap.put(htmlFile, "index.html");
+		renameMap.put(HTML_FILE, "index.html");
 
 		addRenameEntries(renameMap, moduleName + "/", "form_json", ".js");
 		addRenameEntries(renameMap, moduleName + "/", "spec_json", ".js");
@@ -943,12 +910,6 @@ public class MobileExporter
 		addRenameEntries(renameMap, moduleName + "/", "servoy_utils", ".js");
 		addRenameEntries(renameMap, moduleName + "/", "servoy", ".css");
 		addRenameEntries(renameMap, moduleName + "/", moduleName + ".nocache", ".js");
-
-		if (useTestWar && testSuiteCode != null)
-		{
-			addRenameEntries(renameMap, moduleName + "/", "testSuite_generatedCode", ".js");
-			addRenameEntries(renameMap, moduleName + "/", "testSuite_generatedCodeLocation", ".js");
-		}
 	}
 
 	private void addRenameEntries(Map<String, String> renameMap, String prefixLocation, String name, String subfix)
@@ -1107,28 +1068,8 @@ public class MobileExporter
 
 	private void getAnonymousScripting(ScriptStringBuilder scriptResult, IScriptProvider method)
 	{
-		String functionAndName = "function";
-		if (useTestWar)
-		{
-			// see also testing.js -> this function name helps show failed functions in test failures/errors
-			// "function " + scopes/forms + _ServoyTesting_.SCOPE_NAME_SEPARATOR + s2Name + _ServoyTesting_.SCOPE_NAME_SEPARATOR + fName;
-			functionAndName += " " + (method.getParent().getTypeID() == IRepository.FORMS
-				? "forms" + SCOPE_NAME_SEPARATOR + ((Form)method.getParent()).getName() : "scopes" + SCOPE_NAME_SEPARATOR + method.getScopeName()) +
-				SCOPE_NAME_SEPARATOR + method.getName();
-		}
-		String code = ScriptEngine.extractFunction(method.getDeclaration(), functionAndName);
-
-		if (useTestWar)
-		{
-			long beginLineNo = scriptResult.getCurrentLineNumber();
-			scriptResult.append(code);
-			lineMapper.mapFunction(beginLineNo, scriptResult.getCurrentLineNumber(), SolutionSerializer.getScriptPath(method, false),
-				method.getLineNumberOffset());
-		}
-		else
-		{
-			scriptResult.append(code);
-		}
+		String code = ScriptEngine.extractFunction(method.getDeclaration(), "function");
+		scriptResult.append(code);
 	}
 
 	public void setConfigFile(File configFile)
@@ -1261,41 +1202,6 @@ public class MobileExporter
 		{
 			return null;
 		}
-	}
-
-	/**
-	 * By default this is false. If set to true, a unit test - mobile client war will be exported instead of the normal mobile client war.
-	 */
-	public void useTestWar(TestTarget testTarget, boolean spamInTestNamesAsFullTreePathsForDumbToolsThatAreUnAwareOfTestSuiteHierarchy)
-	{
-		this.useTestWar = true;
-
-		// include js code needed for testing inside the .war file
-		// this means the actual JS unit test suite code for the solution & the starting test suite class to be given to the jsunit runner
-
-
-		// actual custom test suite code
-		StringBuffer testCode = new StringBuffer(512);
-		IServoyModel model = ServoyModelFinder.getServoyModel();
-		ServoyProject sp = model.getActiveProject();
-		Solution s;
-		FlattenedSolution flattenedSolution = model.getFlattenedSolution();
-		SolutionJSUnitSuiteCodeBuilder builder = new SolutionJSUnitSuiteCodeBuilder();
-		if (sp == null || (s = sp.getSolution()) == null || flattenedSolution == null)
-		{
-			builder.initializeWithError("Cannot create JS Unit suite. Can't find active solution.");
-		}
-		else
-		{
-			builder.initializeWithSolution(s, flattenedSolution, testTarget, spamInTestNamesAsFullTreePathsForDumbToolsThatAreUnAwareOfTestSuiteHierarchy);
-		}
-
-		testCode.append("if (typeof(this.__customTestSuiteCodeLoaded) == 'undefined') {\nthis.__customTestSuiteCodeLoaded = 1;\n");
-		testCode.append("    var __rootTestSuiteClassName = '" + builder.getRootTestClassName() + "';\n");
-		testCode.append(builder.getCode());
-		testCode.append("    __solutionTestSuite.sendTestTreeAndRun();\n}");
-
-		this.testSuiteCode = testCode.toString();
 	}
 
 	/**

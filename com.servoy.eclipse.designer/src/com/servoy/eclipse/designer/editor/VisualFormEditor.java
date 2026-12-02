@@ -41,11 +41,8 @@ import org.eclipse.ui.editors.text.TextEditor;
 import org.eclipse.ui.internal.genericeditor.ExtensionBasedTextEditor;
 
 import com.servoy.base.persistence.IMobileProperties;
-import com.servoy.eclipse.core.Activator;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.resource.DesignPagetype;
-import com.servoy.eclipse.core.resource.PersistEditorInput;
-import com.servoy.eclipse.designer.editor.mobile.MobileVisualFormEditorHtmlDesignPage;
 import com.servoy.eclipse.designer.editor.rfb.ChromiumVisualFormEditorDesignPage;
 import com.servoy.eclipse.designer.editor.rfb.RfbVisualFormEditorDesignPage;
 import com.servoy.eclipse.designer.editor.rfb.SystemVisualFormEditorDesignPage;
@@ -59,7 +56,6 @@ import com.servoy.eclipse.ui.ViewPartHelpContextProvider;
 import com.servoy.eclipse.ui.editors.ITabbedEditor;
 import com.servoy.eclipse.ui.preferences.DesignerPreferences;
 import com.servoy.eclipse.ui.resource.FileEditorInputFactory;
-import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IPersistVisitor;
@@ -246,40 +242,8 @@ public class VisualFormEditor extends BaseVisualFormEditor implements ITabbedEdi
 	@Override
 	protected BaseVisualFormEditorDesignPage createGraphicaleditor(DesignPagetype designPagetype)
 	{
-		FlattenedSolution fs = Activator.getDefault().getDesignClient().getFlattenedSolution(); // enforce loading of internal style
-
-		DesignPagetype editorType = designPagetype;
-		if (editorType == null && getEditorInput() instanceof PersistEditorInput)
-		{
-			// saved last design page type that was selected by the user
-			editorType = ((PersistEditorInput)getEditorInput()).getDesignPagetype();
-		}
-
-		if (editorType == null)
-		{
-			editorType = determineEditorType(fs, getForm());
-		}
-
-		switch (editorType)
-		{
-			case Mobile :
-				return new MobileVisualFormEditorHtmlDesignPage(this);
-			case Rfb :
-				if (new DesignerPreferences().useChromiumBrowser()) return new ChromiumVisualFormEditorDesignPage(this);
-				return new SystemVisualFormEditorDesignPage(this);
-		}
-
-		throw new IllegalStateException("No design page for " + editorType);
-	}
-
-	private static DesignPagetype determineEditorType(FlattenedSolution fs, Form form)
-	{
-		if (isMobile(form))
-		{
-			return DesignPagetype.Mobile;
-		}
-
-		return DesignPagetype.Rfb;
+		if (new DesignerPreferences().useChromiumBrowser()) return new ChromiumVisualFormEditorDesignPage(this);
+		return new SystemVisualFormEditorDesignPage(this);
 	}
 
 	private static boolean hasWebComponents(Form flattenedForm)

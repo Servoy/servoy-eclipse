@@ -25,7 +25,7 @@ package com.servoy.eclipse.core.resource;
  */
 public enum DesignPagetype
 {
-	Mobile, Rfb;
+	Rfb;
 
 	public static DesignPagetype safeValueOf(String name)
 	{

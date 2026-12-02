@@ -433,13 +433,6 @@
                                 </filter>
                                 <filter>
                                     <type>eclipse-plugin</type>
-                                    <id>servoy_smart_client</id>
-                                    <restrictTo>
-                                        <versionRange>${osgi.version}</versionRange>
-                                    </restrictTo>
-                                </filter>
-                                <filter>
-                                    <type>eclipse-plugin</type>
                                     <id>servoy_headless_client</id>
                                     <restrictTo>
                                         <versionRange>${osgi.version}</versionRange>
@@ -591,13 +584,6 @@
                                 <filter>
                                     <type>eclipse-plugin</type>
                                     <id>servoy_shared</id>
-                                    <restrictTo>
-                                        <versionRange>${osgi.version}</versionRange>
-                                    </restrictTo>
-                                </filter>
-                                <filter>
-                                    <type>eclipse-plugin</type>
-                                    <id>servoy_smart_client</id>
                                     <restrictTo>
                                         <versionRange>${osgi.version}</versionRange>
                                     </restrictTo>
@@ -804,13 +790,6 @@
                                 <filter>
                                     <type>eclipse-plugin</type>
                                     <id>servoy_shared</id>
-                                    <restrictTo>
-                                        <versionRange>${osgi.version}</versionRange>
-                                    </restrictTo>
-                                </filter>
-                                <filter>
-                                    <type>eclipse-plugin</type>
-                                    <id>servoy_smart_client</id>
                                     <restrictTo>
                                         <versionRange>${osgi.version}</versionRange>
                                     </restrictTo>

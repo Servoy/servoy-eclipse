@@ -28,8 +28,6 @@ import com.servoy.eclipse.exporter.mobile.Activator;
 import com.servoy.eclipse.exporter.mobile.launch.IMobileLaunchConstants;
 import com.servoy.eclipse.exporter.mobile.launch.MobileLaunchConfigurationDelegate;
 import com.servoy.eclipse.exporter.mobile.launch.MobileLaunchUtils;
-import com.servoy.eclipse.exporter.mobile.launch.test.IMobileTestLaunchConstants;
-import com.servoy.eclipse.jsunit.launch.JSUnitLaunchConfigurationDelegate;
 import com.servoy.eclipse.model.mobile.exporter.MobileExporter;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -130,7 +128,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 
 	public static String getDefaultConfigName(String solutionName, String launchConfigurationID, boolean nodebug)
 	{
-		return (launchConfigurationID.equals(IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID) ? "Run mobile client" : "Run mobile JS Unit Tests") + DASH +
+		return "Run mobile client" + DASH +
 			solutionName + (nodebug ? "" : " and activate service solution (for debug)");
 	}
 
@@ -164,8 +162,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		// workingCopy.setAttribute(IMobileLaunchConstants.WAR_LOCATION, webappsFolder.getAbsolutePath());
 
 		String appUrl = MobileLaunchUtils.getDefaultApplicationURL(
-			MobileLaunchUtils.getWarFileName(project.getSolution().getName(),
-				launchConfigurationID.equals(IMobileTestLaunchConstants.LAUNCH_TEST_CONFIGURATION_TYPE_ID)),
+			MobileLaunchUtils.getWarFileName(project.getSolution().getName()),
 			ApplicationServerRegistry.get().getWebServerPort());
 
 		workingCopy.setAttribute(IMobileLaunchConstants.SERVER_URL, MobileExporter.getDefaultServerURL());
@@ -177,8 +174,6 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		workingCopy.setAttribute(IMobileLaunchConstants.BROWSER_ID, browser);
 		workingCopy.setAttribute(IMobileLaunchConstants.NODEBUG, nodebug ? "true" : "false");
 
-		JSUnitLaunchConfigurationDelegate.prepareLaunchConfigForTesting(workingCopy);
-
 		return workingCopy.doSave();
 	}
 
@@ -187,9 +182,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		ServoyProject project = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(solutionName);
 		Collection<ILaunchConfiguration> configs = new ArrayList<>();
 		configs.addAll(Arrays.asList(getLaunchConfigsForProject(project, true, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID)));
-		configs.addAll(Arrays.asList(getLaunchConfigsForProject(project, true, IMobileTestLaunchConstants.LAUNCH_TEST_CONFIGURATION_TYPE_ID)));
 		configs.addAll(Arrays.asList(getLaunchConfigsForProject(project, false, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID)));
-		configs.addAll(Arrays.asList(getLaunchConfigsForProject(project, false, IMobileTestLaunchConstants.LAUNCH_TEST_CONFIGURATION_TYPE_ID)));
 		return configs;
 	}
 
@@ -209,9 +202,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		List<IContributionItem> contributions = new ArrayList<IContributionItem>();
 
 		addContributions(contributions, getLaunchConfigsForProject(project, true, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID));
-		addContributions(contributions, getLaunchConfigsForProject(project, true, IMobileTestLaunchConstants.LAUNCH_TEST_CONFIGURATION_TYPE_ID));
 		addContributions(contributions, getLaunchConfigsForProject(project, false, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID));
-		addContributions(contributions, getLaunchConfigsForProject(project, false, IMobileTestLaunchConstants.LAUNCH_TEST_CONFIGURATION_TYPE_ID));
 
 		//Organize...
 		final CommandContributionItemParameter contributionParameter = new CommandContributionItemParameter(mServiceLocator, null, COMMAND_ID,

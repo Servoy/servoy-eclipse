@@ -16,7 +16,6 @@
  */
 package com.servoy.eclipse.core.elements;
 
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -49,7 +48,6 @@ import org.sablo.specification.WebObjectSpecification;
 import com.servoy.base.persistence.IMobileProperties;
 import com.servoy.base.persistence.constants.IRepositoryConstants;
 import com.servoy.eclipse.core.Activator;
-import com.servoy.eclipse.core.DesignComponentFactory;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.TemplateElementHolder;
 import com.servoy.eclipse.model.repository.EclipseMessages;
@@ -122,7 +120,6 @@ import com.servoy.j2db.server.ngclient.property.types.DataproviderPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.LabelForPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.TagStringPropertyType;
 import com.servoy.j2db.util.ComponentFactoryHelper;
-import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.IStyleRule;
 import com.servoy.j2db.util.IStyleSheet;
 import com.servoy.j2db.util.ImageLoader;
@@ -462,42 +459,8 @@ public class ElementFactory
 		Bean bean = form.createNewBean("bean_" + random.nextInt(1024), beanClassName);
 		bean.setLocation(new java.awt.Point(location == null ? 0 : location.x, location == null ? 0 : location.y));
 
-		FlattenedSolution flattenedSolution = ModelUtils.getEditingFlattenedSolution(form);
-		Object beanInstance = DesignComponentFactory.getBeanDesignInstance(Activator.getDefault().getDesignClient(), flattenedSolution, bean, form);
-		// check preferredSize and minimumSize
-		Dimension preferredSize = getBeanPrefferredSize(beanInstance);
-		if (preferredSize != null)
-		{
-			bean.setSize(preferredSize);
-		}
-
 		placeElementOnTop(bean);
 		return bean;
-	}
-
-	public static Dimension getBeanPrefferredSize(Object beanInstance)
-	{
-		try
-		{
-			if (beanInstance instanceof Component)
-			{
-				Dimension initSize = ((Component)beanInstance).getPreferredSize();
-				if (initSize == null)
-				{
-					initSize = ((Component)beanInstance).getMinimumSize();
-				}
-				if (initSize != null && initSize.width > 0 && initSize.height > 0)
-				{
-					return initSize;
-				}
-			}
-		}
-		catch (Exception e)
-		{
-			Debug.error("Could not get preferred size from bean instance " + beanInstance.getClass().getName(), e);
-		}
-
-		return null;
 	}
 
 	public static Border getFormBorder(IServiceProvider sp, final Form form)

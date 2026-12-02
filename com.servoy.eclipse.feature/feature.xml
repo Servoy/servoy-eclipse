@@ -165,10 +165,6 @@ The timing of the provision by Servoy of the Releases shall be at its sole discr
          version="2027.3.0.qualifier"/>
 
    <plugin
-         id="servoy_smart_client"
-         version="2027.3.0.qualifier"/>
-
-   <plugin
          id="com.servoy.eclipse.model"
          version="2027.3.0.qualifier"/>
 

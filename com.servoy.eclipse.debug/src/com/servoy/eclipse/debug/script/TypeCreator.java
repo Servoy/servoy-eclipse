@@ -138,7 +138,6 @@ import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.debug.script.ReturnTypeParser.ParsedReturnType;
-import com.servoy.eclipse.model.DesignApplication;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IDataSourceManager;
 import com.servoy.eclipse.model.extensions.IServoyModel;
@@ -870,7 +869,7 @@ public class TypeCreator extends TypeCache
 
 	protected void initalize()
 	{
-		DesignApplication application = com.servoy.eclipse.core.Activator.getDefault().getDesignClient();
+		IApplication application = com.servoy.eclipse.core.Activator.getDefault().getDesignClient();
 		synchronized (this)
 		{
 			registerConstantsForScriptObject(ScriptObjectRegistry.getScriptObjectForClass(JSApplication.class), null);

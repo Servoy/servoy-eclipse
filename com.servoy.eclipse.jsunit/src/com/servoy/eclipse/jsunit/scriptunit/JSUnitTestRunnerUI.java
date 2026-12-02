@@ -63,7 +63,6 @@ import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.jsunit.actions.OpenEditorAtLineAction;
 import com.servoy.eclipse.jsunit.launch.ITestLaunchConfigurationProvider;
-import com.servoy.eclipse.jsunit.mobile.MobileStackOpenEditorAction;
 import com.servoy.eclipse.model.test.TestTarget;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
@@ -84,9 +83,6 @@ public class JSUnitTestRunnerUI extends AbstractTestRunnerUI implements ITestEle
 	public static final String LAUNCH_CONFIGURATION_FINDER_EXTENSION = "com.servoy.eclipse.jsunit.launchConfigurationProvider";
 
 	protected static final Pattern STACK_FRAME_PATTERN = Pattern.compile("(.*)\\.method\\(file:(\\d*).*");
-
-	// lines like "scopes.globals.testRoundingFailure1(f:0)"
-	protected static final Pattern MOBILE_STACK_FRAME_PATTERN = Pattern.compile("(?:(?:(.*)\\.(.*)\\.(.*))|javascript\\..*)?\\((.+):(\\d+)\\)");
 
 	protected static final String FORM_TEST_ELEMENT_PATTERN = "Form '([\\w\\W\\s]+)' tests";
 
@@ -187,7 +183,7 @@ public class JSUnitTestRunnerUI extends AbstractTestRunnerUI implements ITestEle
 	@Override
 	public boolean isStackFrame(String line)
 	{
-		return STACK_FRAME_PATTERN.matcher(line).matches() || MOBILE_STACK_FRAME_PATTERN.matcher(line).matches();
+		return STACK_FRAME_PATTERN.matcher(line).matches();
 	}
 
 	@Override
@@ -197,12 +193,6 @@ public class JSUnitTestRunnerUI extends AbstractTestRunnerUI implements ITestEle
 		if (matcher.matches())
 		{
 			return new OpenEditorAtLineAction(matcher.group(1), Integer.parseInt(matcher.group(2)));
-		}
-
-		matcher = MOBILE_STACK_FRAME_PATTERN.matcher(line);
-		if (matcher.matches())
-		{
-			return new MobileStackOpenEditorAction(matcher.group(1), matcher.group(2), matcher.group(3), matcher.group(4), Integer.parseInt(matcher.group(5)));
 		}
 
 		return null;

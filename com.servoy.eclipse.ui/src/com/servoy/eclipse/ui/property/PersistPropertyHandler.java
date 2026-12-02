@@ -19,7 +19,6 @@ package com.servoy.eclipse.ui.property;
 
 import java.awt.Cursor;
 import java.awt.Point;
-import java.awt.print.PageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -63,12 +62,10 @@ import com.servoy.eclipse.ui.Messages;
 import com.servoy.eclipse.ui.dialogs.FormContentProvider;
 import com.servoy.eclipse.ui.dialogs.FormContentProvider.FormListOptions;
 import com.servoy.eclipse.ui.editors.ListSelectCellEditor;
-import com.servoy.eclipse.ui.editors.PageFormatEditor;
 import com.servoy.eclipse.ui.editors.SortCellEditor;
 import com.servoy.eclipse.ui.editors.TabSeqDialogCellEditor;
 import com.servoy.eclipse.ui.editors.TabSeqDialogCellEditor.TabSeqDialogValueEditor;
 import com.servoy.eclipse.ui.labelproviders.FormLabelProvider;
-import com.servoy.eclipse.ui.labelproviders.PageFormatLabelProvider;
 import com.servoy.eclipse.ui.labelproviders.SolutionContextDelegateLabelProvider;
 import com.servoy.eclipse.ui.property.MediaPropertyController.MediaPropertyControllerConfig;
 import com.servoy.eclipse.ui.property.PersistPropertySource.NullDefaultLabelProvider;
@@ -262,30 +259,6 @@ public class PersistPropertyHandler extends BasePropertyHandler
 				new String[] { Messages.Public, Messages.ModuleScope }))
 		.build();
 
-
-	// null type: use property controller internally
-	public static final PropertyDescription PAGE_FORMAT_DESCRIPTION = new PropertyDescriptionBuilder().withName("defaultPageFormat")
-		.withConfig(new PropertyController<String, PageFormat>("defaultPageFormat", RepositoryHelper.getDisplayName("defaultPageFormat", Form.class),
-			new IPropertyConverter<String, PageFormat>()
-			{
-				public PageFormat convertProperty(Object id, String value)
-				{
-					return PersistHelper.createPageFormat(value);
-				}
-
-				public String convertValue(Object id, PageFormat value)
-				{
-					return PersistHelper.createPageFormatString(value);
-				}
-
-			}, PageFormatLabelProvider.INSTANCE, new ICellEditorFactory()
-			{
-				public CellEditor createPropertyEditor(Composite parent)
-				{
-					return new PageFormatEditor(parent, "Page Setup", PageFormatLabelProvider.INSTANCE);
-				}
-			}))
-		.build();
 
 
 	// null type: use property controller internally
@@ -807,10 +780,6 @@ public class PersistPropertyHandler extends BasePropertyHandler
 					}
 				});
 			builtSabloPD = new PropertyDescriptionBuilder().withName(name).withConfig(propertyControllerThatMightNeedTooltip).build();
-		}
-		else if (name.equals("defaultPageFormat"))
-		{
-			builtSabloPD = PAGE_FORMAT_DESCRIPTION;
 		}
 		else if (name.equals("groupbyDataProviderIDs"))
 		{

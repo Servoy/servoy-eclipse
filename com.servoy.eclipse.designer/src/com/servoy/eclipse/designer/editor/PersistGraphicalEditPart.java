@@ -62,16 +62,6 @@ public class PersistGraphicalEditPart extends BasePersistGraphicalEditPart
 	}
 
 	@Override
-	public void deactivate()
-	{
-		if (figure != null)
-		{
-			getFigure().deactivate();
-		}
-		super.deactivate();
-	}
-
-	@Override
 	protected void createEditPolicies()
 	{
 		installEditPolicy(PasteToSupportChildsEditPolicy.PASTE_ROLE, new PasteToSupportChildsEditPolicy(application, getFieldPositioner()));
@@ -179,13 +169,5 @@ public class PersistGraphicalEditPart extends BasePersistGraphicalEditPart
 	{
 		super.refreshVisuals();
 		applyBounds(getModel(), getFigure());
-
-		Display.getCurrent().asyncExec(new Runnable()
-		{
-			public void run()
-			{
-				getFigure().refresh();
-			}
-		});
 	}
 }

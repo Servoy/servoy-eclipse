@@ -95,16 +95,6 @@
             name=" Servoy Mobile"
             public="true">
       </launchConfigurationType>
-      <launchConfigurationType
-            category="servoy.mobile.category"
-            delegate="com.servoy.eclipse.exporter.mobile.launch.test.MobileTestLaunchConfigurationDelegate"
-            delegateDescription="Mobile Test Client Launcher can run jsunit tests in a browser-based mobile test client"
-            delegateName="Mobile Test Client Launcher"
-            id="com.servoy.eclipse.mobile.test.launch"
-            modes="run"
-            name=" Servoy Mobile Unit Tests"
-            public="true">
-      </launchConfigurationType>
    </extension>
    <extension point="org.eclipse.debug.ui.launchConfigurationTypeImages">
 	    <launchConfigurationTypeImage
@@ -112,11 +102,6 @@
 	        configTypeID="com.servoy.eclipse.mobile.launch"
 	        id="com.servoy.eclipse.mobile.launch.icon">
 	    </launchConfigurationTypeImage>
-     <launchConfigurationTypeImage
-           configTypeID="com.servoy.eclipse.mobile.test.launch"
-           icon="icons/mobile_unit_tests.png"
-           id="com.servoy.eclipse.mobile.test.launch.icon">
-     </launchConfigurationTypeImage>
 	</extension>
 	<extension point="org.eclipse.debug.ui.launchConfigurationTabGroups">
 		  <launchConfigurationTabGroup
@@ -124,11 +109,6 @@
 		      type="com.servoy.eclipse.mobile.launch"
 		      class="com.servoy.eclipse.exporter.mobile.launch.MobileLaunchConfigurationTabGroup">
 		  </launchConfigurationTabGroup>
-    <launchConfigurationTabGroup
-          class="com.servoy.eclipse.exporter.mobile.launch.test.MobileLaunchTestConfigurationTabGroup"
-          id="com.servoy.eclipse.mobile.test.launch.tabGroup"
-          type="com.servoy.eclipse.mobile.test.launch">
-    </launchConfigurationTabGroup>
  	</extension>
  <extension
        point="org.eclipse.ui.menus">
@@ -148,37 +128,6 @@
                   </visibleWhen>
            </dynamic>
         </menuContribution>
-    <menuContribution
-          allPopups="false"
-          locationURI="popup:org.eclipse.ui.popup.any?before=additions">
-       <menu
-             id="com.servoy.eclipse.exporter.mobile.testMenu"
-             label="Run JS Unit Test(s)"
-             mnemonic="U">
-          <visibleWhen
-                checkEnabled="false">
-             <reference
-                   definitionId="com.servoy.eclipse.exporter.mobile.selectionIsTestTargetAndMobile">
-             </reference>
-          </visibleWhen>
-          <command
-                commandId="com.servoy.eclipse.jsunit.commands.runScriptUnitTests"
-                id="com.servoy.eclipse.exporter.mobile.menu.runItem"
-                label="Run tests"
-                mnemonic="m"
-                style="push"
-                tooltip="Runs JS Unit Tests in a mobile client; tries to use the mobile service solution in &quot;nodebug&quot; mode (so it doesn&apos;t need to be active)">
-          </command>
-          <command
-                commandId="com.servoy.eclipse.jsunit.commands.debugScriptUnitTests"
-                id="com.servoy.eclipse.exporter.mobile.menu.debugItem"
-                label="Run tests (activate service solution)"
-                mnemonic="s"
-                style="push"
-                tooltip="Runs JS Unit Tests in a mobile client; activates the mobile service solution before starting the tests (so that debug works on the service solution)">
-          </command>
-       </menu>
-    </menuContribution>
  </extension>
  <extension
        point="org.eclipse.ui.handlers">
@@ -194,54 +143,6 @@
           </with>
        </activeWhen>
     </handler>
-    <handler
-          class="com.servoy.eclipse.exporter.mobile.action.RunMobileTestsHandler"
-          commandId="com.servoy.eclipse.jsunit.commands.runScriptUnitTests">
-       <activeWhen>
-          <with
-                variable="com.servoy.eclipse.core.mobileState">
-             <equals
-                   value="ENABLED">
-             </equals>
-          </with>
-       </activeWhen>
-    </handler>
-    <handler
-          class="com.servoy.eclipse.exporter.mobile.action.DebugMobileTestsHandler"
-          commandId="com.servoy.eclipse.jsunit.commands.debugScriptUnitTests">
-       <activeWhen>
-          <with
-                variable="com.servoy.eclipse.core.mobileState">
-             <equals
-                   value="ENABLED">
-             </equals>
-          </with>
-       </activeWhen>
-    </handler>
- </extension>
- <extension
-       point="org.eclipse.core.expressions.definitions">
-    <definition
-          id="com.servoy.eclipse.exporter.mobile.selectionIsTestTargetAndMobile">
-       <and>
-          <reference
-                definitionId="com.servoy.eclipse.jsunit.selectionIsTestTarget">
-          </reference>
-          <with
-                variable="com.servoy.eclipse.core.mobileState">
-             <equals
-                   value="ENABLED">
-             </equals>
-          </with>
-       </and>
-    </definition>
- </extension>
- <extension
-       point="com.servoy.eclipse.jsunit.launchConfigurationProvider">
-    <launchConfigurationProvider
-          class="com.servoy.eclipse.exporter.mobile.action.MobileTestConfigurationProvider"
-          launchConfigurationID="com.servoy.eclipse.mobile.test.launch">
-    </launchConfigurationProvider>
  </extension>
 
 </plugin>

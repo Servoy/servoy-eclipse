@@ -10,7 +10,6 @@ Require-Bundle: com.fasterxml.jackson.core.jackson-annotations;bundle-version="2
  com.fasterxml.jackson.core.jackson-databind;bundle-version="2.17.1",
  servoy_shared,
  org.eclipse.dltk.javascript.rhino,
- servoy_smart_client,
  com.servoy.eclipse.core,
  com.servoy.eclipse.debug,
  j2db_server,

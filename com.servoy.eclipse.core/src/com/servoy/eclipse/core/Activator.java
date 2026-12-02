@@ -77,8 +77,6 @@ import org.eclipse.ui.PerspectiveAdapter;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.activities.IActivityManager;
 import org.eclipse.ui.activities.IWorkbenchActivitySupport;
-import org.eclipse.ui.browser.IWebBrowser;
-import org.eclipse.ui.browser.IWorkbenchBrowserSupport;
 import org.eclipse.ui.cheatsheets.OpenCheatSheetAction;
 import org.eclipse.ui.internal.WorkbenchPage;
 import org.eclipse.ui.internal.WorkbenchPlugin;
@@ -104,7 +102,6 @@ import com.servoy.eclipse.core.resource.PersistEditorInput;
 import com.servoy.eclipse.core.util.RadioButtonsDialog;
 import com.servoy.eclipse.core.util.ServoyMessageDialog;
 import com.servoy.eclipse.core.util.UIUtils;
-import com.servoy.eclipse.model.DesignApplication;
 import com.servoy.eclipse.model.IPluginBaseClassLoaderProvider;
 import com.servoy.eclipse.model.builder.BuilderDependencies;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -116,10 +113,8 @@ import com.servoy.eclipse.ngclient.startup.FormPreviewNGClient;
 import com.servoy.j2db.ClientVersion;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IApplication;
-import com.servoy.j2db.IBrowserLauncher;
 import com.servoy.j2db.IDebugClient;
 import com.servoy.j2db.IDebugClientHandler;
-import com.servoy.j2db.IDebugJ2DBClient;
 import com.servoy.j2db.IDesignerCallback;
 import com.servoy.j2db.IFormController;
 import com.servoy.j2db.J2DBGlobals;
@@ -698,36 +693,6 @@ public class Activator extends Plugin
 	}
 
 	/**
-	 * @return the debugJ2DBClient
-	 */
-	public IDebugJ2DBClient getDebugJ2DBClient()
-	{
-		IDebugJ2DBClient debugSmartClient = getDebugClientHandler().getDebugSmartClient();
-		if (debugSmartClient.getBrowserLauncher() == null)
-		{
-			debugSmartClient.setBrowserLauncher(new IBrowserLauncher()
-			{
-				public boolean showURL(String url)
-				{
-					try
-					{
-						IWorkbenchBrowserSupport support = PlatformUI.getWorkbench().getBrowserSupport();
-						IWebBrowser browser = support.getExternalBrowser();
-						browser.openURL(new URL(url));
-						return true;
-					}
-					catch (Exception ex)
-					{
-						ServoyLog.logError(ex);
-						return false;
-					}
-				}
-			});
-		}
-		return debugSmartClient;
-	}
-
-	/**
 	 * @param form
 	 */
 	public void showInDebugClients(Form form)
@@ -745,7 +710,7 @@ public class Activator extends Plugin
 		return getDebugClientHandler().getDebugHeadlessClient();
 	}
 
-	public DesignApplication getDesignClient()
+	public IApplication getDesignClient()
 	{
 		return com.servoy.eclipse.model.Activator.getDefault().getDesignClient();
 	}
@@ -802,10 +767,6 @@ public class Activator extends Plugin
 					public void activeProjectChanged(final ServoyProject project)
 					{
 						BuilderDependencies.getInstance().clear();
-						if (getDesignClient() != null)
-						{
-							getDesignClient().refreshI18NMessages();
-						}
 						// can this be really later? or should we wait?
 						// its much nice to do that later in the event thread.
 						UIUtils.invokeLaterOnAWT(new Runnable()

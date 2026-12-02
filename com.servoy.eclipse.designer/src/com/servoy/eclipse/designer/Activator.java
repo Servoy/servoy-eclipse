@@ -94,7 +94,6 @@ public class Activator extends AbstractUIPlugin
 		{
 			public void i18nChanged()
 			{
-				com.servoy.eclipse.core.Activator.getDefault().getDesignClient().refreshI18NMessages();
 				PlatformUI.getWorkbench().getDisplay().asyncExec(new Runnable()
 				{
 					public void run()

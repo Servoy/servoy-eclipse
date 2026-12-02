@@ -17,19 +17,17 @@
 
 package com.servoy.eclipse.exporter.mobile.launch;
 
-import com.servoy.eclipse.model.mobile.exporter.MobileExporter;
-
 /**
- * Utility methods useful for launching a mobile client/mobile test client.
+ * Utility methods useful for launching a mobile client.
  * 
  * @author acostescu
  */
 public class MobileLaunchUtils
 {
 
-	public static String getWarFileName(String solutionName, boolean testURL)
+	public static String getWarFileName(String solutionName)
 	{
-		return solutionName + (testURL ? MobileExporter.TEST_WAR_SUFFIX : "");
+		return solutionName;
 	}
 
 	public static String getDefaultApplicationURL(String warFileName, int port)
@@ -45,20 +43,6 @@ public class MobileLaunchUtils
 	{
 		// this could be enhanced a bit for https usage (based on port? or some more parsing of the server.xml)
 		return containerBaseURL + warFileName + "/index.html";
-	}
-
-	public static String getTestApplicationURL(String baseURL, boolean nodebug, int bridgeID)
-	{
-		String appURL = baseURL;
-
-		boolean hasArgs = (appURL.indexOf("?") != -1);
-		appURL = appURL + (hasArgs ? "&" : "?") + "log_level=DEBUG&noinitsmc=true&bid=" + bridgeID;
-		if (nodebug && !appURL.contains("nodebug=true"))
-		{
-			appURL = appURL + "&nodebug=true";
-		}
-
-		return appURL;
 	}
 
 }

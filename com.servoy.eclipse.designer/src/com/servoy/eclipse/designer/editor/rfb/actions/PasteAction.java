@@ -32,7 +32,7 @@ import org.eclipse.ui.actions.ActionFactory;
 import com.servoy.eclipse.core.elements.IFieldPositioner;
 import com.servoy.eclipse.designer.actions.PasteCommand;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
-import com.servoy.eclipse.designer.editor.mobile.commands.SelectModelsCommandWrapper;
+import com.servoy.eclipse.designer.editor.commands.SelectionProviderModelsCommandWrapper;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
@@ -98,7 +98,7 @@ public class PasteAction extends SelectionAction
 			}
 		}
 
-		return new SelectModelsCommandWrapper(selectionProvider, new PasteCommand(application, parent, Collections.emptyMap(), context, fieldPositioner));
+		return new SelectionProviderModelsCommandWrapper(selectionProvider, new PasteCommand(application, parent, Collections.emptyMap(), context, fieldPositioner));
 	}
 
 	@Override

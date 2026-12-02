@@ -528,7 +528,6 @@
         <setEntry value="servoy_ngclient.tests@default:false"/>
         <setEntry value="servoy_ngclient@default:default"/>
         <setEntry value="servoy_shared@default:default"/>
-        <setEntry value="servoy_smart_client@default:default"/>
         <setEntry value="svyblockui@default:default"/>
         <setEntry value="svykeylistener@default:default"/>
     </setAttribute>

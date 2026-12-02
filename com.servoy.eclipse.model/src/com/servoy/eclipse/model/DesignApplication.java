@@ -16,18 +16,12 @@
  */
 package com.servoy.eclipse.model;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Window;
 import java.awt.print.PageFormat;
 import java.net.URL;
-import java.net.URLStreamHandler;
 import java.rmi.Remote;
-import java.rmi.RemoteException;
 import java.text.MessageFormat;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,9 +33,6 @@ import java.util.TimeZone;
 import java.util.concurrent.ScheduledExecutorService;
 
 import javax.swing.ImageIcon;
-import javax.swing.JComponent;
-import javax.swing.JFrame;
-import javax.swing.JMenu;
 
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.j2db.FlattenedSolution;
@@ -52,7 +43,6 @@ import com.servoy.j2db.IEventsManager;
 import com.servoy.j2db.IMenuManager;
 import com.servoy.j2db.IMessagesCallback;
 import com.servoy.j2db.IModeManager;
-import com.servoy.j2db.ISmartClientApplication;
 import com.servoy.j2db.Messages;
 import com.servoy.j2db.RuntimeWindowManager;
 import com.servoy.j2db.cmd.ICmdManager;
@@ -63,7 +53,6 @@ import com.servoy.j2db.dataprocessing.FoundSetManager;
 import com.servoy.j2db.dataprocessing.FoundSetManagerConfig;
 import com.servoy.j2db.dataprocessing.IClientHost;
 import com.servoy.j2db.dataprocessing.IDataServer;
-import com.servoy.j2db.dataprocessing.IDisplay;
 import com.servoy.j2db.dataprocessing.IFoundSet;
 import com.servoy.j2db.dataprocessing.IFoundSetInternal;
 import com.servoy.j2db.dataprocessing.IFoundSetListener;
@@ -75,7 +64,6 @@ import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.plugins.ClientPluginAccessProvider;
 import com.servoy.j2db.plugins.IPluginAccess;
 import com.servoy.j2db.plugins.IPluginManager;
@@ -88,10 +76,6 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerAccess;
 import com.servoy.j2db.server.shared.IUserManager;
-import com.servoy.j2db.smart.J2DBClient;
-import com.servoy.j2db.smart.dataui.SwingItemFactory;
-import com.servoy.j2db.ui.IComponent;
-import com.servoy.j2db.ui.IFormUI;
 import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.DataSourceUtils;
 import com.servoy.j2db.util.PersistHelper;
@@ -99,15 +83,13 @@ import com.servoy.j2db.util.RendererParentWrapper;
 import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.Utils;
-import com.servoy.j2db.util.toolbar.IToolbarPanel;
 
 /**
  * @author jcompagner
  */
-public class DesignApplication implements ISmartClientApplication, IMessagesCallback
+public class DesignApplication implements IApplication, IMessagesCallback
 {
 	private IApplication client;
-	private SwingItemFactory itemFactory;
 	private volatile IFoundSetManagerInternal foundSetManager;
 
 	private ResourceBundle localeJarMessages;
@@ -124,7 +106,7 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 	{
 		if (client == null)
 		{
-			client = ApplicationServerRegistry.get().getDebugClientHandler().getDebugSmartClient();
+			client = ApplicationServerRegistry.get().getDebugClientHandler().getDebugNGClient();
 		}
 		return client;
 	}
@@ -234,16 +216,6 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 		return getClient().getClientHost();
 	}
 
-	public JMenu getExportMenu()
-	{
-		return null;
-	}
-
-	public JMenu getImportMenu()
-	{
-		return null;
-	}
-
 	public FlattenedSolution getFlattenedSolution()
 	{
 		ServoyProject activeProject = ServoyModelFinder.getServoyModel().getActiveProject();
@@ -252,119 +224,7 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 			return null;
 		}
 		FlattenedSolution flattenedSolution = activeProject.getEditingFlattenedSolution();
-		installServoyMobileInternalStyle(flattenedSolution);
 		return flattenedSolution;
-	}
-
-	public static void installServoyMobileInternalStyle(FlattenedSolution flattenedSolution)
-	{
-		if (flattenedSolution == null) return;
-
-		SolutionMetaData mainSolutionMetaData = flattenedSolution.getMainSolutionMetaData();
-		if (mainSolutionMetaData != null && mainSolutionMetaData.getSolutionType() == SolutionMetaData.MOBILE)
-		{
-			// Add a built-in style for mobile schemes
-			if (flattenedSolution.getStyle("_servoy_mobile") == null)
-			{
-				String servoyMobileStyle = //
-
-					"label, label.a, label.b, label.c, label.d, label.e {"//
-						+ "color: #101010;" //
-						+ "margin-left:5px;" //
-						+ "background-color: #414141;" //
-						+ "}"//
-
-						+ "headertext, headertext.a {"//
-						+ "color: #ffffff;" //
-						+ "background-color: #414141;" //
-						+ "font-weight:bold;" //
-						+ "}"//
-
-						+ "field {"//
-						+ "color: #101010;" //
-						+ "background-color: #F9F9F9;" //
-						+ "}"//
-
-						+ "button, button.a, combobox.a, check.a, radio.a, portal.a {"//
-						+ "color: #FFFFFF;" //
-						+ "background-color: #414141;" + "font-weight:bold;" //
-						+ "}"//
-
-						+ "header, header.a, footer.a,  title_header, title_header.a, title_footer.a {" //
-						+ "background-color: #262626;" //
-						+ "}" //
-
-						+ "headertext.b {"//
-						+ "color: #ffffff;" //
-						+ "background-color: #4C83B1;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "button.b, combobox.b, check.b, radio.b, portal.b {"//
-						+ "color: #FFFFFF;" //
-						+ "background-color: #4C83B1;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "header.b, footer.b, title_header.b, title_footer.b {" //
-						+ "background-color: #5A91BF;" //
-						+ "}" //
-
-						+ "headertext.c {"//
-						+ "color: #101010;" //
-						+ "background-color: #4C83B1;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "button.c, combobox.c, check.c, radio.c, portal.c {" //
-						+ "color: #363636;" //
-						+ "background-color: #F6F6F6;"//
-						+ "font-weight:bold;" //
-						+ "}"//
-
-						+ "header.c, footer.c, title_header.c, title_footer.c {" //
-						+ "background-color: #E4E4E4;" //
-						+ "}" //
-
-						+ "headertext.d {"//
-						+ "color: #101010;" //
-						+ "background-color: #4C83B1;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "button.d, combobox.d, check.d, radio.d, portal.d {" //
-						+ "color: #363636;" //
-						+ "background-color: #F8F8F8;" //
-						+ "font-weight:bold;" //
-						+ "}"//
-
-						+ "header.d, footer.d, title_header.d, title_footer.d {" //
-						+ "background-color: #C7C7C7;" //
-						+ "}" //
-
-						+ "headertext.e {"//
-						+ "color: #101010;" //
-						+ "background-color: #4C83B1;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "button.e, combobox.e, check.e, radio.e, portal.e {" //
-						+ "color: #363636;" //
-						+ "background-color: #FFE87C;" //
-						+ "font-weight:bold;" //
-						+ "}" //
-
-						+ "header.e, footer.e, title_header.e, title_footer.e {" //
-						+ "background-color: #FBEE90;" //
-						+ "}" //
-				;
-				flattenedSolution.createStyle("_servoy_mobile", servoyMobileStyle);
-			}
-		}
-		else
-		{
-			flattenedSolution.removeStyle("_servoy_mobile");
-		}
 	}
 
 
@@ -653,17 +513,7 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 
 	public ItemFactory getItemFactory()
 	{
-		if (itemFactory == null)
-		{
-			synchronized (this)
-			{
-				if (itemFactory == null)
-				{
-					itemFactory = new SwingItemFactory(this);
-				}
-			}
-		}
-		return itemFactory;
+		return null;
 	}
 
 	public Locale getLocale()
@@ -675,11 +525,6 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 			if (loc != null) return loc;
 		}
 		return Locale.getDefault();
-	}
-
-	public JFrame getMainApplicationFrame()
-	{
-		return null;
 	}
 
 	public IModeManager getModeManager()
@@ -915,19 +760,9 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 		getClient().releaseGUI();
 	}
 
-	public void reportError(Component parentComponent, String msg, Object detail)
-	{
-		((ISmartClientApplication)getClient()).reportError(parentComponent, msg, detail);
-	}
-
 	public void reportError(String msg, Object detail)
 	{
 		getClient().reportError(msg, detail);
-	}
-
-	public void reportInfo(Component parentComponent, String msg, String title)
-	{
-		((ISmartClientApplication)getClient()).reportInfo(parentComponent, msg, title);
 	}
 
 	public void reportInfo(String msg)
@@ -1034,11 +869,6 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 		getClient().removeAllUserProperties();
 	}
 
-	public JComponent getEditLabel()
-	{
-		return ((J2DBClient)getClient()).getEditLabel();
-	}
-
 
 	public Dimension getScreenSize()
 	{
@@ -1104,119 +934,9 @@ public class DesignApplication implements ISmartClientApplication, IMessagesCall
 		getClient().looseFocus();
 	}
 
-	/**
-	 * @see com.servoy.j2db.ISmartClientApplication#addURLStreamHandler(java.lang.String, java.net.URLStreamHandler)
-	 */
-	public void addURLStreamHandler(String protocolName, URLStreamHandler handler)
-	{
-
-	}
-
-	public void registerWindow(String name, Window d)
-	{
-
-	}
-
-	public Window getWindow(String name)
-	{
-		return null;
-	}
-
-	public IToolbarPanel getToolbarPanel()
-	{
-		return null;
-	}
-
-	public String showI18NDialog(String preselect_key, String preselect_language)
-	{
-		return null;
-	}
-
-	public Date showCalendar(String pattern, Date date)
-	{
-		return null;
-	}
-
-	public String showColorChooser(String originalColor)
-	{
-		return null;
-	}
-
-	public String showFontChooser(String font)
-	{
-		return null;
-	}
-
-	public void beep()
-	{
-
-	}
-
-	public void setClipboardContent(String string)
-	{
-
-	}
-
-	public String getClipboardString()
-	{
-		return null;
-	}
-
-	public void setNumpadEnterAsFocusNextEnabled(boolean enabled)
-	{
-
-	}
-
-	public int exportObject(Remote object) throws RemoteException
-	{
-		return 0;
-	}
-
-	public void setPaintTableImmediately(boolean b)
-	{
-
-	}
-
-	public int getPaintTableImmediately()
-	{
-		return 0;
-	}
-
-	public void updateInsertModeIcon(IDisplay display)
-	{
-
-	}
-
-	private boolean isFormElementsEditableInFindMode = true;
-
-	public void setFormElementsEditableInFindMode(boolean editable)
-	{
-		isFormElementsEditableInFindMode = editable;
-	}
-
-	public boolean isFormElementsEditableInFindMode()
-	{
-		return isFormElementsEditableInFindMode;
-	}
-
 	public void setValueListItems(String name, Object[] displayValues, Object[] realValues, boolean autoconvert)
 	{
 		client.setValueListItems(name, displayValues, realValues, autoconvert);
-	}
-
-	@Override
-	public String getFormNameFor(IComponent component)
-	{
-		if (component instanceof Component)
-		{
-			Container parent = ((Component)component).getParent();
-			while (!(parent instanceof IFormUI))
-			{
-				parent = parent.getParent();
-			}
-			return ((IFormUI)parent).getController().getName();
-		}
-		return "";
 	}
 
 	@Override

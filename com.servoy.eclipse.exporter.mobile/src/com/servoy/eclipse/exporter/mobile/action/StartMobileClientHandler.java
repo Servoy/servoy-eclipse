@@ -111,10 +111,10 @@ public class StartMobileClientHandler extends StartClientHandler implements IHan
 		return null;
 	}
 
-	public static String getDefaultApplicationURL(boolean testURL)
+	public static String getDefaultApplicationURL()
 	{
 		String solutionName = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject().getSolution().getName();
-		return MobileLaunchUtils.getDefaultApplicationURL(MobileLaunchUtils.getWarFileName(solutionName, testURL),
+		return MobileLaunchUtils.getDefaultApplicationURL(MobileLaunchUtils.getWarFileName(solutionName),
 			ApplicationServerRegistry.get().getWebServerPort());
 	}
 }
