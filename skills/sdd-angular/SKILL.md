@@ -90,15 +90,24 @@ Parse the first token as the issue key/URL. Everything after it is supplementary
 Record the issue key as `ISSUE_KEY` and the extra text (if any) as `USER_CONTEXT`.
 If the user gave a URL, extract the bare key (e.g. `SVY-12345`) from it.
 
-**Name the session (so pipeline runs are easy to find).** Immediately, before Phase 0, rename
-the current session to `[SDD] <ISSUE_KEY>` by running this inside `execute` (Code Mode):
+**Name the session (so pipeline runs are easy to find) — do this FIRST, before Phase 0.**
+The title must be `[SDD] <ISSUE_KEY> <subject>`, set in ONE step right now, not after triage:
+
+1. Read just the Jira summary with the `servoy-jira` skill's "Reading an issue" call, restricted
+   to `fields=summary` (one cheap request, using the bare `ISSUE_KEY`). Record it as `SUBJECT`.
+2. Shorten `SUBJECT` if needed: keep it readable and drop filler, so the whole title stays
+   within ~80 characters. Summarize rather than cut mid-word.
+3. Rename the current session inside `execute` (Code Mode). The tool is
+   `tools.opencode.session.rename` (with a dot; the old `session_rename` no longer exists):
 
 ```js
-await tools.opencode.session_rename({ title: "[SDD] SVY-12345" })
+await tools.opencode.session.rename({ title: "[SDD] SVY-12345 Fix NPE in WAR export" })
 ```
 
-Once Triage has read the case (see Phase 0), you rename it again to include the Jira subject.
-If the rename tool is unavailable or fails, continue the pipeline; naming is cosmetic.
+If the Jira call fails, rename to `[SDD] <ISSUE_KEY>` for now and rename again as soon as the
+subject is known (the triage report's `**Subject:**` line, see Phase 0). If the rename call
+fails, find the tool with `search("rename session")`; if it is truly unavailable, continue,
+naming is cosmetic.
 
 ---
 
@@ -126,10 +135,10 @@ codebase and git history itself. Its output is the relative path to the triage r
 record it as `TRIAGE_PATH` and read it for the **verdict** (`PROCEED`, `NO_ACTION`,
 `NEEDS_INPUT`) and recommendation.
 
-**Rename the session with the Jira subject.** The triage report has a `**Subject:**` line holding
-the issue's summary. Read it and rename the session to `[SDD] <ISSUE_KEY> <subject>` (via
-`execute`, same call as above, e.g. `title: "[SDD] SVY-12345 Fix NPE in WAR export"`). Keep the
-title to roughly 80 characters, truncating the subject if needed. If the rename fails, continue.
+**Check the session title.** If the title is still only `[SDD] <ISSUE_KEY>` (no subject, e.g. the
+Jira call at the start failed), read the triage report's `**Subject:**` line and rename the session
+to `[SDD] <ISSUE_KEY> <subject>` with `tools.opencode.session.rename` (~80 characters max).
+Otherwise leave the title alone.
 
 **HUMAN GATE — Triage decision.** Display a short summary (verdict + recommendation), then
 gate. The AI recommends, the human decides — never auto-stop on `NO_ACTION`.

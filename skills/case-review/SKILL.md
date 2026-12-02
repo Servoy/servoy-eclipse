@@ -89,7 +89,7 @@ auto-generated title (e.g. "peer review of code changes") is meaningless.
 Use the Code Mode `execute` tool:
 
 ```js
-await tools.opencode.session_rename({ title: "Review: <ISSUE_REF> <subject>" })
+await tools.opencode.session.rename({ title: "Review: <ISSUE_REF> <subject>" })
 ```
 
 - `<subject>` is the issue summary: for a Jira key, the `summary` field read in Phase A.0
