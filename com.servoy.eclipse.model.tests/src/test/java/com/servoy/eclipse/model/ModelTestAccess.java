@@ -55,6 +55,16 @@ public final class ModelTestAccess
 	}
 
 	/**
+	 * Like {@link #installMockServoyModel()}, with the given service provider as {@link ServoyModelFinder#getServiceProvider()}.
+	 */
+	public static IServoyModel installServoyModelWithServiceProvider(IServiceProvider serviceProvider)
+	{
+		IServoyModel model = mock(IServoyModel.class);
+		installServoyModel(model, serviceProvider);
+		return model;
+	}
+
+	/**
 	 * Installs a Mockito mock as the model returned by {@link ServoyModelFinder#getServoyModel()} and returns it for stubbing.
 	 */
 	public static IServoyModel installMockServoyModel()
