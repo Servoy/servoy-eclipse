@@ -383,7 +383,7 @@ public abstract class BaseNGPackageManager
 		{
 			if (currentProjectName.equals(referencingProjectName)) continue;
 			if (projectNameToContainedPackages.get(currentProjectName) != null &&
-				projectNameToContainedPackages.get(currentProjectName).values().stream().anyMatch(reader -> reader.equals(pr)))
+				projectNameToContainedPackages.get(currentProjectName).values().stream().flatMap(List::stream).anyMatch(reader -> reader.equals(pr)))
 			{
 				// check that it won't be removed from this other found referencing project as well
 				Pair<Set<IPackageReader>, Set<IPackageReader>> changesForCurrentProject = ngPackageChangesPerReferencingProject.get(currentProjectName);

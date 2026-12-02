@@ -526,8 +526,8 @@ class BaseNGPackageManagerTest
 	}
 
 	@Test
-	@DisplayName("a package that module1 already loaded is loaded again when module2 adds it (suspected bug: the check for other projects compares a list of readers with a reader, so it never finds it)")
-	void updateLoadsPackageOfSecondProjectAgain()
+	@DisplayName("a package that module1 already loaded is not loaded again when module2 references it too, but both projects are recorded as loading it")
+	void updateSecondProjectDoesNotLoadAgain()
 	{
 		IPackageReader component = reader(IPackageReader.WEB_COMPONENT, "comp", new File("comp.zip"));
 		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> first = new HashMap<>();
@@ -535,12 +535,56 @@ class BaseNGPackageManagerTest
 		manager.update(first);
 		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> second = new HashMap<>();
 		second.put("module2", changes(Set.of(), Set.of(component)));
+		ILoadedNGPackagesListener listener = mock(ILoadedNGPackagesListener.class);
+		manager.addLoadedNGPackagesListener(listener);
 
 		manager.update(second);
 
 		provider.verify(() -> ResourceProvider.updatePackageResources(any(), argThat((Collection<IPackageReader> c) -> c.contains(component)), any(), any()),
-			Mockito.times(2));
+			Mockito.times(1));
 		assertEquals(List.of("module1", "module2"),
 			manager.getReferencingProjectsThatLoaded("comp").stream().map(Pair::getLeft).sorted().toList());
+		verify(listener).ngPackagesChanged(CHANGE_REASON.RELOAD, true); // nothing really changed, only the referencing modules
+	}
+
+	@Test
+	@DisplayName("a package that two modules reference is not unloaded when only one of them drops it")
+	void updateKeepsPackageUsedByAnotherProject()
+	{
+		IPackageReader component = reader(IPackageReader.WEB_COMPONENT, "comp", new File("comp.zip"));
+		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> load = new HashMap<>();
+		load.put("module1", changes(Set.of(), Set.of(component)));
+		manager.update(load);
+		load.clear();
+		load.put("module2", changes(Set.of(), Set.of(component)));
+		manager.update(load);
+		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> drop = new HashMap<>();
+		drop.put("module1", changes(Set.of(component), Set.of()));
+
+		manager.update(drop);
+
+		provider.verify(() -> ResourceProvider.updatePackageResources(argThat((Collection<IPackageReader> c) -> c.contains(component)), any(), any(), any()),
+			Mockito.never());
+	}
+
+	@Test
+	@DisplayName("a package that is dropped by every project that references it is unloaded")
+	void updateUnloadsPackageDroppedEverywhere()
+	{
+		IPackageReader component = reader(IPackageReader.WEB_COMPONENT, "comp", new File("comp.zip"));
+		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> load = new HashMap<>();
+		load.put("module1", changes(Set.of(), Set.of(component)));
+		manager.update(load);
+		load.clear();
+		load.put("module2", changes(Set.of(), Set.of(component)));
+		manager.update(load);
+		Map<String, Pair<Set<IPackageReader>, Set<IPackageReader>>> drop = new HashMap<>();
+		drop.put("module1", changes(Set.of(component), Set.of()));
+		drop.put("module2", changes(Set.of(component), Set.of()));
+
+		manager.update(drop);
+
+		provider.verify(() -> ResourceProvider.updatePackageResources(argThat((Collection<IPackageReader> c) -> c.contains(component)), any(), any(), any()),
+			Mockito.atLeastOnce());
 	}
 }
