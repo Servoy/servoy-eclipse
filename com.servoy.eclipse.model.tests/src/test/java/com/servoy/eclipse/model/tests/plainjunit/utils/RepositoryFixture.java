@@ -18,6 +18,7 @@
 package com.servoy.eclipse.model.tests.plainjunit.utils;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,6 +40,7 @@ import com.servoy.j2db.persistence.IServerManagerInternal;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
 /**
  * A real {@link EclipseRepository} (mocked server manager, workspace and preferences) for plain unit tests that serialize and deserialize
@@ -69,8 +71,10 @@ public final class RepositoryFixture implements AutoCloseable
 	public RepositoryFixture()
 	{
 		ModelTestAccess.installMockServoyModel();
-		ModelTestAccess.installMockApplicationServer();
+		IApplicationServerSingleton applicationServer = ModelTestAccess.installMockApplicationServer();
 		repository = new EclipseRepository(mock(IServerManagerInternal.class), new Properties());
+		// updateNode writes through the developer repository of the application server
+		when(applicationServer.getDeveloperRepository()).thenReturn(repository);
 	}
 
 	public EclipseRepository repository()

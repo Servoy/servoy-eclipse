@@ -93,6 +93,8 @@ public final class WorkspaceMarkers implements AutoCloseable
 		IWorkspace workspace = mock(Workspace.class);
 		IWorkspaceRoot root = mock(IWorkspaceRoot.class);
 		when(workspace.getRoot()).thenReturn(root);
+		when(root.contains(root)).thenReturn(Boolean.TRUE);
+		when(root.isConflicting(root)).thenReturn(Boolean.TRUE);
 		when(root.getFile(any(IPath.class))).thenAnswer(invocation -> file(invocation.getArgument(0).toString()));
 		org.eclipse.core.resources.IFolder rootFolder = mock(org.eclipse.core.resources.IFolder.class);
 		when(rootFolder.exists()).thenReturn(Boolean.FALSE);
@@ -218,6 +220,20 @@ public final class WorkspaceMarkers implements AutoCloseable
 		});
 		when(file.getType()).thenReturn(Integer.valueOf(IResource.FILE));
 		when(file.getFullPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
+		// getFileLength reads getLocation().toFile().length(): a File that reports the length of the stored content
+		IPath location = mock(IPath.class);
+		when(location.toFile()).thenReturn(new java.io.File(path)
+		{
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public long length()
+			{
+				String content = fileContents.get(path);
+				return content == null ? 0 : content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+			}
+		});
+		when(file.getLocation()).thenReturn(location);
 		IProject project = mock(IProject.class);
 		when(project.getName()).thenReturn(PROJECT_NAME);
 		when(file.getProject()).thenReturn(project);
