@@ -32,6 +32,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
@@ -1273,6 +1274,9 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 			else
 			{
 				command.add("./dist-public/");
+				// npm resolves peer dependencies (like @angular/core) of the solution packages to the newest matching version, not to the
+				// version pinned in the root package.json; force the root versions so there is only one copy
+				applyRootOverrides(this.projectFolder, console);
 			}
 			IRunNPMCommand npmCommand = env.createCommand(this.projectFolder, command);
 			return runCommandStep(npmCommand, monitor, console, "npm install [many packages that are needed]", "npm install [many packages that are needed]",
@@ -1328,6 +1332,10 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 				return result;
 			};
 
+			// the direct dependencies of the root package.json may only exist once (a second copy of for example @angular/core has its own
+			// injection context, resulting in NG0203); for these the root version always wins, also if the solution has a different version
+			Set<String> rootDependencies = readRootDependencies(projectFolder.getParentFile());
+
 			if (projectListing != null && rootListing != null)
 			{
 				SortedList<File> mainDirs = filterFunction.apply(projectListing, rootListing);
@@ -1341,7 +1349,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 							// only delete it if the root has the exact same version; a different (major) version in the root
 							// (for example css-select 7 pulled in by the angular build while cheerio-select needs css-select 5)
 							// would otherwise be resolved instead of the version that npm installed for the solution
-							if (!isSamePackageVersion(file, new File(rootNodeModules, file.getName()))) return;
+							if (!shouldRemove(file.getName(), file, new File(rootNodeModules, file.getName()), rootDependencies, console)) return;
 							try
 							{
 								Files.walkFileTree(file.toPath(), DeletePathVisitor.INSTANCE);
@@ -1357,7 +1365,8 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 							SortedList<File> nestedResult = filterFunction.apply(file.listFiles(), new File(rootNodeModules, file.getName()).listFiles());
 							nestedResult.forEach(nested -> {
 								if (nested.isDirectory() && new File(nested, "package.json").exists() &&
-									isSamePackageVersion(nested, new File(new File(rootNodeModules, file.getName()), nested.getName())))
+									shouldRemove(file.getName() + "/" + nested.getName(), nested, new File(new File(rootNodeModules, file.getName()), nested.getName()),
+										rootDependencies, console))
 								{
 									try
 									{
@@ -1374,6 +1383,81 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 					}
 				});
 			}
+		}
+
+		/**
+		 * npm mode: adds an "overrides" section to the solution package.json with the exact versions of the direct (non file:) dependencies
+		 * of the root package.json (the parent folder), so npm can not install a different (newer) version of for example @angular/core as a
+		 * peer dependency of a solution package. Dependencies that the solution package.json declares itself are not overridden.
+		 */
+		public static void applyRootOverrides(File projectFolder, StringOutputStream console)
+		{
+			File rootPackageJson = new File(projectFolder.getParentFile(), "package.json");
+			File packageJson = new File(projectFolder, "package.json");
+			if (!rootPackageJson.isFile() || !packageJson.isFile()) return;
+			try
+			{
+				JSONObject rootDependencies = new JSONObject(Files.readString(rootPackageJson.toPath(), java.nio.charset.StandardCharsets.UTF_8))
+					.optJSONObject("dependencies");
+				if (rootDependencies == null) return;
+				JSONObject json = new JSONObject(Files.readString(packageJson.toPath(), java.nio.charset.StandardCharsets.UTF_8));
+				JSONObject ownDependencies = json.optJSONObject("dependencies");
+				JSONObject overrides = json.optJSONObject("overrides");
+				if (overrides == null) overrides = new JSONObject();
+				boolean changed = false;
+				for (String name : rootDependencies.keySet())
+				{
+					String version = rootDependencies.optString(name, "");
+					if (version.isEmpty() || version.startsWith("file:")) continue;
+					if (ownDependencies != null && ownDependencies.has(name)) continue;
+					if (!version.equals(overrides.optString(name, null)))
+					{
+						overrides.put(name, version);
+						changed = true;
+					}
+				}
+				if (changed)
+				{
+					json.put("overrides", overrides);
+					Files.writeString(packageJson.toPath(), json.toString(2), java.nio.charset.StandardCharsets.UTF_8);
+					WebPackagesListener.writeConsole(console, "- npm mode: added the root package.json dependency versions as overrides to the solution package.json");
+				}
+			}
+			catch (IOException | JSONException e)
+			{
+				WebPackagesListener.writeErrorToConsoleAndLog(console, e, "Exception while adding the root overrides to the solution package.json: ");
+			}
+		}
+
+		/**
+		 * @return the names of the direct "dependencies" of the package.json in the given root folder (empty if there is none).
+		 */
+		private static Set<String> readRootDependencies(File rootFolder)
+		{
+			File packageJson = new File(rootFolder, "package.json");
+			if (!packageJson.isFile()) return Collections.emptySet();
+			try
+			{
+				JSONObject dependencies = new JSONObject(Files.readString(packageJson.toPath(), java.nio.charset.StandardCharsets.UTF_8)).optJSONObject("dependencies");
+				return dependencies != null ? new HashSet<>(dependencies.keySet()) : Collections.emptySet();
+			}
+			catch (IOException | JSONException e)
+			{
+				return Collections.emptySet();
+			}
+		}
+
+		/**
+		 * @return true if the solution copy of the package must be deleted: it is a direct dependency of the root package.json (the root
+		 *         version always wins) or the root has exactly the same version.
+		 */
+		private static boolean shouldRemove(String packageName, File projectPackage, File rootPackage, Set<String> rootDependencies, StringOutputStream console)
+		{
+			if (isSamePackageVersion(projectPackage, rootPackage)) return true;
+			if (!rootDependencies.contains(packageName)) return false;
+			WebPackagesListener.writeConsole(console, "Removing " + packageName + " " + readPackageVersion(projectPackage) + " from the solution node_modules, the root version " +
+				readPackageVersion(rootPackage) + " is used (a direct dependency of the root package.json may only exist once)");
+			return true;
 		}
 
 		/**
