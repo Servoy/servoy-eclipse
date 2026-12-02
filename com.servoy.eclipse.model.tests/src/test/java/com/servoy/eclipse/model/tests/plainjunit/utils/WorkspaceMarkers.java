@@ -84,6 +84,8 @@ public final class WorkspaceMarkers implements AutoCloseable
 
 	private final List<RecordedMarker> markers = Collections.synchronizedList(new ArrayList<>());
 	private final Map<String, String> fileContents = new java.util.concurrent.ConcurrentHashMap<>();
+	private volatile boolean existenceByContent;
+	private final IWorkspaceRoot root;
 	private final MockedStatic<ResourcesPlugin> resourcesPlugin;
 	private final MockedStatic<Platform> platform;
 
@@ -92,10 +94,11 @@ public final class WorkspaceMarkers implements AutoCloseable
 		// the internal Workspace class, so that WorkspaceJobs (UpdateMarkersJob, ...) can be created and run
 		IWorkspace workspace = mock(Workspace.class);
 		IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+		this.root = root;
 		when(workspace.getRoot()).thenReturn(root);
 		when(root.contains(root)).thenReturn(Boolean.TRUE);
 		when(root.isConflicting(root)).thenReturn(Boolean.TRUE);
-		when(root.getFile(any(IPath.class))).thenAnswer(invocation -> file(invocation.getArgument(0).toString()));
+		when(root.getFile(any(IPath.class))).thenAnswer(invocation -> file(invocation.getArgument(0).toString(), existenceByContent));
 		org.eclipse.core.resources.IFolder rootFolder = mock(org.eclipse.core.resources.IFolder.class);
 		when(rootFolder.exists()).thenReturn(Boolean.FALSE);
 		when(root.getFolder(any(IPath.class))).thenReturn(rootFolder);
@@ -119,6 +122,28 @@ public final class WorkspaceMarkers implements AutoCloseable
 		resourcesPlugin.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
 		platform = Mockito.mockStatic(Platform.class);
 		platform.when(Platform::getExtensionRegistry).thenReturn(registry);
+	}
+
+	/**
+	 * From now on a file that is asked from the workspace root only exists while it has content (written by the code under test or given with
+	 * {@link #withFile}), like the files of a project. Without it every file of the root exists.
+	 */
+	public WorkspaceMarkers filesExistOnlyWithContent()
+	{
+		existenceByContent = true;
+		return this;
+	}
+
+	/** From now on the workspace root has a project with the given name that is located in the given directory on disk (what getProjectFile reads). */
+	public WorkspaceMarkers projectLocatedAt(String name, java.io.File directory)
+	{
+		IProject located = mock(IProject.class);
+		IPath location = mock(IPath.class);
+		when(location.toFile()).thenReturn(directory);
+		when(located.getLocation()).thenReturn(location);
+		when(located.getName()).thenReturn(name);
+		when(root.getProject(name)).thenReturn(located);
+		return this;
 	}
 
 	/** The static mock of {@link Platform} of this workspace, for tests that give it an extension registry or adapter manager (it is closed with this object). */
@@ -265,6 +290,12 @@ public final class WorkspaceMarkers implements AutoCloseable
 				fileContents.remove(path);
 				return null;
 			}).when(file).delete(anyBoolean(), Mockito.<IProgressMonitor> any());
+			// moving a file moves its content to the new path
+			doAnswer(invocation -> {
+				String moved = fileContents.remove(path);
+				if (moved != null) fileContents.put(invocation.getArgument(0).toString(), moved);
+				return null;
+			}).when(file).move(any(IPath.class), anyBoolean(), Mockito.<IProgressMonitor> any());
 		}
 		catch (Exception e)
 		{
