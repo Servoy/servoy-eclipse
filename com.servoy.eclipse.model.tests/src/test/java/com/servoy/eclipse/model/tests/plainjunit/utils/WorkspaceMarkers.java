@@ -226,6 +226,9 @@ public final class WorkspaceMarkers implements AutoCloseable
 			return (i >= 0 && i < n.length() - 1) ? n.substring(i + 1) : null;
 		});
 		when(file.getType()).thenReturn(Integer.valueOf(IResource.FILE));
+		// a file is a scheduling rule that contains itself, so jobs can use it
+		when(file.contains(file)).thenReturn(Boolean.TRUE);
+		when(file.isConflicting(file)).thenReturn(Boolean.TRUE);
 		when(file.getFullPath()).thenReturn(new org.eclipse.core.runtime.Path(path));
 		// getFileLength reads getLocation().toFile().length(): a File that reports the length of the stored content
 		IPath location = mock(IPath.class);
