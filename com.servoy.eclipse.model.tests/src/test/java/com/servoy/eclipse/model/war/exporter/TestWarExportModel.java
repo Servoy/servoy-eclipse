@@ -72,7 +72,11 @@ public class TestWarExportModel extends AbstractWarExportModel
 	@Override public boolean getStartRMI() { return startRMI; }
 	@Override public String getStartRMIPort() { return startRMIPort; }
 	@Override public SortedSet<String> getSelectedServerNames() { return selectedServerNames; }
-	@Override public ServerConfiguration getServerConfiguration(String serverName) { return null; }
+	public Map<String, ServerConfiguration> serverConfigurations = new java.util.HashMap<>();
+	/** when true the real file checks of {@link AbstractWarExportModel} run, otherwise they report no problem */
+	public boolean realFileChecks = false;
+
+	@Override public ServerConfiguration getServerConfiguration(String serverName) { return serverConfigurations.get(serverName); }
 	@Override public List<String> getPluginLocations() { return pluginLocations; }
 	@Override public Set<String> getComponentsUsedExplicitlyBySolution() { return componentsUsedExplicitlyBySolution; }
 	@Override public Set<String> getComponentsNeededUnderTheHood() { return componentsNeededUnderTheHood; }
@@ -107,11 +111,26 @@ public class TestWarExportModel extends AbstractWarExportModel
 	@Override public boolean isOverwriteDeployedServoyProperties() { return super.isOverwriteDeployedServoyProperties(); }
 	@Override public String getWebXMLFileName() { return webXMLFileName; }
 	@Override public String getLog4jConfigurationFile() { return log4jConfigurationFile; }
-	@Override public String checkWebXML() { return null; }
+	@Override public String checkWebXML() { return realFileChecks ? super.checkWebXML() : null; }
 	@Override public boolean isPrecompressBrotli() { return false; }
 	@Override public boolean isPrecompressGzip() { return false; }
 	@Override public boolean isInjectTomcatPrecompressed() { return false; }
-	@Override public String checkLog4jConfigurationFile() { return null; }
+	@Override public String checkLog4jConfigurationFile() { return realFileChecks ? super.checkLog4jConfigurationFile() : null; }
+
+	/** @see AbstractWarExportModel#searchForComponentsAndServicesBothDefaultAndInSolution() */
+	public void searchComponentsAndServices() { searchForComponentsAndServicesBothDefaultAndInSolution(); }
+
+	public java.util.Set<String> exportedLayoutPackages() { return exportedLayoutPackages; }
+
+	// the values of AbstractWarExportModel itself, for the getters and fields that this test model overrides or hides
+	public java.util.Set<String> abstractComponentsNeededUnderTheHood() { return super.getComponentsNeededUnderTheHood(); }
+	public java.util.Set<String> abstractServicesNeededUnderTheHood() { return super.getServicesNeededUnderTheHoodWithoutSabloServices(); }
+	public String[] abstractModulesToExport() { return super.getModulesToExport(); }
+	public Object[] abstractDefaults()
+	{
+		return new Object[] { super.isProtectWithPassword(), super.getPassword(), super.isExportReferencedModules(), super.isExportReferencedWebPackages(),
+			super.useImportSettings(), super.getImportSettings(), super.getModulesWebPackages() };
+	}
 	@Override public List<String> getNonActiveSolutions() { return nonActiveSolutions; }
 	@Override public boolean isExportNonActiveSolutions() { return exportNonActiveSolutions; }
 	@Override public Map<String, String> getUpgradedLicenses() { return upgradedLicenses; }
