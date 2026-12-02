@@ -137,6 +137,7 @@ public final class WorkspaceMarkers implements AutoCloseable
 		IProject project = mock(IProject.class);
 		String root = "/" + name;
 		when(project.getName()).thenReturn(name);
+		when(project.getProject()).thenReturn(project);
 		when(project.exists()).thenReturn(Boolean.TRUE);
 		when(project.isOpen()).thenReturn(Boolean.TRUE);
 		when(project.getFullPath()).thenReturn(new org.eclipse.core.runtime.Path(root));
