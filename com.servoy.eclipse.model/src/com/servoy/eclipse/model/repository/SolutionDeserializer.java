@@ -164,6 +164,15 @@ public class SolutionDeserializer
 	{
 
 	};
+
+	/**
+	 * SVY-21431: set together with {@link #DUPLICATE_UUID_OTHER_FILE}: the absolute path of the file the persist was read from before
+	 * that other file. The two files declare the same uuid; one of them is the persist's own file, the other one is the duplicate.
+	 */
+	public static final RuntimeProperty<String> DUPLICATE_UUID_PREVIOUS_FILE = new RuntimeProperty<String>()
+	{
+
+	};
 	private final IDeveloperRepository repository;
 	private final ErrorKeeper<File, String> errorKeeper;
 	private static final Map<UUID, HashSet<UUID>> alreadyUsedUUID = new HashMap<UUID, HashSet<UUID>>(16, 0.9f);
@@ -1923,10 +1932,21 @@ public class SolutionDeserializer
 			if (file != null && !fileName.equals(file.getName()) && SolutionSerializer.isJSONFile(fileName))
 			{
 				((AbstractBase)retval).setRuntimeProperty(POSSIBLE_DUPLICATE_UUID, Boolean.TRUE);
-				// SVY-21431: same persist (uuid) is read from a second file; record that other file's path so
-				// the builder confirms the duplicate from memory instead of scanning sibling files on disk.
-				// only for persists that have their own file: form elements share their form's file and the old scan never reported them
-				if (!SolutionSerializer.isCompositeItem(retval)) ((AbstractBase)retval).setRuntimeProperty(DUPLICATE_UUID_OTHER_FILE, file.getAbsolutePath());
+				// SVY-21431: same persist (uuid) is read from a second file. Only for persists that have their own file: form
+				// elements share their form's file and the old scan never reported them.
+				if (!SolutionSerializer.isCompositeItem(retval))
+				{
+					File previousFile = new File(file.getParentFile(), fileName);
+					// Record the duplicate pair only while the file the persist was read from before still exists: then the
+					// uuid is really declared twice (a copy), and the read file may even become the persist's own file when
+					// the copy also changed the inner name. When the previous file is gone it was a plain rename, not a
+					// duplicate. Checked through the workspace (resource tree, no file read) when the file is in it.
+					if (fileExists(previousFile))
+					{
+						((AbstractBase)retval).setRuntimeProperty(DUPLICATE_UUID_OTHER_FILE, file.getAbsolutePath());
+						((AbstractBase)retval).setRuntimeProperty(DUPLICATE_UUID_PREVIOUS_FILE, previousFile.getAbsolutePath());
+					}
+				}
 			}
 		}
 
@@ -1988,6 +2008,16 @@ public class SolutionDeserializer
 	}
 
 	/**
+	 * SVY-21431: whether the given file exists, through the workspace resource tree when the file is in the workspace (no file system
+	 * access) and through the file system otherwise.
+	 */
+	private static boolean fileExists(File file)
+	{
+		IFile workspaceFile = ResourcesPlugin.getWorkspace().getRoot().getFileForLocation(new Path(file.getAbsolutePath()));
+		return workspaceFile != null ? workspaceFile.exists() : file.exists();
+	}
+
+	/**
 	 * SVY-21431: a sibling that recorded this file as the other file declaring its uuid is no longer duplicated by it, so drop
 	 * that record (the builder then clears the duplicate marker on its next run). Only json files can be recorded.
 	 */
@@ -1999,9 +2029,11 @@ public class SolutionDeserializer
 		while (siblings.hasNext())
 		{
 			IPersist sibling = siblings.next();
-			if (path.equals(((AbstractBase)sibling).getRuntimeProperty(DUPLICATE_UUID_OTHER_FILE)))
+			if (path.equals(((AbstractBase)sibling).getRuntimeProperty(DUPLICATE_UUID_OTHER_FILE)) ||
+				path.equals(((AbstractBase)sibling).getRuntimeProperty(DUPLICATE_UUID_PREVIOUS_FILE)))
 			{
 				((AbstractBase)sibling).setRuntimeProperty(DUPLICATE_UUID_OTHER_FILE, null);
+				((AbstractBase)sibling).setRuntimeProperty(DUPLICATE_UUID_PREVIOUS_FILE, null);
 			}
 		}
 	}

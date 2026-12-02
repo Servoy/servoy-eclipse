@@ -139,19 +139,22 @@ builder can confirm the duplicate from memory:
    and, when `fs instanceof DeveloperFlattenedSolution`,
    `((DeveloperFlattenedSolution) fs).getDuplicateUUIDList().get(uuid)` — a collision exists
    if the list holds a persist other than this one.
-2. **Site 3** — if the index reported nothing, a non-null `DUPLICATE_UUID_OTHER_FILE` confirms
-   the duplicate only when **both** hold:
-   - the recorded file is **not the persist's own file** (derived from its current name via
-     `SolutionSerializer.getFilePath`). After an external rename that also changes the inner
-     name, the "other" file is the persist's own new file; the old scan skipped the own file
-     too (peer review round 2, R1);
-   - the recorded file **still exists** (an `IFile.exists()` workspace resource-tree lookup, no
-     file is read).
+2. **Site 3** — the same persist is read from a second file. Deserialization records the
+   pair **only while the file the persist was read from before still exists** (a copy; in a
+   plain external rename that file is gone, so nothing is recorded — peer review round 2, R1):
+   `DUPLICATE_UUID_OTHER_FILE` = the file just read, `DUPLICATE_UUID_PREVIOUS_FILE` = the file
+   it was read from before. The existence check goes through the workspace resource tree
+   (`IFile.exists()`), it reads no file. If the index reported nothing, the builder takes the
+   one of the two recorded files that is **not the persist's own file** (derived from its
+   current name via `SolutionSerializer.getFilePath`) and confirms the duplicate while that
+   file still exists. A copy whose inner name was also changed makes the read file the
+   persist's own file; the previous file is then the duplicate, as the old scan found it
+   (peer review round 3, finding 1).
 
    A copy given a **new UUID** (peer review round 2, R2) is handled where the copy is read
    again, not with an extra cache: when `deserializePersist` re-reads (`testExisting`) a json
    file whose UUID matches no existing persist, `clearDuplicateUUIDOtherFile(parent, file)`
-   drops the `DUPLICATE_UUID_OTHER_FILE` of any sibling that recorded that file. The next build
+   drops both recorded files of any sibling that recorded that file. The next build
    then no longer confirms the duplicate. So the marker clears when the copy is deleted,
    renamed, or given a new UUID.
 
@@ -160,7 +163,15 @@ builder can confirm the duplicate from memory:
    scan compared only each file's top-level UUID and never reported elements, so Site 3 sets
    `DUPLICATE_UUID_OTHER_FILE` only when `!SolutionSerializer.isCompositeItem(persist)`, and the
    clear pass is skipped when the parent is a composite with items (a form). This also keeps the
-   clear pass from running once per element of a re-read form.
+   clear pass from running once per element of a re-read form. `checkDuplicateUUID` also skips
+   form elements entirely, so two form files with the same UUID loaded at startup give one
+   marker on the form, not one per element (peer review round 3, finding 2).
+
+   A cancel between project builds (`SubMonitor.split` throws `OperationCanceledException`)
+   goes through `ServoyBuilder.split`, which calls `forgetLastBuiltState()` like
+   `checkCancel()`, so the next build is a full one (round 3, finding 3). The helpers only used
+   inside the builder package (`getDuplicateUUIDs`, the 3-argument `checkDuplicateUUID`,
+   `countPersists`) are package-private (round 3, finding 4).
 
    When neither confirms, the not-found tail clears both flags, so the marker does not outlive
    the duplicate.

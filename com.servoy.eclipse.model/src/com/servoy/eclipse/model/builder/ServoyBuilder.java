@@ -729,12 +729,12 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 			buildProgress.setWorkRemaining(Math.max(modulesToBuild.length, 1));
 			for (ServoyProject project : modulesToBuild)
 			{
-				fullBuild(project.getProject(), buildProgress.split(1));
+				fullBuild(project.getProject(), split(buildProgress, 1));
 			}
 		}
 		else if (kind == FULL_BUILD)
 		{
-			fullBuild(getProject(), buildProgress.split(100));
+			fullBuild(getProject(), split(buildProgress, 100));
 		}
 		else
 		{
@@ -769,14 +769,14 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 				}
 				if (needFullBuild)
 				{
-					fullBuild(getProject(), buildProgress.split(100));
+					fullBuild(getProject(), split(buildProgress, 100));
 				}
 				else
 				{
 					IResourceDelta delta = getDelta(getProject());
 					if (delta != null)
 					{
-						incrementalBuild(delta, buildProgress.split(50));
+						incrementalBuild(delta, split(buildProgress, 50));
 					}
 					// servoy builder is not called on resources project, so, if we can do an incremental build, do it when main active project is checked
 					if (resourcesProjectDelta != null)
@@ -784,7 +784,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 						ServoyProject activeProject = getServoyModel().getActiveProject();
 						if (activeProject != null && activeProject.getProject().getName().equals(getProject().getName()))
 						{
-							incrementalBuild(resourcesProjectDelta, buildProgress.split(50));
+							incrementalBuild(resourcesProjectDelta, split(buildProgress, 50));
 						}
 					}
 				}
@@ -1791,17 +1791,20 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	 * SVY-21431: the in-memory duplicate-UUID map of the active developer solution (empty when there is none). Fetch it once and
 	 * pass it to {@link #checkDuplicateUUID(IPersist, IProject, Map)} for every flagged persist, instead of once per persist.
 	 */
-	public static Map<UUID, List<IPersist>> getDuplicateUUIDs()
+	static Map<UUID, List<IPersist>> getDuplicateUUIDs()
 	{
 		FlattenedSolution fs = ServoyModelFinder.getServoyModel().getFlattenedSolution();
 		return fs instanceof DeveloperFlattenedSolution dfs ? dfs.getDuplicateUUIDList() : Collections.emptyMap();
 	}
 
-	public static void checkDuplicateUUID(IPersist persist, IProject project, Map<UUID, List<IPersist>> indexDuplicates)
+	static void checkDuplicateUUID(IPersist persist, IProject project, Map<UUID, List<IPersist>> indexDuplicates)
 	{
 		boolean found = false;
 
-		if (Utils.getAsBoolean(((AbstractBase)persist).getRuntimeProperty(SolutionDeserializer.POSSIBLE_DUPLICATE_UUID)))
+		// SVY-21431: form elements live in their form's file; the old sibling-file scan only ever compared the top-level uuid of each file,
+		// so a duplicated form is reported once on the form and not once per element
+		if (!SolutionSerializer.isCompositeItem(persist) &&
+			Utils.getAsBoolean(((AbstractBase)persist).getRuntimeProperty(SolutionDeserializer.POSSIBLE_DUPLICATE_UUID)))
 		{
 			// SVY-21431: confirm the duplicate entirely from in-memory state - no sibling-file reads
 			// (see isDuplicateConfirmedInMemory for the two cases).
@@ -1826,6 +1829,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 		{
 			((AbstractBase)persist).setRuntimeProperty(SolutionDeserializer.POSSIBLE_DUPLICATE_UUID, null);
 			((AbstractBase)persist).setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_OTHER_FILE, null);
+			((AbstractBase)persist).setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_PREVIOUS_FILE, null);
 		}
 	}
 
@@ -1834,9 +1838,9 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	 * <ol>
 	 * <li>two distinct persist instances share the UUID: the developer persist index lists a persist other than this one;
 	 * <li>the same persist instance was re-read from a second file: deserialization recorded that file's path in
-	 * DUPLICATE_UUID_OTHER_FILE. That only counts while the recorded file is not the persist's own file (an external rename
-	 * makes the "other" file the persist's own new file; the old sibling-file scan skipped it too) and while that file still
-	 * exists. When the copy is given a new UUID, the deserializer clears the property as it reads the copy again.
+	 * DUPLICATE_UUID_OTHER_FILE, and the file it was read from before in DUPLICATE_UUID_PREVIOUS_FILE (only while that file still
+	 * existed, so a plain external rename records nothing). The one of the two that is not the persist's own file is the duplicate,
+	 * and it counts while it still exists. When the copy is given a new UUID, the deserializer clears both as it reads the copy again.
 	 * </ol>
 	 *
 	 * @param indexDuplicates the developer persist index duplicate map (may be null)
@@ -1850,7 +1854,15 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 		if (withSameUUID != null && withSameUUID.stream().anyMatch(other -> other != persist)) return true;
 
 		String otherFile = ((AbstractBase)persist).getRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_OTHER_FILE);
-		if (otherFile == null || new File(otherFile).equals(ownFilePath != null ? new File(ownFilePath) : null)) return false;
+		if (otherFile == null) return false;
+		File ownFile = ownFilePath != null ? new File(ownFilePath) : null;
+		if (new File(otherFile).equals(ownFile))
+		{
+			// the copy also changed the inner name, so the read file became the persist's own file: the file it was read from before
+			// declares the same uuid
+			otherFile = ((AbstractBase)persist).getRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_PREVIOUS_FILE);
+			if (otherFile == null || new File(otherFile).equals(ownFile)) return false;
+		}
 		return otherFileExists.test(otherFile);
 	}
 
@@ -3607,6 +3619,23 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 		this.monitor = null;
 	}
 
+	/**
+	 * SVY-21431: {@link SubMonitor#split(int)} also checks for cancellation; when it cancels, forget the built state the same way
+	 * {@link #checkCancel()} does, so the next build is a full one again.
+	 */
+	private SubMonitor split(SubMonitor progress, int work)
+	{
+		try
+		{
+			return progress.split(work);
+		}
+		catch (OperationCanceledException e)
+		{
+			forgetLastBuiltState();
+			throw e;
+		}
+	}
+
 	protected void checkCancel()
 	{
 		if (monitor != null && monitor.isCanceled())
@@ -3640,7 +3669,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	 * {@link #checkServoyProject} (each persist is one tick, a form counts with all its elements because
 	 * ServoyFormBuilder.addFormMarkers validates them).
 	 */
-	public static int countPersists(IPersist root)
+	static int countPersists(IPersist root)
 	{
 		int[] count = { 0 };
 		root.acceptVisitor(o -> {
