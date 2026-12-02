@@ -19,6 +19,7 @@ package com.servoy.eclipse.model.tests.plainjunit.builder;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,12 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.tests.plainjunit.utils.RepositoryFixture;
 import com.servoy.eclipse.model.tests.plainjunit.utils.TestFlattenedSolution;
 import com.servoy.j2db.persistence.Field;
+import com.servoy.j2db.persistence.Part;
+import com.servoy.j2db.persistence.Portal;
+import com.servoy.j2db.persistence.Relation;
+import com.servoy.j2db.persistence.Tab;
+import com.servoy.j2db.persistence.TabPanel;
+import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.GraphicalComponent;
 import com.servoy.j2db.persistence.ScriptNameValidator;
@@ -172,5 +179,195 @@ class ServoyFormBuilderFormChecksTest
 		List<String> messages = check(form);
 
 		assertEquals(List.of(MarkerMessages.FormNamedElementDuplicateTabSequence.fill("f1", "b").getText()), messages);
+	}
+
+	@Test
+	@DisplayName("two parts of the same type that cannot be moved are reported as duplicate parts")
+	@SuppressWarnings("deprecation")
+	void duplicatePart() throws Exception
+	{
+		Form form = newForm("f1");
+		form.createNewPart(Part.BODY, 100);
+		form.createNewPart(Part.BODY, 200);
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormDuplicatePart.fill("f1", Part.getDisplayName(Part.BODY)).getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a css position form without a body part is reported with the marker attributes")
+	void cssPositionNoBody() throws Exception
+	{
+		Form form = newForm("f1");
+		form.setUseCssPosition(Boolean.TRUE);
+
+		List<String> messages = check(form);
+
+		assertAll(() -> assertTrue(messages.contains(MarkerMessages.FormCssPositionNoBodyPart.fill("f1").getText()), messages.toString()),
+			() -> assertEquals(form.getUUID().toString(), fixture.workspace().markers().stream().filter(m -> m.attributes().containsKey("Uuid")).findFirst().get().attributes().get("Uuid")));
+	}
+
+	@Test
+	@DisplayName("a tab panel without tab sequence is reported")
+	void tabPanelTabSequence() throws Exception
+	{
+		Form form = newForm("f1");
+		TabPanel panel = form.createNewTabPanel("tabs");
+		panel.setTabSeq(-1);
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormTabPanelTabSequenceNotSet.fill("f1", "tabs").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a portal with a relation that does not exist is reported, also when it got a default name")
+	void portalInvalidRelation() throws Exception
+	{
+		Form form = newForm("f1");
+		Portal named = form.createNewPortal("portal1", new Point(0, 0));
+		named.setRelationName("nope");
+		Portal defaultNamed = form.createNewPortal(null, new Point(0, 50));
+		defaultNamed.setRelationName("nope2");
+
+		List<String> messages = check(form);
+
+		assertAll(() -> assertTrue(messages.contains(MarkerMessages.FormPortalNamedInvalidRelationName.fill("portal1").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.FormPortalNamedInvalidRelationName.fill(defaultNamed.getName()).getText()), messages.toString()));
+	}
+
+	@Test
+	@DisplayName("a portal element whose dataprovider is in another relation is reported")
+	void portalMismatchedRelation() throws Exception
+	{
+		solution.createNewRelation(VALIDATOR, "rel1", "db:/srv/orders", "db:/srv/customers", com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		Form form = newForm("f1");
+		Portal portal = form.createNewPortal("portal1", new Point(0, 0));
+		portal.setRelationName("rel1");
+		Field field = portal.createNewField(new Point(0, 0));
+		field.setName("fld");
+		field.setDataProviderID("otherRelation.name");
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormPortalNamedElementNamedMismatchedRelation.fill("fld", "portal1", "otherRelation", "rel1").getText()),
+			messages.toString());
+	}
+
+	@Test
+	@DisplayName("a related tab with a relation that cannot be resolved is reported")
+	void tabUnsolvedRelation() throws Exception
+	{
+		Form form = newForm("f1");
+		Form tabForm = newForm("tabForm");
+		TabPanel panel = form.createNewTabPanel("tabs");
+		panel.setTabSeq(1);
+		Tab tab = panel.createNewTab("tab1", "missingRelation", tabForm);
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormRelatedTabUnsolvedRelation.fill("missingRelation").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a label for an element that does not exist is reported")
+	void labelForMissing() throws Exception
+	{
+		Form form = newForm("f1");
+		GraphicalComponent label = form.createNewGraphicalComponent(new Point(10, 10));
+		label.setName("lbl");
+		label.setLabelFor("nothing");
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormLabelForElementNotFound.fill("f1", "nothing").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a label that has a label for an existing element is not reported")
+	void labelForFound() throws Exception
+	{
+		Form form = newForm("f1");
+		Field field = form.createNewField(new Point(10, 40));
+		field.setName("target");
+		GraphicalComponent label = form.createNewGraphicalComponent(new Point(10, 10));
+		label.setName("lbl");
+		label.setLabelFor("target");
+
+		List<String> messages = check(form);
+
+		assertEquals(List.of(), messages);
+	}
+
+	@Test
+	@DisplayName("a rollover image without an image media is reported")
+	void rolloverWithoutImage() throws Exception
+	{
+		Form form = newForm("f1");
+		GraphicalComponent label = form.createNewGraphicalComponent(new Point(10, 10));
+		label.setName("lbl");
+		label.setRolloverImageMediaID(com.servoy.j2db.util.UUID.randomUUID().toString());
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.ImageMediaNotSet.fill("f1").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a list box field without a valuelist is reported as missing a required property")
+	void listBoxWithoutValuelist() throws Exception
+	{
+		Form form = newForm("f1");
+		Field field = form.createNewField(new Point(10, 10));
+		field.setName("list");
+		field.setDisplayType(Field.LIST_BOX);
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.RequiredPropertyMissingOnElement.fill("valuelist", "list", "f1").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("an editable combobox with a custom valuelist that has real values is reported")
+	void editableComboboxRealValues() throws Exception
+	{
+		ValueList valueList = solution.createNewValueList(VALIDATOR, "vl1");
+		valueList.setValueListType(com.servoy.base.persistence.constants.IValueListConstants.CUSTOM_VALUES);
+		valueList.setCustomValues("a|1\nb|2");
+		Form form = newForm("f1");
+		Field field = form.createNewField(new Point(10, 10));
+		field.setName("combo");
+		field.setDisplayType(Field.COMBOBOX);
+		field.setEditable(true);
+		field.setValuelistID(valueList.getUUID().toString());
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormEditableNamedComboboxCustomValuelist.fill("combo").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a named foundset that is not a global relation is reported as an invalid property target")
+	void namedFoundsetNotFound() throws Exception
+	{
+		Form form = newForm("f1");
+		form.setNamedFoundSet("nonexistentRelation");
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.PropertyInFormTargetNotFound.fill("namedFoundset", "f1").getText()), messages.toString());
+	}
+
+	@Test
+	@DisplayName("a row background calculation that does not exist is reported")
+	void rowBgCalculationMissing() throws Exception
+	{
+		Form form = newForm("f1");
+		form.setRowBGColorCalculation("globals.noSuchMethod");
+
+		List<String> messages = check(form);
+
+		assertTrue(messages.contains(MarkerMessages.FormRowBGCalcTargetNotFound.fill("f1").getText()), messages.toString());
 	}
 }
