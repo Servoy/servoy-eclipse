@@ -1,0 +1,390 @@
+/*
+ This file belongs to the Servoy development and deployment environment, Copyright (C) 1997-2026 Servoy BV
+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Affero General Public License as published by the Free
+ Software Foundation; either version 3 of the License, or (at your option) any
+ later version.
+
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License along
+ with this program; if not, see http://www.gnu.org/licenses or write to the Free
+ Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
+ */
+
+package com.servoy.eclipse.model.tests.plainjunit.builder;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.HashMap;
+import java.util.List;
+
+import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IProjectDescription;
+import org.eclipse.core.runtime.Platform;
+import org.eclipse.core.runtime.preferences.IEclipsePreferences;
+import org.eclipse.core.runtime.preferences.IPreferencesService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import com.servoy.eclipse.model.ModelTestAccess;
+import com.servoy.eclipse.model.builder.MarkerMessages;
+import com.servoy.eclipse.model.builder.ServoyBuilderTestAccess;
+import com.servoy.eclipse.model.extensions.IServoyModel;
+import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.eclipse.model.tests.plainjunit.utils.RepositoryFixture;
+import com.servoy.eclipse.model.tests.plainjunit.utils.TestFlattenedSolution;
+import com.servoy.eclipse.model.nature.ServoyResourcesProject;
+import com.servoy.base.persistence.IBaseColumn;
+import com.servoy.j2db.persistence.AbstractRepository;
+import com.servoy.j2db.persistence.Column;
+import com.servoy.j2db.persistence.ColumnInfo;
+import com.servoy.j2db.persistence.IColumnTypes;
+import com.servoy.j2db.persistence.ITable;
+import com.servoy.j2db.persistence.IServer;
+import com.servoy.j2db.persistence.IServerInternal;
+import com.servoy.j2db.persistence.IServerManagerInternal;
+import com.servoy.j2db.persistence.ScriptNameValidator;
+import com.servoy.j2db.persistence.ServerConfig;
+import com.servoy.j2db.persistence.SolutionMetaData;
+import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
+
+/**
+ * The project level checks of {@link com.servoy.eclipse.model.builder.ServoyBuilder}, driven through checkResource(project) like an
+ * incremental build does: the modules of a solution, the resources projects, the login solution and the i18n table. The model, the projects and
+ * the server manager are mocks, the solution is a real one.
+ */
+class ServoyBuilderProjectTest
+{
+	private RepositoryFixture fixture;
+	private Solution solution;
+	private IProject project;
+	private ServoyProject servoyProject;
+	private IServoyModel model;
+	private IServerManagerInternal serverManager;
+	private ServoyBuilderTestAccess builder;
+
+	@BeforeEach
+	void setUp() throws Exception
+	{
+		fixture = new RepositoryFixture();
+		solution = fixture.newSolution("sol");
+		model = ModelTestAccess.installMockServoyModel();
+		IApplicationServerSingleton applicationServer = ModelTestAccess.installMockApplicationServer();
+		serverManager = mock(IServerManagerInternal.class);
+		when(serverManager.getServerNames(any(boolean.class), any(boolean.class), any(boolean.class), any(boolean.class))).thenReturn(new String[0]);
+		when(applicationServer.getServerManager()).thenReturn(serverManager);
+		when(applicationServer.getDeveloperRepository()).thenReturn(fixture.repository());
+
+		// the project preferences of a project (ProjectScope) answer the default
+		IEclipsePreferences node = mock(IEclipsePreferences.class);
+		when(node.get(anyString(), any())).thenAnswer(invocation -> invocation.getArgument(1));
+		when(node.node(anyString())).thenReturn(node);
+		IPreferencesService preferences = mock(IPreferencesService.class);
+		when(preferences.getRootNode()).thenReturn(node);
+		fixture.workspace().platform().when(Platform::getPreferencesService).thenReturn(preferences);
+
+		project = fixture.workspace().project("sol");
+		IProjectDescription description = mock(IProjectDescription.class);
+		when(description.getReferencedProjects()).thenReturn(new IProject[0]);
+		when(project.getDescription()).thenReturn(description);
+		when(project.getReferencedProjects()).thenReturn(new IProject[0]);
+		servoyProject = mock(ServoyProject.class);
+		when(servoyProject.getProject()).thenReturn(project);
+		when(servoyProject.getSolution()).thenReturn(solution);
+		when(servoyProject.getSolutionMetaData()).thenReturn((com.servoy.j2db.persistence.SolutionMetaData)solution.getRootObjectMetaData());
+		when(servoyProject.getDeserializeExceptions()).thenReturn(new HashMap<>());
+		when(project.hasNature(ServoyProject.NATURE_ID)).thenReturn(Boolean.TRUE);
+		when(project.getNature(ServoyProject.NATURE_ID)).thenReturn(servoyProject);
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.TRUE);
+		when(model.getServoyProject("sol")).thenReturn(servoyProject);
+		when(model.getActiveProject()).thenReturn(servoyProject);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[] { servoyProject });
+		TestFlattenedSolution flattened = new TestFlattenedSolution(solution);
+		when(model.getFlattenedSolution()).thenReturn(flattened);
+		when(servoyProject.getEditingFlattenedSolution()).thenReturn(flattened);
+		builder = new ServoyBuilderTestAccess();
+	}
+
+	@AfterEach
+	void tearDown()
+	{
+		fixture.close();
+	}
+
+	private List<String> messages()
+	{
+		return fixture.workspace().messages();
+	}
+
+	@Test
+	@DisplayName("a module of the solution that is not in the workspace is reported with the module and solution name")
+	void moduleNotFound() throws Exception
+	{
+		solution.setModulesNames("missing");
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.ModuleNotFound.fill("missing", "sol").getText()), messages().toString()),
+			() -> assertEquals("missing", fixture.workspace().markers().get(0).attributes().get("moduleName")));
+	}
+
+	/** a module of the solution: a solution with its own workspace project, known to the model */
+	private ServoyProject module(String name, int solutionType) throws Exception
+	{
+		Solution moduleSolution = fixture.newSolution(name);
+		((SolutionMetaData)moduleSolution.getRootObjectMetaData()).setSolutionType(solutionType);
+		IProject moduleProject = fixture.workspace().project(name);
+		fixture.workspace().inRoot(moduleProject);
+		ServoyProject module = mock(ServoyProject.class);
+		when(module.getProject()).thenReturn(moduleProject);
+		when(module.getSolution()).thenReturn(moduleSolution);
+		when(module.getSolutionMetaData()).thenReturn((SolutionMetaData)moduleSolution.getRootObjectMetaData());
+		when(model.getServoyProject(name)).thenReturn(module);
+		return module;
+	}
+
+	@Test
+	@DisplayName("a non mobile solution with a mobile module is reported as a misplaced module")
+	void mobileModuleInNormalSolution() throws Exception
+	{
+		solution.setModulesNames("mod");
+		module("mod", SolutionMetaData.MOBILE);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains("Module mod is a non-mobile solution module, it should have solution type Mobile shared module or other non-mobile type."),
+			messages().toString());
+	}
+
+	@Test
+	@DisplayName("a mobile solution with a module that is not mobile is misplaced, and invalid when it has more than relations and calculations")
+	void normalModuleInMobileSolution() throws Exception
+	{
+		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.MOBILE);
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		module.getSolution().createNewForm(new ScriptNameValidator(), null, "f1", null, true, new java.awt.Dimension(10, 10));
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains("Module mod is a mobile solution module, it should have solution type Mobile or Mobile shared module."),
+			messages().toString()),
+			() -> assertTrue(messages().contains("Module mod is a mobile solution module, so it should contain only relations and calculations."),
+				messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a solution and a module with a higher file version than this Servoy are reported")
+	void higherFileVersion() throws Exception
+	{
+		((SolutionMetaData)solution.getRootObjectMetaData()).setFileVersion(AbstractRepository.repository_version + 1);
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		module.getSolutionMetaData().setFileVersion(AbstractRepository.repository_version + 1);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.SolutionWithHigherFileVersion.fill("Solution", "sol").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.SolutionWithHigherFileVersion.fill("Module", "mod").getText()), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a module that uses another resources project than the solution is reported")
+	void differentResourcesProject() throws Exception
+	{
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		when(servoyProject.getResourcesProject()).thenReturn(mock(ServoyResourcesProject.class));
+		when(module.getResourcesProject()).thenReturn(mock(ServoyResourcesProject.class));
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.ModuleDifferentResourceProject.fill("mod", "sol").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("a solution that references more than one resources project, or a project that is not there, is reported")
+	void resourceReferences() throws Exception
+	{
+		IProject first = fixture.workspace().project("res1");
+		IProject second = fixture.workspace().project("res2");
+		IProject gone = mock(IProject.class);
+		when(gone.getName()).thenReturn("gone");
+		for (IProject resources : new IProject[] { first, second })
+		{
+			when(resources.isAccessible()).thenReturn(Boolean.TRUE);
+			when(resources.hasNature(ServoyResourcesProject.NATURE_ID)).thenReturn(Boolean.TRUE);
+		}
+		when(project.getDescription().getReferencedProjects()).thenReturn(new IProject[] { first, second, gone });
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.ReferencesToMultipleResources.fill("sol").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.MissingProjectReference.fill("gone", "sol").getText()), messages().toString()),
+			() -> assertEquals("gone", fixture.workspace().markers().stream().map(m -> m.attributes().get("projectReferenceName")).filter(java.util.Objects::nonNull)
+				.findFirst().orElse(null)));
+	}
+
+	@Test
+	@DisplayName("an i18n table that is hidden in developer, and a module with another i18n table, are reported")
+	void i18n() throws Exception
+	{
+		solution.setI18nDataSource("db:/srv/i18n");
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		module.getSolution().setI18nDataSource("db:/srv/other");
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		ServerConfig config = mock(ServerConfig.class);
+		when(config.isEnabled()).thenReturn(Boolean.TRUE);
+		when(server.getConfig()).thenReturn(config);
+		when(server.isValid()).thenReturn(Boolean.TRUE);
+		when(server.isTableMarkedAsHiddenInDeveloper("i18n")).thenReturn(Boolean.TRUE);
+		Mockito.doReturn(server).when(serverManager).getServer("srv");
+
+		builder.checkResource(project);
+
+		assertAll(
+			() -> assertTrue(messages().contains(MarkerMessages.TableMarkedAsHiddenButUsedIn.fill("db:/srv/i18n", "i18n for solution ", "sol").getText()),
+				messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.ModuleDifferentI18NTable.fill("mod", "sol").getText()), messages().toString()));
+	}
+
+	private Column column(String name, ColumnInfo info)
+	{
+		Column column = mock(Column.class);
+		when(column.getName()).thenReturn(name);
+		when(column.getDataProviderID()).thenReturn(name);
+		when(column.getDataProviderType()).thenReturn(Integer.valueOf(IColumnTypes.TEXT));
+		when(column.getColumnInfo()).thenReturn(info);
+		// a mock answers 0, which is the servoy sequence
+		when(column.getSequenceType()).thenReturn(Integer.valueOf(ColumnInfo.NO_SEQUENCE_SELECTED));
+		return column;
+	}
+
+	/** an enabled server with one loaded table that has the given columns, known to the server manager */
+	private ITable tableWithColumns(Column... columns) throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		ITable table = mock(ITable.class);
+		when(table.getColumns()).thenReturn(List.of(columns));
+		for (Column column : columns)
+		{
+			when(table.getColumn(column.getName())).thenReturn(column);
+		}
+		when(server.getTableAndViewNames(true)).thenReturn(List.of("orders"));
+		when(server.isTableLoaded("orders")).thenReturn(Boolean.TRUE);
+		when(server.getTable("orders")).thenReturn(table);
+		Mockito.doReturn(server).when(serverManager).getServer("srv", true, true);
+		when(serverManager.getServerNames(true, true, false, true)).thenReturn(new String[] { "srv" });
+		return table;
+	}
+
+	@Test
+	@DisplayName("the columns of the tables of the servers are checked: uuid, sequence, row identity, identity, foreign type, tenant, lookup and duplicate names")
+	void columns() throws Exception
+	{
+		ColumnInfo uuidInfo = new ColumnInfo(true);
+		Column uuid = column("uuid_col", uuidInfo);
+		when(uuid.getSequenceType()).thenReturn(Integer.valueOf(ColumnInfo.UUID_GENERATOR));
+		ColumnInfo sequenceInfo = new ColumnInfo(true);
+		Column sequence = column("seq_col", sequenceInfo);
+		when(sequence.getSequenceType()).thenReturn(Integer.valueOf(ColumnInfo.SERVOY_SEQUENCE));
+		Column rowIdent = column("ident_col", new ColumnInfo(true));
+		when(rowIdent.getAllowNull()).thenReturn(Boolean.TRUE);
+		when(rowIdent.getRowIdentType()).thenReturn(Integer.valueOf(IBaseColumn.PK_COLUMN));
+		Column identity = column("identity_col", new ColumnInfo(true));
+		when(identity.isDBIdentity()).thenReturn(Boolean.TRUE);
+		ColumnInfo foreignInfo = new ColumnInfo(true);
+		foreignInfo.setForeignType("nowhere");
+		Column foreign = column("foreign_col", foreignInfo);
+		ColumnInfo tenantInfo1 = new ColumnInfo(true);
+		tenantInfo1.setFlags(IBaseColumn.TENANT_COLUMN);
+		ColumnInfo tenantInfo2 = new ColumnInfo(true);
+		tenantInfo2.setFlags(IBaseColumn.TENANT_COLUMN);
+		Column tenant1 = column("tenant1", tenantInfo1);
+		Column tenant2 = column("tenant2", tenantInfo2);
+		ColumnInfo lookupInfo = new ColumnInfo(true);
+		lookupInfo.setAutoEnterType(ColumnInfo.LOOKUP_VALUE_AUTO_ENTER);
+		lookupInfo.setLookupValue("nothing");
+		Column lookup = column("lookup_col", lookupInfo);
+		Column first = column("same", null);
+		Column second = column("same", null);
+		ITable table = tableWithColumns(uuid, sequence, rowIdent, identity, foreign, tenant1, tenant2, lookup, first, second);
+		when(table.isTableInvalidInDeveloperBecauseNoPk()).thenReturn(Boolean.TRUE);
+
+		builder.checkResource(project);
+
+		List<String> messages = messages();
+		assertAll(() -> assertTrue(messages.contains(MarkerMessages.InvalidTableNoPrimaryKey.fill("orders").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnUUIDFlagNotSet.fill("orders", "uuid_col").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnIncompatibleTypeForSequence.fill("orders", "seq_col").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnRowIdentShouldNotAllowNull.fill("orders", "ident_col").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnDatabaseIdentityProblem.fill("orders", "identity_col").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnForeignTypeProblem.fill("orders", "foreign_col", "nowhere").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnMultipleTenantTypeProblem.fill("orders", "tenant1").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnLookupInvalid.fill("orders", "lookup_col").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnDuplicateNameDPID.fill("orders", "same", "same").getText()), messages.toString()));
+	}
+
+	@Test
+	@DisplayName("a table that is hidden in developer, or a column that is fine, gets no column markers")
+	void columnsWithoutProblems() throws Exception
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		Column fine = column("fine", info);
+		tableWithColumns(fine);
+
+		builder.checkResource(project);
+
+		assertEquals(List.of(), messages());
+	}
+
+	@Test
+	@DisplayName("a server without its driver and a server that is a clone of itself are reported on the active solution")
+	void servers() throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		ServerConfig config = mock(ServerConfig.class);
+		when(config.getDriver()).thenReturn("missing.Driver");
+		when(server.getConfig()).thenReturn(config);
+		when(serverManager.getServerNames(true, false, false, true)).thenReturn(new String[] { "srv" });
+		Mockito.doReturn(server).when(serverManager).getServer("srv", true, false);
+		when(serverManager.getAllDriverClassNames()).thenReturn(new String[] { "other.Driver" });
+		when(serverManager.isServerDataModelCloneCycling(server)).thenReturn(Boolean.TRUE);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.MissingDriver.fill("srv", "missing.Driver").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.ServerCloneCycle.fill("srv").getText()), messages().toString()),
+			() -> assertEquals("srv", fixture.workspace().markers().get(0).attributes().get("serverName")));
+	}
+
+	@Test
+	@DisplayName("a form of a login solution that has a datasource is reported with the property that is wrong")
+	void loginSolution() throws Exception
+	{
+		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.LOGIN_SOLUTION);
+		solution.createNewForm(new ScriptNameValidator(), null, "f1", "db:/srv/orders", true, new java.awt.Dimension(10, 10));
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(
+			"Form 'f1' is part of a login solution and it must not have the datasource property set; its current datasource is : 'db:/srv/orders'"),
+			messages().toString()),
+			() -> assertTrue(fixture.workspace().markers().stream().anyMatch(m -> "dataSource".equals(m.attributes().get("PropertyName")))));
+	}
+}

@@ -134,6 +134,13 @@ public final class WorkspaceMarkers implements AutoCloseable
 		return this;
 	}
 
+	/** From now on {@code getProject(name)} of the workspace root gives the given project (one made with {@link #project(String)}). */
+	public WorkspaceMarkers inRoot(IProject project)
+	{
+		when(root.getProject(project.getName())).thenReturn(project);
+		return this;
+	}
+
 	/** From now on the workspace root has a project with the given name that is located in the given directory on disk (what getProjectFile reads). */
 	public WorkspaceMarkers projectLocatedAt(String name, java.io.File directory)
 	{
