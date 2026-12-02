@@ -97,6 +97,16 @@ public final class WorkspaceMarkers implements AutoCloseable
 		org.eclipse.core.resources.IFolder rootFolder = mock(org.eclipse.core.resources.IFolder.class);
 		when(rootFolder.exists()).thenReturn(Boolean.FALSE);
 		when(root.getFolder(any(IPath.class))).thenReturn(rootFolder);
+		// the script parser asks for the workspace file of a js file on disk (name only, no parent)
+		when(root.getFileForLocation(any(IPath.class))).thenAnswer(invocation -> file(invocation.getArgument(0).toString()));
+		try
+		{
+			when(root.members()).thenReturn(new IResource[0]);
+		}
+		catch (Exception e)
+		{
+			throw new IllegalStateException(e);
+		}
 
 		IExtensionRegistry registry = mock(IExtensionRegistry.class);
 		IExtensionPoint extensionPoint = mock(IExtensionPoint.class);
