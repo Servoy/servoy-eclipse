@@ -139,8 +139,8 @@ class ServoyFormBuilderFormChecksTest
 
 		List<String> messages = check(form);
 
-		// the check is written twice in the form visitor (SVY-21828 possible bug: the marker is added twice), so compare the distinct messages
-		assertEquals(java.util.Set.of(MarkerMessages.ElementNameInvalidIdentifier.fill("not valid").getText()), new HashSet<>(messages));
+		// one marker per element (the check used to be in the form visitor twice)
+		assertEquals(List.of(MarkerMessages.ElementNameInvalidIdentifier.fill("not valid").getText()), messages);
 	}
 
 	@Test
