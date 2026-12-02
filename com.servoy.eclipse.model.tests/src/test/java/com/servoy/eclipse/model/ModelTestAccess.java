@@ -74,6 +74,12 @@ public final class ModelTestAccess
 		return model;
 	}
 
+	/** The model that is installed at the moment (the mock returned by {@link ServoyModelFinder#getServoyModel()}). */
+	public static IServoyModel currentModel()
+	{
+		return ServoyModelFinder.getServoyModel();
+	}
+
 	/**
 	 * Installs a Mockito mock as the application server returned by {@link ApplicationServerRegistry#get()} and returns it for stubbing.
 	 */
