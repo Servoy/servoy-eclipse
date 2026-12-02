@@ -46,6 +46,16 @@ public class TestNGPackageManager extends BaseNGPackageManager
 		return !disabledDefaultPackages.contains(packageName);
 	}
 
+	/** readers that are given for a resource instead of reading the resource, so that the resource change listener can be tested without package files */
+	public final Map<IResource, IPackageReader> readers = new java.util.HashMap<>();
+
+	@Override
+	protected IPackageReader readPackageResource(IResource resource)
+	{
+		if (readers.containsKey(resource)) return readers.get(resource);
+		return super.readPackageResource(resource);
+	}
+
 	public IPackageReader read(IResource resource)
 	{
 		return readPackageResource(resource);
