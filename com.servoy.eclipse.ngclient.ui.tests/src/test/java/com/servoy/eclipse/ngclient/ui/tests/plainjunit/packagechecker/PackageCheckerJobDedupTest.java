@@ -113,6 +113,51 @@ class PackageCheckerJobDedupTest {
 	}
 
 	@Test
+	void aDifferentVersionOfADirectRootDependencyIsAlwaysRemoved() throws IOException
+	{
+		// there may only be one angular/rxjs, the root (main package.json) version wins
+		ProjectFiles.write(tmp, "package.json", "{\"dependencies\":{\"@angular/core\":\"22.3.0\",\"rxjs\":\"7.8.2\"}}");
+		pkg("proj", "rxjs", "7.9.0");
+		pkg("", "rxjs", "7.8.2");
+		pkg("proj", "css-select", "5.2.2");
+		pkg("", "css-select", "7.0.0");
+		pkg("proj", "@angular/core", "22.4.0");
+		pkg("", "@angular/core", "22.3.0");
+		pkg("proj", "@angular/only-in-solution", "1.0.0");
+		pkg("proj", "@other/a", "1.0.0");
+		pkg("", "@other/a", "2.0.0");
+
+		PackageCheckerJob.dedupAgainstRootNodeModules(projectFolder, env.console());
+
+		assertFalse(exists("proj", "@angular/core"));
+		assertFalse(exists("proj", "rxjs"));
+		assertTrue(exists("", "rxjs"));
+		// not a direct dependency of the root, so a different version is kept
+		assertTrue(exists("proj", "css-select"));
+		assertTrue(exists("", "@angular/core"));
+		assertTrue(exists("proj", "@angular/only-in-solution"));
+		assertTrue(exists("proj", "@other/a"));
+	}
+
+	@Test
+	void rootDependencyVersionsAreAddedAsOverridesToTheSolutionPackageJson() throws IOException
+	{
+		ProjectFiles.write(tmp, "package.json",
+			"{\"dependencies\":{\"@angular/core\":\"22.3.0\",\"rxjs\":\"7.8.2\",\"@servoy/x\":\"file:x\",\"own\":\"1.0.0\"}}");
+		ProjectFiles.write(projectFolder, "package.json", "{\"dependencies\":{\"own\":\"2.0.0\",\"mycomp\":\"file:packages/mycomp\"}}");
+
+		PackageCheckerJob.applyRootOverrides(projectFolder, env.console());
+
+		org.json.JSONObject overrides = new org.json.JSONObject(
+			java.nio.file.Files.readString(new File(projectFolder, "package.json").toPath())).getJSONObject("overrides");
+		assertEquals("22.3.0", overrides.getString("@angular/core"));
+		assertEquals("7.8.2", overrides.getString("rxjs"));
+		// file: dependencies and dependencies the solution declares itself are not overridden
+		assertFalse(overrides.has("@servoy/x"));
+		assertFalse(overrides.has("own"));
+	}
+
+	@Test
 	void aPackageWithoutAVersionIsKeptInTheSolution() throws IOException {
 		ProjectFiles.write(projectFolder, "node_modules/noversion/package.json", "{}");
 		ProjectFiles.write(tmp, "node_modules/noversion/package.json", "{}");

@@ -1085,16 +1085,6 @@ public class ServoyFormBuilder
 						}
 					}
 				}
-				if (o instanceof ISupportName && !(o instanceof Media))
-				{
-					String name = ((ISupportName)o).getName();
-					if (name != null && !"".equals(name) && !IdentDocumentValidator.isJavaIdentifier(name))
-					{
-						ServoyMarker mk = MarkerMessages.ElementNameInvalidIdentifier.fill(name);
-						ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.SOLUTION_ELEMENT_NAME_INVALID_IDENTIFIER,
-							IMarker.PRIORITY_LOW, null, o);
-					}
-				}
 				if (o instanceof Field)
 				{
 					Field field = (Field)o;

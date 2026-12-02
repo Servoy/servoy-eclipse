@@ -85,6 +85,26 @@ class ServoyBuilderDuplicateUUIDTest {
 	}
 
 	@Test
+	void copyWithChangedInnerNameIsConfirmedThroughThePreviousFile() throws Exception {
+		// review round 3, finding 1: copy orig.frm to copy.frm and change only the
+		// inner name; the persist's own file becomes copy.frm,
+		// so the recorded "other" file is its own file and the file it was read from
+		// before (orig.frm) is the duplicate
+		Relation a = relation(UUID.randomUUID());
+		a.setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_OTHER_FILE, copyFile);
+		a.setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_PREVIOUS_FILE, ownFile);
+		assertTrue(ServoyBuilder.isDuplicateConfirmedInMemory(a, null, copyFile, path -> path.equals(ownFile)));
+	}
+
+	@Test
+	void copyWithChangedInnerNameIsNotConfirmedOnceThePreviousFileIsGone() throws Exception {
+		Relation a = relation(UUID.randomUUID());
+		a.setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_OTHER_FILE, copyFile);
+		a.setRuntimeProperty(SolutionDeserializer.DUPLICATE_UUID_PREVIOUS_FILE, ownFile);
+		assertFalse(ServoyBuilder.isDuplicateConfirmedInMemory(a, null, copyFile, path -> false));
+	}
+
+	@Test
 	void noIndexEntryAndNoOtherFileIsNotADuplicate() throws Exception {
 		Relation a = relation(UUID.randomUUID());
 		assertFalse(ServoyBuilder.isDuplicateConfirmedInMemory(a, new HashMap<>(), ownFile, path -> true));
