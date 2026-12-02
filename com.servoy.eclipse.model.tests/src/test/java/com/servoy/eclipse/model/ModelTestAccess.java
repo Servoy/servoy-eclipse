@@ -95,6 +95,12 @@ public final class ModelTestAccess
 	 * Adds the persist to the index as the visit in createIndex() does (DeveloperPersistIndex#putInCache is protected; this class is in
 	 * its package). itemCreated() is no alternative: it ignores items while the uuid cache is still empty.
 	 */
+	/** {@link DeveloperPersistIndex#getFormsByDatasource(String, boolean)} is package-private. */
+	public static java.util.Set<com.servoy.j2db.persistence.Form> formsByDatasource(DeveloperPersistIndex index, String datasource, boolean includeNone)
+	{
+		return index.getFormsByDatasource(datasource, includeNone);
+	}
+
 	public static void putInCache(DeveloperPersistIndex index, IPersist persist)
 	{
 		index.putInCache(persist);
