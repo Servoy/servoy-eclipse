@@ -181,7 +181,7 @@ public class WebFormComponentChildType extends BaseComponent implements IBasicWe
 	{
 		JSONObject valuesJSON = getJsonForMutation("remove the properties");
 		if (valuesJSON == null) return;
-		for (String keyToRemove : valuesJSON.keySet())
+		for (String keyToRemove : new ArrayList<>(valuesJSON.keySet())) // copy: the keys are removed while looping
 		{
 			valuesJSON.remove(keyToRemove);
 		}
