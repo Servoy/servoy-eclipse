@@ -19,6 +19,8 @@ package com.servoy.eclipse.model.tests.plainjunit.repository;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.nio.file.Files;
@@ -116,6 +118,100 @@ class SolutionDeserializerScriptsTest
 			assertNotNull(read.getScriptMethod("globals", "first"));
 			assertNotNull(read.getScriptMethod("globals", "second"));
 			assertEquals("return a + b;", read.getScriptMethod("globals", "first").getMethodCode().trim(), "the method code is the function body");
+		}
+	}
+
+	@Test
+	@DisplayName("a @type comment gives the variable the servoy type of that js type, and a null initializer takes it as well")
+	void typeComment() throws Exception
+	{
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			Solution read = readGlobalsScript(fixture, String.join("\n", "/** @type {Number} */", "var amount;", "", "/** @type {Date} */", "var created = null;", "",
+				"/** @type {String} */", "var label = 'x';", "", "/** @type {Array<String>} */", "var names = [];", ""));
+
+			assertEquals(java.util.List.of(), fixture.readErrors());
+			assertAll(() -> assertEquals(IColumnTypes.NUMBER, variable(read, "amount").getVariableType()),
+				() -> assertEquals(IColumnTypes.DATETIME, variable(read, "created").getVariableType()),
+				() -> assertEquals(IColumnTypes.TEXT, variable(read, "label").getVariableType()),
+				() -> assertEquals("Number", variable(read, "amount").getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.TYPE)),
+				() -> assertEquals("Array<String>", variable(read, "names").getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.TYPE)));
+		}
+	}
+
+	@Test
+	@DisplayName("const and let declarations keep their keyword and a var declaration has none")
+	void keywordsAndComments() throws Exception
+	{
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			fixture.useEs6Parser();
+			Solution read = readGlobalsScript(fixture, String.join("\n", "const fixed = 5;", "let changing = 'a';", "var plain = 1;", ""));
+
+			assertEquals(java.util.List.of(), fixture.readErrors());
+			assertAll(() -> assertEquals("const", variable(read, "fixed").getKeyword()), () -> assertEquals("let", variable(read, "changing").getKeyword()),
+				() -> assertNull(variable(read, "plain").getKeyword(), "a var declaration has no keyword"), () -> assertEquals("5", variable(read, "fixed").getDefaultValue()));
+		}
+	}
+
+	@Test
+	@DisplayName("a destructuring declaration gives a variable per name, the first one carries the destructuring information")
+	void destructuring() throws Exception
+	{
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			fixture.useEs6Parser();
+			Solution read = readGlobalsScript(fixture, String.join("\n", "const {first, second = 2} = someObject;", ""));
+
+			assertEquals(java.util.List.of(), fixture.readErrors());
+			ScriptVariable first = variable(read, "first");
+			ScriptVariable second = variable(read, "second");
+			assertAll(() -> assertEquals("{first, second = 2}", first.getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.DESTRUCTURING)),
+				() -> assertEquals("someObject", first.getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.DESTRUCTURING_VALUE)),
+				() -> assertEquals(java.util.List.of("first", "second"),
+					java.util.List.of(first.getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.DESTRUCTURING_VARS))),
+				() -> assertEquals(Boolean.TRUE, second.getSerializableRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.IS_DESTRUCTURING)));
+		}
+	}
+
+	@Test
+	@DisplayName("a function with jsdoc has its parameter and return types read, an optional parameter is flagged, and a function that loads records gets the allow to run in find tag")
+	void functionDocs() throws Exception
+	{
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			Solution read = readGlobalsScript(fixture, String.join("\n", "/**", " * @param {String} name the name", " * @param {Number} [count]", " * @return {Boolean} done",
+				" */", "function documented(name, count) { return true; }", "", "function searching() { foundset.search(); }", ""));
+
+			assertEquals(java.util.List.of(), fixture.readErrors());
+			com.servoy.j2db.persistence.ScriptMethod documented = read.getScriptMethod("globals", "documented");
+			com.servoy.j2db.persistence.MethodArgument[] arguments = documented.getRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.METHOD_ARGUMENTS);
+			assertAll(() -> assertEquals(2, arguments.length), () -> assertEquals("name", arguments[0].getName()),
+				() -> assertEquals("String", arguments[0].getType().getName()), () -> assertEquals("count", arguments[1].getName()),
+				() -> assertEquals("Number", arguments[1].getType().getName()),
+				() -> assertEquals("Boolean", documented.getRuntimeProperty(com.servoy.j2db.persistence.IScriptProvider.METHOD_RETURN_TYPE).getType().getName()),
+				() -> assertTrue(read.getScriptMethod("globals", "searching").getDeclaration().contains("@AllowToRunInFind")),
+				() -> assertTrue(documented.getLineNumberOffset() > 1));
+		}
+	}
+
+	@Test
+	@DisplayName("a script file with a syntax error is skipped and reported, and carriage returns are removed before parsing")
+	void syntaxErrorAndLineEndings() throws Exception
+	{
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			Solution broken = readGlobalsScript(fixture, "function broken( { \r\n");
+
+			assertAll(() -> assertTrue(fixture.readErrors().stream().anyMatch(e -> e.startsWith("globals.js")), fixture.readErrors().toString()),
+				() -> assertNull(broken.getScriptMethod("globals", "broken")));
+		}
+		try (RepositoryFixture fixture = new RepositoryFixture())
+		{
+			Solution windows = readGlobalsScript(fixture, "var a = 1;\r\nfunction f() {\r\n\treturn a;\r\n}\r\n");
+
+			assertAll(() -> assertEquals(java.util.List.of(), fixture.readErrors()), () -> assertNotNull(variable(windows, "a")),
+				() -> assertTrue(!windows.getScriptMethod("globals", "f").getDeclaration().contains("\r")));
 		}
 	}
 }

@@ -43,6 +43,7 @@ import org.mockito.Mockito;
 public final class SeverityPreferences implements AutoCloseable
 {
 	private final Map<String, String> values = new HashMap<>();
+	private volatile boolean es6Parser;
 	private final MockedStatic<PreferencesService> preferencesService;
 
 	public SeverityPreferences()
@@ -53,12 +54,21 @@ public final class SeverityPreferences implements AutoCloseable
 		when(service.getRootNode()).thenReturn(root);
 		when(root.node(anyString())).thenReturn(node);
 		when(node.node(anyString())).thenReturn(node);
+		// the DLTK script parser asks its preferences node which parser to use (a mock answers false, which is the old parser)
+		when(node.getBoolean(anyString(), Mockito.anyBoolean())).thenAnswer(invocation -> "ES6_Parser".equals(invocation.getArgument(0)) && es6Parser);
 		when(node.get(anyString(), Mockito.any())).thenAnswer(invocation -> {
 			String key = invocation.getArgument(0);
 			return values.containsKey(key) ? values.get(key) : invocation.getArgument(1);
 		});
 		preferencesService = Mockito.mockStatic(PreferencesService.class);
 		preferencesService.when(PreferencesService::getDefault).thenReturn(service);
+	}
+
+	/** Makes the DLTK script parser the ES6 one, which reads let, const and destructuring declarations (the old parser is the default). */
+	public SeverityPreferences useEs6Parser()
+	{
+		es6Parser = true;
+		return this;
 	}
 
 	/** Sets the severity preference (ERROR, WARNING, INFO, IGNORE or anything else) for a builder problem key. */
