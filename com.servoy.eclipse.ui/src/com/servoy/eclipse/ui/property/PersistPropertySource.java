@@ -2101,9 +2101,7 @@ public class PersistPropertySource implements ISetterAwarePropertySource, IPrope
 		// single select
 		ComboboxPropertyModel<String> model = new ComboboxPropertyModel<String>(styleClasses).addDefaultValue(defaultValue);
 		return new ComboboxPropertyController<String>(id, displayName, model, Messages.LabelUnresolved,
-			persist.getRootObject() instanceof Solution &&
-				((Solution)persist.getRootObject()).getSolutionMetaData().getSolutionType() != SolutionMetaData.MOBILE
-					? new ComboboxDelegateValueEditor<String>(new StyleClassValueEditor(form, persist), model) : null)
+			null)
 		{
 			@Override
 			protected String getWarningMessage()

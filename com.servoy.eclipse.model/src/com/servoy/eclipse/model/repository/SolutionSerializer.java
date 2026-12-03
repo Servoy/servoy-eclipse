@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.StringTokenizer;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.zip.GZIPOutputStream;
 
@@ -93,7 +92,6 @@ import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.TabPanel;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.ValueList;
@@ -1801,25 +1799,6 @@ public class SolutionSerializer
 
 		List<Pair<Media, byte[]>> changedMedias = makeMediaPermanent(solution);
 
-		//load all styles permanently in the solution
-		Iterator solutionFormsIte = solution.getForms(null, false);
-		ConcurrentHashMap<String, Style> all_styles = new ConcurrentHashMap<String, Style>();
-		while (solutionFormsIte.hasNext())
-		{
-			Form solutionForm = (Form)solutionFormsIte.next();
-			if (solutionForm.getStyleName() != null)
-			{
-				Style style = (Style)repository.getActiveRootObject(solutionForm.getStyleName(), IRepository.STYLES);
-				if (style != null)
-				{
-					style.setServerProxies(null);//clear
-					style.setRepository(null);//clear
-					all_styles.put(style.getName(), style);
-				}
-			}
-		}
-		solution.setSerializableRuntimeProperty(Solution.PRE_LOADED_STYLES, all_styles);
-
 		ConcurrentMap<String, IServer> serverProxies = solution.getServerProxies();
 		IRepository oldRepository = solution.getRepository();
 		solution.setServerProxies(null);//clear
@@ -1842,27 +1821,6 @@ public class SolutionSerializer
 			for (i = 0; i < modCount; i++)
 			{
 				Solution element = mods[i];
-				//load all styles permanently in the solution
-				solutionFormsIte = element.getForms(null, false);
-				all_styles = new ConcurrentHashMap<String, Style>();
-				while (solutionFormsIte.hasNext())
-				{
-					Form solutionForm = (Form)solutionFormsIte.next();
-					if (solutionForm.getStyleName() != null)
-					{
-						Style style = (Style)repository.getActiveRootObject(solutionForm.getStyleName(), IRepository.STYLES);
-						if (style != null)
-						{
-							style.setServerProxies(null);//clear
-							style.setRepository(null);//clear
-							all_styles.put(style.getName(), style);
-						}
-					}
-
-
-				}
-				element.setSerializableRuntimeProperty(Solution.PRE_LOADED_STYLES, all_styles);
-
 				//load all blobs permanently in the module
 				changedMedias.addAll(makeMediaPermanent(element));
 

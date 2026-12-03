@@ -20,9 +20,7 @@ package com.servoy.eclipse.model.tests.plainjunit.util;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -52,8 +50,6 @@ import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.Style;
-import com.servoy.j2db.util.IStyleSheet;
 import com.servoy.j2db.util.Pair;
 
 /**
@@ -88,18 +84,6 @@ class ModelUtilsStylesTest
 		fixture.close();
 	}
 
-	private IStyleSheet styleSheet(String... selectors)
-	{
-		IStyleSheet sheet = mock(IStyleSheet.class);
-		when(sheet.getStyleNames()).thenReturn(List.of(selectors));
-		Style style = mock(Style.class);
-		factory.when(() -> ComponentFactory.getCSSStyle(null, style)).thenReturn(sheet);
-		lastStyle = style;
-		return sheet;
-	}
-
-	private Style lastStyle;
-
 	@Test
 	@DisplayName("the lookup name is form for a form, the css selector of the part type for a part, the component lookup name for a component, else none")
 	void lookupName()
@@ -113,76 +97,6 @@ class ModelUtilsStylesTest
 		assertEquals("header", ModelUtils.getStyleLookupname(part));
 		assertEquals("label", ModelUtils.getStyleLookupname(component));
 		assertNull(ModelUtils.getStyleLookupname(solution));
-	}
-
-	@Test
-	@DisplayName("no style, no lookup name or an empty one gives no style classes")
-	void noStyleClasses()
-	{
-		IStyleSheet sheet = styleSheet("field.a");
-
-		assertArrayEquals(new String[0], ModelUtils.getStyleClasses(lastStyle, null, null));
-		assertArrayEquals(new String[0], ModelUtils.getStyleClasses(lastStyle, "", null));
-		assertArrayEquals(new String[0], ModelUtils.getStyleClasses(null, "field", null));
-		verify(sheet, times(0)).getStyleNames();
-	}
-
-	@Test
-	@DisplayName("the classes of a lookup name are the parts after the lookup name of the plain selectors, sorted and without doubles")
-	void styleClassesOfLookupName()
-	{
-		styleSheet("field.b", "field.a", "field", "form.x field.c", "other field.d", "button.z", "field.a odd");
-
-		assertArrayEquals(new String[] { "a", "b" }, ModelUtils.getStyleClasses(lastStyle, "field", null));
-	}
-
-	@Test
-	@DisplayName("the classes of the form itself are the parts after form")
-	void styleClassesOfForm()
-	{
-		styleSheet("form.big", "form.small", "form", "field.x");
-
-		assertArrayEquals(new String[] { "big", "small" }, ModelUtils.getStyleClasses(lastStyle, "form", null));
-	}
-
-	@Test
-	@DisplayName("when the form has a style class and a selector exists for the lookup name under it, only the selectors under the form class count")
-	void styleClassesUnderFormClass()
-	{
-		styleSheet("field.a", "form.big field", "form.big field.b");
-
-		assertArrayEquals(new String[] { "b" }, ModelUtils.getStyleClasses(lastStyle, "field", "big"));
-	}
-
-	@Test
-	@DisplayName("a check, combobox or radio without own selectors uses the selectors of field")
-	void checkFallsBackToField()
-	{
-		styleSheet("field.x", "check2.y");
-
-		assertArrayEquals(new String[] { "x" }, ModelUtils.getStyleClasses(lastStyle, "check", null));
-	}
-
-	@Test
-	@DisplayName("the row styles odd, even and selected are looked through to the style class before them")
-	void rowStyles()
-	{
-		styleSheet("field.a", "field.a odd", "field.b even", "field.c selected");
-
-		assertArrayEquals(new String[] { "a", "b", "c" }, ModelUtils.getStyleClasses(lastStyle, "field", null));
-	}
-
-	@Test
-	@DisplayName("the classes of a style sheet are calculated once and then kept")
-	void styleClassesAreCached()
-	{
-		IStyleSheet sheet = styleSheet("field.a");
-
-		String[] first = ModelUtils.getStyleClasses(lastStyle, "field", null);
-		String[] second = ModelUtils.getStyleClasses(lastStyle, "field", null);
-
-		assertSame(first, second);
-		verify(sheet, times(2)).getStyleNames(); // both passes of the first calculation, nothing for the second call
 	}
 
 	@Test
@@ -211,20 +125,6 @@ class ModelUtilsStylesTest
 	}
 
 	private Media media;
-
-	@Test
-	@DisplayName("a solution without style sheets takes the classes from the style of the form")
-	void legacyStyleOfTheForm()
-	{
-		FlattenedSolution flattened = flattened(solution);
-		styleSheet("label.legacy");
-		when(flattened.getStyleForForm(form, null)).thenReturn(lastStyle);
-
-		Pair<String[], String> classes = ModelUtils.getStyleClasses(flattened, form, form, "styleClass", "label");
-
-		assertArrayEquals(new String[] { "legacy" }, classes.getLeft());
-		assertNull(classes.getRight());
-	}
 
 	@Test
 	@DisplayName("a solution with a style sheet gets the classes of its css, read once while the media does not change")

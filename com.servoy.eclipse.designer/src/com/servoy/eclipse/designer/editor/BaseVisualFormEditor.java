@@ -99,7 +99,6 @@ import com.servoy.j2db.persistence.Menu;
 import com.servoy.j2db.persistence.MenuItem;
 import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.RepositoryException;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.scripting.FunctionDefinition;
@@ -686,14 +685,6 @@ public abstract class BaseVisualFormEditor extends MultiPageEditorPart
 			{
 				close(false);
 				return;
-			}
-			else if (changed.getTypeID() == IRepository.STYLES)
-			{
-				if (((Style)changed).getName().equals(form.getStyleName()))
-				{
-					ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, form, true);
-					return;
-				}
 			}
 			else if (!full_refresh && formParent != null && formParent.isFormComponent().booleanValue())
 			{

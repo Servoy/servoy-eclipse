@@ -235,15 +235,6 @@ public class MarkerMessages
 		"Valuelist \"{0}\" real value type \"{1}\" does not match the dataProvider type \"{2}\" of element \"{3}\" in form \"{4}\"",
 		ServoyBuilder.PROJECT_FORM_MARKER_TYPE);
 
-	public static ServoyMarker StyleNotFound = new ServoyMarker("Style \"{0}\" used in form \"{1}\" does not exist.", ServoyBuilder.MISSING_STYLE);
-	public static ServoyMarker StyleFormClassNotFound = new ServoyMarker("Style class \"{0}\" used in form \"{1}\" does not exist.",
-		ServoyBuilder.MISSING_STYLE);
-	public static ServoyMarker StyleElementClassNotFound = new ServoyMarker("Style class \"{0}\" from element \"{1}\" in form \"{2}\" does not exist.",
-		ServoyBuilder.MISSING_STYLE);
-	public static ServoyMarker StyleFormClassNoStyle = new ServoyMarker("Style class \"{0}\" in form \"{1}\" is set but no style is assigned to form.",
-		ServoyBuilder.MISSING_STYLE);
-	public static ServoyMarker StyleElementClassNoStyle = new ServoyMarker(
-		"Style class \"{0}\" from element \"{1}\" in form \"{2}\" is set but no style is assigned to form.", ServoyBuilder.MISSING_STYLE);
 
 	public static ServoyMarker MediaTIFF = new ServoyMarker(
 		"Media {0} will not display correctly in NGClient/Titanium Client since many browsers do not support TIFF image format.",

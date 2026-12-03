@@ -120,8 +120,6 @@ import com.servoy.j2db.server.ngclient.property.types.DataproviderPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.LabelForPropertyType;
 import com.servoy.j2db.server.ngclient.property.types.TagStringPropertyType;
 import com.servoy.j2db.util.ComponentFactoryHelper;
-import com.servoy.j2db.util.IStyleRule;
-import com.servoy.j2db.util.IStyleSheet;
 import com.servoy.j2db.util.ImageLoader;
 import com.servoy.j2db.util.JavaVersion;
 import com.servoy.j2db.util.Pair;
@@ -498,13 +496,6 @@ public class ElementFactory
 		if (border != null)
 		{
 			return border;
-		}
-
-		// Look into styles.
-		Pair<IStyleSheet, IStyleRule> style = ComponentFactory.getCSSPairStyleForForm(sp, form);
-		if (style != null && style.getLeft() != null && style.getRight() != null)
-		{
-			return style.getLeft().getBorder(style.getRight());
 		}
 
 		return null;

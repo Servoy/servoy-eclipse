@@ -20,14 +20,10 @@ import java.io.UnsupportedEncodingException;
 import java.rmi.RemoteException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -70,18 +66,13 @@ import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ServerProxy;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.TableNode;
-import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.server.ngclient.less.LessCompiler;
 import com.servoy.j2db.server.ngclient.property.types.NGStyleClassPropertyType;
 import com.servoy.j2db.server.ngclient.template.FormTemplateGenerator;
-import com.servoy.j2db.ui.ISupportRowStyling;
 import com.servoy.j2db.util.DataSourceUtils;
-import com.servoy.j2db.util.IStyleSheet;
 import com.servoy.j2db.util.Pair;
 import com.servoy.j2db.util.PersistHelper;
-import com.servoy.j2db.util.ServoyStyleSheet;
 import com.servoy.j2db.util.StringComparator;
 import com.servoy.j2db.util.Utils;
 
@@ -110,11 +101,6 @@ public class ModelUtils
 	}
 
 	/**
-	 * Weak cache for style classes per lookupname.
-	 */
-	private final static WeakHashMap<IStyleSheet, Map<Pair<String, String>, String[]>> styleClassesCache = new WeakHashMap<IStyleSheet, Map<Pair<String, String>, String[]>>();
-
-	/**
 	 * Het styleclasses with default value.
 	 *
 	 * @param flattenedSolution
@@ -136,13 +122,6 @@ public class ModelUtils
 		ServoyProject servoyProject = ServoyModelFinder.getServoyModel().getServoyProject(solution.getName());
 
 		List<String> mediaStyleSheets = PersistHelper.getOrderedStyleSheets(servoyProject.getEditingFlattenedSolution());
-		if (mediaStyleSheets != null && mediaStyleSheets.size() == 0 &&
-			(persist instanceof IFormElement || persist instanceof Form || persist instanceof Part) && !(persist instanceof WebComponent))
-		{
-			// legacy component, no css at solution level
-			return new Pair<>(getStyleClasses(flattenedSolution.getStyleForForm(form, null), lookupName, form.getStyleClass()), null);
-		}
-
 		// if we have solution level css, return spec file and classes from css, ignore form style
 		String defaultValue = null;
 
@@ -200,9 +179,7 @@ public class ModelUtils
 							{
 								String cssContent = media.getName().endsWith(".less") ? LessCompiler.compileSolutionLessFile(media, flattenedSolution)
 									: new String(media.getMediaData(), "UTF-8");
-								// we only use the css3 styling (getStyleNames() so that we can give a boolean to ignore/don't create the rest
-								IStyleSheet ss = new ServoyStyleSheet(cssContent, media.getName(), true);
-								styleNames = ss.getStyleNames();
+								styleNames = CSSSelectorReader.getSelectors(cssContent);
 							}
 							for (String cssSelector : styleNames)
 							{
@@ -282,114 +259,6 @@ public class ModelUtils
 			css = cssClasses.toArray(css);
 		}
 		return new Pair<>(css, defaultValue);
-	}
-
-	public static String[] getStyleClasses(Style style, String lookupName, String formStyleClass)
-	{
-		if (lookupName == null || lookupName.length() == 0 || style == null)
-		{
-			return new String[0];
-		}
-
-		IStyleSheet styleSheet = ComponentFactory.getCSSStyle(null, style);
-		Map<Pair<String, String>, String[]> map = styleClassesCache.get(styleSheet);
-		if (map == null)
-		{
-			map = new HashMap<Pair<String, String>, String[]>();
-			styleClassesCache.put(styleSheet, map);
-		}
-
-		String[] styleClasses = map.get(new Pair<String, String>(lookupName, formStyleClass));
-		if (styleClasses == null)
-		{
-			styleClasses = calculateStyleClasses(styleSheet, lookupName, formStyleClass);
-			map.put(new Pair<String, String>(lookupName, formStyleClass), styleClasses);
-		}
-		return styleClasses;
-	}
-
-	private static String[] calculateStyleClasses(IStyleSheet styleSheet, String lookupName, String formStyleClass)
-	{
-		List<String> styleClasses = new ArrayList<String>();
-		boolean matchedFormPrefix = false;
-		String formPrefix = "form";
-		if (formStyleClass != null)
-		{
-			formPrefix += "." + formStyleClass;
-		}
-
-		if (!lookupName.equals("form"))
-		{
-			boolean styleExist = false;
-			boolean matchedFormPrefixField = false;
-			List<String> selectors = styleSheet.getStyleNames();
-			for (String selector : selectors)
-			{
-				String[] styleParts = selector.split("\\p{Space}+?");
-				if (styleParts.length <= 2 && (styleParts.length == 1 || styleParts[0].equals(formPrefix)))
-				{
-					String styleName = styleParts[styleParts.length - 1];
-					if (styleName.equals(lookupName))
-					{
-						matchedFormPrefix |= styleParts.length == 2; // found a match with form prefix, skip root matches
-						styleExist = true;
-					}
-					else if (styleName.startsWith(lookupName + '.'))
-					{
-						styleExist = true;
-					}
-					else if (styleName.equals("field"))
-					{
-						matchedFormPrefixField |= styleParts.length == 2;
-					}
-				}
-			}
-			if (!styleExist && (lookupName.equals("check") || lookupName.equals("combobox") || lookupName.equals("radio")))
-			{
-				lookupName = "field";
-				matchedFormPrefix = matchedFormPrefixField;
-			}
-		}
-
-		List<String> selectors = styleSheet.getStyleNames();
-		for (String selector : selectors)
-		{
-			String[] styleParts = selector.split("\\p{Space}+?");
-			int stylePartsCount = styleParts.length;
-			String styleName;
-
-			if ("form".equals(lookupName))
-			{
-				styleName = styleParts[0];
-			}
-			else
-			{
-				styleName = styleParts[styleParts.length - 1];
-				if (styleParts.length > 1 && (styleName.equals(ISupportRowStyling.CLASS_ODD) || styleName.equals(ISupportRowStyling.CLASS_EVEN) ||
-					styleName.equals(ISupportRowStyling.CLASS_SELECTED)))
-				{
-					styleName = styleParts[styleParts.length - 2];
-					stylePartsCount--;
-				}
-
-				if ((matchedFormPrefix && stylePartsCount == 1) // found a match with form prefix, skip root matches
-					|| stylePartsCount > 2 || !styleName.startsWith(lookupName) || (stylePartsCount == 2 && !styleParts[0].equals(formPrefix)))
-				{
-					continue;
-				}
-			}
-
-			int index = styleName.indexOf('.');
-			if (index == lookupName.length() && styleName.startsWith(lookupName))
-			{
-				String styleToAdd = styleName.substring(index + 1);
-				if (styleClasses.indexOf(styleToAdd) == -1) styleClasses.add(styleToAdd);
-			}
-		}
-
-		Collections.sort(styleClasses);
-
-		return styleClasses.toArray(new String[styleClasses.size()]);
 	}
 
 	public static FlattenedSolution getEditingFlattenedSolution(IPersist persist)

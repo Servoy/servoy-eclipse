@@ -24,7 +24,6 @@ import java.sql.Types;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -62,7 +61,6 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.repository.EclipseRepository;
 import com.servoy.eclipse.model.repository.SolutionDeserializer;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
-import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.FormController;
@@ -108,7 +106,6 @@ import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.Tab;
 import com.servoy.j2db.persistence.TabPanel;
 import com.servoy.j2db.persistence.TableNode;
@@ -166,38 +163,6 @@ public class ServoyFormBuilder
 		IPersist context = form;
 		IResource markerResource = ServoyBuilderUtils.getPersistResource(form);
 		FlattenedSolution fs = ServoyBuilderUtils.getReferenceFlattenedSolution(servoyProject.getSolution());
-
-		String styleName = form.getStyleName();
-		if (styleName != null && !"_servoy_mobile".equals(styleName))// internal style for mobile
-		{
-			Style style = null;
-			try
-			{
-				style = (Style)ApplicationServerRegistry.get().getDeveloperRepository().getActiveRootObject(styleName, IRepository.STYLES);
-			}
-			catch (Exception ex)
-			{
-				ServoyLog.logError(ex);
-			}
-			if (style == null)
-			{
-				ServoyMarker mk = MarkerMessages.StyleNotFound.fill(styleName, form.getName());
-				IMarker marker = ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_NOT_FOUND, IMarker.PRIORITY_NORMAL,
-					null, form);
-				if (marker != null)
-				{
-					try
-					{
-						marker.setAttribute("clearStyle", true);
-					}
-					catch (CoreException e)
-					{
-						ServoyLog.logError(e);
-					}
-				}
-			}
-		}
-		boolean checkStyleClass = PersistHelper.getOrderedStyleSheets(servoyProject.getEditingFlattenedSolution()).size() == 0;
 
 		boolean isLoginSolution = servoyProject.getSolution().getSolutionType() == SolutionMetaData.LOGIN_SOLUTION;
 		if (isLoginSolution && form.getDataSource() != null) // login solution cannot have forms with datasource
@@ -1485,84 +1450,6 @@ public class ServoyFormBuilder
 					ServoyMarker mk = MarkerMessages.ElementExtendsDeletedElement.fill(parentForm);
 					ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.ELEMENT_EXTENDS_DELETED_ELEMENT,
 						IMarker.PRIORITY_NORMAL, null, o);
-				}
-				if (checkStyleClass)
-				{
-					if (styleName != null)
-					{
-						if (o instanceof BaseComponent || o instanceof Form || o instanceof Part)
-						{
-							String styleClass = null;
-							if (o instanceof BaseComponent) styleClass = ((BaseComponent)o).getStyleClass();
-							else if (o instanceof Form) styleClass = ((Form)o).getStyleClass();
-							else if (o instanceof Part) styleClass = ((Part)o).getStyleClass();
-							if (styleClass != null)
-							{
-								List<String> styleClasses = Arrays.asList(ModelUtils.getStyleClasses(fs, form, o,
-									StaticContentSpecLoader.PROPERTY_STYLECLASS.getPropertyName(), ModelUtils.getStyleLookupname(o))
-									.getLeft());
-								if (!styleClasses.contains(styleClass))
-								{
-									ServoyMarker mk = MarkerMessages.StyleFormClassNotFound.fill(styleClass, form.getName());
-									IMarker marker = null;
-									if (o instanceof Part)
-									{
-										mk = MarkerMessages.StyleElementClassNotFound.fill(styleClass, Part.getDisplayName(((Part)o).getPartType()),
-											form.getName());
-										marker = ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_CLASS_NOT_FOUND,
-											IMarker.PRIORITY_NORMAL,
-											null, o);
-									}
-									else if (o instanceof ISupportName && !(o instanceof Form) && (((ISupportName)o).getName() != null))
-									{
-										mk = MarkerMessages.StyleElementClassNotFound.fill(styleClass, ((ISupportName)o).getName(), form.getName());
-										marker = ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_CLASS_NOT_FOUND,
-											IMarker.PRIORITY_NORMAL,
-											null, o);
-									}
-									else marker = ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_CLASS_NOT_FOUND,
-										IMarker.PRIORITY_NORMAL,
-										null, o);
-									for (String currentClass : styleClasses)
-									{
-										if (currentClass.equalsIgnoreCase(styleClass))
-										{
-											try
-											{
-												marker.setAttribute("styleClass", currentClass);
-											}
-											catch (CoreException e)
-											{
-												ServoyLog.logError(e);
-											}
-											break;
-										}
-									}
-								}
-							}
-						}
-					}
-					else
-					{
-						if (o instanceof BaseComponent || o instanceof Form)
-						{
-							String styleClass = null;
-							if (o instanceof BaseComponent) styleClass = ((BaseComponent)o).getStyleClass();
-							else if (o instanceof Form) styleClass = ((Form)o).getStyleClass();
-							if (styleClass != null)
-							{
-								ServoyMarker mk = MarkerMessages.StyleFormClassNoStyle.fill(styleClass, form.getName());
-								if (o instanceof ISupportName && !(o instanceof Form) && (((ISupportName)o).getName() != null))
-								{
-									mk = MarkerMessages.StyleElementClassNoStyle.fill(styleClass, ((ISupportName)o).getName(), form.getName());
-									ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_CLASS_NO_STYLE,
-										IMarker.PRIORITY_NORMAL, null, o);
-								}
-								else ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.STYLE_CLASS_NO_STYLE,
-									IMarker.PRIORITY_NORMAL, null, o);
-							}
-						}
-					}
 				}
 				return IPersistVisitor.CONTINUE_TRAVERSAL;
 			}

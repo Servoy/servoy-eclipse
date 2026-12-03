@@ -124,7 +124,6 @@ import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.Template;
 import com.servoy.j2db.persistence.ValidatorSearchContext;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
@@ -334,8 +333,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 
 		IDataSourceWrapper tw = newFormWizardPage.getTableWrapper();
 		settings.put("datasource", tw == null ? null : tw.getDataSource());
-		Style style = newFormWizardPage.getStyle();
-		settings.put("style", style == null ? null : style.getName());
 		Template template = newFormWizardPage.getTemplate();
 		settings.put("templatename", template == null ? null : template.getName());
 
@@ -366,7 +363,7 @@ public class NewFormWizard extends Wizard implements INewWizard
 				validator = servoyProject.getProject().hasNature(ServoyDeveloperProject.NATURE_ID)
 					? new ScriptNameValidator(servoyProject.getEditingFlattenedSolution())
 					: servoyModel.getNameValidator();
-				form = servoyProject.getEditingSolution().createNewForm(validator, style, newFormWizardPage.getFormName(), dataSource,
+				form = servoyProject.getEditingSolution().createNewForm(validator, null, newFormWizardPage.getFormName(), dataSource,
 					true, null);
 			}
 			catch (CoreException e)
@@ -411,7 +408,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 				// set overridden values, selected by the user
 				form.setName(newFormWizardPage.getFormName());
 				form.setDataSource(dataSource);
-				form.setStyleName(style == null ? null : style.getName());
 			}
 
 			if (form.isFormComponent().booleanValue())
@@ -553,8 +549,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 
 		private TreeSelectViewer dataSourceViewer;
 
-		private ComboViewer styleNameCombo;
-
 		private ComboViewer templateNameCombo;
 
 		private ComboViewer workingSetNameCombo;
@@ -563,8 +557,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 
 		private String formName;
 		private boolean formNameTyped;
-
-		private Style style;
 
 		private Form superForm;
 
@@ -674,11 +666,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 		public String getFormName()
 		{
 			return formName;
-		}
-
-		public Style getStyle()
-		{
-			return style;
 		}
 
 		public Template getTemplate()
@@ -853,22 +840,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 			extendsFormViewer.setEditable(!activeSolutionMobile);
 			Control extendsFormControl = extendsFormViewer.getControl();
 
-			Label styleLabel = new Label(topLevel, SWT.NONE);
-			styleLabel.setVisible(isNGSolution ? false : true);
-			styleLabel.setText("St&yle");
-			styleLabel.setEnabled(!activeSolutionMobile && !SolutionMetaData.isNGOnlySolution(getActiveSolution().getSolutionType()));
-			styleNameCombo = new ComboViewer(topLevel, SWT.BORDER | SWT.READ_ONLY);
-			styleNameCombo.setContentProvider(new ArrayContentProvider());
-			styleNameCombo.addSelectionChangedListener(new ISelectionChangedListener()
-			{
-				public void selectionChanged(SelectionChangedEvent event)
-				{
-					handleStyleSelected();
-				}
-			});
-			Combo styleNameComboControl = styleNameCombo.getCombo();
-			styleNameComboControl.setEnabled(!activeSolutionMobile && !SolutionMetaData.isNGOnlySolution(getActiveSolution().getSolutionType()));
-
 			Label templateLabel = new Label(topLevel, SWT.NONE);
 			templateLabel.setText("T&emplate");
 			templateLabel.setEnabled(!activeSolutionMobile);
@@ -997,12 +968,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 			{
 				parallelGroupForHorizontalValues.add(templateNameComboControl, GroupLayout.DEFAULT_SIZE, 159, Short.MAX_VALUE);
 			}
-			if (!isNGSolution)
-			{
-				parallelGroupForHorizontalLabels.add(styleLabel);
-				parallelGroupForHorizontalValues.add(styleNameComboControl, GroupLayout.DEFAULT_SIZE, 159, Short.MAX_VALUE);
-			}
-
 			parallelGroupForHorizontalLabels.add(workingSetLabel).add(typeFormLabel);
 			if (showTemplate())
 			{
@@ -1026,13 +991,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 				.add(groupLayout.createParallelGroup(GroupLayout.CENTER).add(extendsLabel).add(extendsFormControl, GroupLayout.PREFERRED_SIZE,
 					GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE));
 
-			if (!isNGSolution)
-			{
-				sequentialVerticalGroup.addPreferredGap(LayoutStyle.RELATED).add(
-					groupLayout.createParallelGroup(GroupLayout.CENTER).add(styleNameComboControl, GroupLayout.PREFERRED_SIZE,
-						GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE).add(styleLabel));
-			}
-
 			if (showTemplate())
 			{
 				sequentialVerticalGroup.addPreferredGap(LayoutStyle.RELATED)
@@ -1052,11 +1010,8 @@ public class NewFormWizard extends Wizard implements INewWizard
 				groupLayout.createParallelGroup(GroupLayout.LEADING).add(sequentialVerticalGroup));
 
 			topLevel.setLayout(groupLayout);
-			topLevel.setTabList((isNGSolution)
-				? new Control[] { formNameField, dataSOurceControl, extendsFormControl, templateNameComboControl, projectComboControl, workingSetNameCombo
-					.getCombo(), typeFormControl }
-				: new Control[] { formNameField, dataSOurceControl, extendsFormControl, styleNameComboControl, templateNameComboControl, projectComboControl, workingSetNameCombo
-					.getCombo(), typeFormControl });
+			topLevel.setTabList(new Control[] { formNameField, dataSOurceControl, extendsFormControl, templateNameComboControl, projectComboControl, workingSetNameCombo
+				.getCombo(), typeFormControl });
 		}
 
 		/**
@@ -1084,30 +1039,10 @@ public class NewFormWizard extends Wizard implements INewWizard
 					dataSourceViewer.setSelection(new StructuredSelection(DataSourceWrapperFactory.getWrapper(datasource)));
 				}
 
-				String styleName = settings.get("style");
-				if (!Utils.stringIsEmpty(styleName))
-				{
-					try
-					{
-						List<Style> styles = ApplicationServerRegistry.get().getDeveloperRepository().getActiveRootObjects(IRepository.STYLES);
-						for (Style s : styles)
-						{
-							if (s.getName().equals(styleName))
-							{
-								this.style = s;
-							}
-						}
-					}
-					catch (RepositoryException e)
-					{
-						ServoyLog.logError("Could not get style list", e);
-					}
-				}
 				if (formNameField.getText().equals(""))
 				{
 					setFormName(formName);
 				}
-				fillStyleCombo();
 				fillTemplateCombo(superForm == null ? settings.get("templatename") : null);
 				fillProjectCombo();
 				String workingSet = settings.get("workingset");
@@ -1133,29 +1068,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 		public void fillFormNameText()
 		{
 			formNameField.setText(formName == null ? "" : formName);
-		}
-
-		public void fillStyleCombo()
-		{
-			List<Object> styles = new ArrayList<Object>();
-			try
-			{
-				styles = ApplicationServerRegistry.get().getDeveloperRepository().getActiveRootObjects(IRepository.STYLES);
-			}
-			catch (RepositoryException e)
-			{
-				ServoyLog.logError("Could not get style list", e);
-			}
-			styles.add(0, Messages.LabelDefault);
-			styleNameCombo.setInput(styles);
-			if (style != null)
-			{
-				styleNameCombo.setSelection(new StructuredSelection(style));
-			}
-			else
-			{
-				styleNameCombo.setSelection(new StructuredSelection(Messages.LabelDefault));
-			}
 		}
 
 		public void fillProjectCombo()
@@ -1299,10 +1211,9 @@ public class NewFormWizard extends Wizard implements INewWizard
 			}
 			else
 			{
-				// if selected prefill table and style
+				// if selected prefill table
 				dataSourceViewer.setSelection(new StructuredSelection(DataSourceWrapperFactory.getWrapper(superForm.getDataSource())));
 				dataSourceViewer.setEditable(false);
-				styleNameCombo.setSelection(new StructuredSelection(superForm.getStyleName() == null ? "" : superForm.getStyleName()));
 			}
 
 			if (SolutionMetaData.isServoyNGSolution(getActiveSolution()))
@@ -1403,16 +1314,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 					}
 					extendsFormViewer.setSelection(new StructuredSelection(extendsFormUUID));
 
-					// styleName
-					Style templateStyle = null;
-					if (formObject.has(StaticContentSpecLoader.PROPERTY_STYLENAME.getPropertyName()))
-					{
-						templateStyle = (Style)repository.getActiveRootObject(
-							formObject.getString(StaticContentSpecLoader.PROPERTY_STYLENAME.getPropertyName()), IRepository.STYLES);
-					}
-					styleNameCombo.setSelection(new StructuredSelection(templateStyle == null ? Messages.LabelDefault : templateStyle));
-
-
 					// type
 					if (SolutionMetaData.isServoyNGSolution(getActiveSolution()))
 					{
@@ -1486,17 +1387,6 @@ public class NewFormWizard extends Wizard implements INewWizard
 
 					fillWorkingSets("");//refresh working sets
 				}
-			}
-			setPageComplete(validatePage());
-		}
-
-		private void handleStyleSelected()
-		{
-			style = null;
-			IStructuredSelection selection = (IStructuredSelection)styleNameCombo.getSelection();
-			if (selection.size() == 1)
-			{
-				style = selection.getFirstElement() == Messages.LabelDefault ? null : ((Style)selection.getFirstElement());
 			}
 			setPageComplete(validatePage());
 		}

@@ -91,7 +91,6 @@ public class ServoyErrorWarningPreferencePage extends WorkspaceOrProjectPreferen
 	private final String ERROR_WARNING_RELATIONS_PROBLEMS = "Relation problems";
 	private final String ERROR_WARNING_VALUELIST_PROBLEMS = "Valuelist problems";
 	private final String ERROR_WARNING_RESOURCE_PROJECT_PROBLEMS = "Resource project problems";
-	private final String ERROR_WARNING_STYLES_PROBLEMS = "Styles problems";
 	private final String ERROR_WARNING_LOGIN_PROBLEMS = "Login problems";
 	private final String ERROR_WARNING_DEPRECATED_PROPERTIES_USAGE_PROBLEMS = "Deprecated elements usage problems";
 	private final String ERROR_WARNING_MODULES_PROBLEMS = "Module problems";
@@ -324,7 +323,6 @@ public class ServoyErrorWarningPreferencePage extends WorkspaceOrProjectPreferen
 		problemSections.add(ERROR_WARNING_VALUELIST_PROBLEMS);
 		problemSections.add(ERROR_WARNING_MODULES_PROBLEMS);
 		problemSections.add(ERROR_WARNING_FORM_PROBLEMS);
-		problemSections.add(ERROR_WARNING_STYLES_PROBLEMS);
 		problemSections.add(ERROR_WARNING_SOLUTION_PROBLEMS);
 		Collections.sort(problemSections);
 	}
@@ -570,15 +568,6 @@ public class ServoyErrorWarningPreferencePage extends WorkspaceOrProjectPreferen
 				Messages.ErrorWarningPreferencePage_formElementExtendsDeletedElement, true));
 			associatedProblemMarkers.add(
 				new ErrorWarningPreferenceItem(ServoyBuilder.METHOD_OVERRIDE_PROBLEM, Messages.ErrorWarningPreferencePage_methodOverrideProblem, true));
-		}
-		else if (ERROR_WARNING_STYLES_PROBLEMS.equals(problemSection))
-		{
-			associatedProblemMarkers.add(
-				new ErrorWarningPreferenceItem(ServoyBuilder.STYLE_CLASS_NO_STYLE, Messages.ErrorWarningPreferencePage_styleClassNoStyle, true));
-			associatedProblemMarkers.add(
-				new ErrorWarningPreferenceItem(ServoyBuilder.STYLE_CLASS_NOT_FOUND, Messages.ErrorWarningPreferencePage_styleClassNotFound, true));
-			associatedProblemMarkers.add(
-				new ErrorWarningPreferenceItem(ServoyBuilder.STYLE_NOT_FOUND, Messages.ErrorWarningPreferencePage_styleNotFound, true));
 		}
 		else if (ERROR_WARNING_SOLUTION_PROBLEMS.equals(problemSection))
 		{

@@ -43,16 +43,15 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.tests.plainjunit.utils.RepositoryFixture;
 import com.servoy.eclipse.model.tests.plainjunit.utils.TestFlattenedSolution;
 import com.servoy.j2db.persistence.Field;
+import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.GraphicalComponent;
 import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.Portal;
-import com.servoy.j2db.persistence.Relation;
+import com.servoy.j2db.persistence.ScriptNameValidator;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.Tab;
 import com.servoy.j2db.persistence.TabPanel;
 import com.servoy.j2db.persistence.ValueList;
-import com.servoy.j2db.persistence.Form;
-import com.servoy.j2db.persistence.GraphicalComponent;
-import com.servoy.j2db.persistence.ScriptNameValidator;
-import com.servoy.j2db.persistence.Solution;
 
 /**
  * {@link ServoyFormBuilder#addFormMarkers}: the form level checks of the builder, run on real forms from the {@link RepositoryFixture} that are
@@ -109,29 +108,6 @@ class ServoyFormBuilderFormChecksTest
 	void cleanForm() throws Exception
 	{
 		Form form = newForm("f1");
-
-		assertEquals(List.of(), check(form));
-	}
-
-	@Test
-	@DisplayName("a form that has a style that does not exist is reported with the clearStyle attribute")
-	void missingStyle() throws Exception
-	{
-		Form form = newForm("f1");
-		form.setStyleName("nostyle");
-
-		List<String> messages = check(form);
-
-		assertAll(() -> assertEquals(List.of(MarkerMessages.StyleNotFound.fill("nostyle", "f1").getText()), messages),
-			() -> assertEquals(Boolean.TRUE, fixture.workspace().markers().get(0).attributes().get("clearStyle")));
-	}
-
-	@Test
-	@DisplayName("the internal mobile style is not looked up")
-	void mobileStyle() throws Exception
-	{
-		Form form = newForm("f1");
-		form.setStyleName("_servoy_mobile");
 
 		assertEquals(List.of(), check(form));
 	}

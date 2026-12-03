@@ -28,6 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Dimension;
+import java.awt.Point;
 import java.util.List;
 
 import org.eclipse.core.resources.IFile;
@@ -58,7 +59,7 @@ import com.servoy.j2db.persistence.Solution;
 /**
  * {@link ServoyBuilderUtils#checkIncrementalBuild}: the changed resources of an incremental build are routed to the check of the form, the scope or
  * the datasource they belong to, and the forms that depend on it are checked again. The solution is a real one; the resources of the delta are mocks.
- * A form that has a style that does not exist shows which forms were checked.
+ * A form with an element that has an invalid name shows which forms were checked.
  */
 class ServoyBuilderIncrementalTest
 {
@@ -108,10 +109,13 @@ class ServoyBuilderIncrementalTest
 		when(model.getFlattenedSolution()).thenReturn(flattened);
 	}
 
-	private Form form(String name, String style) throws Exception
+	/**
+	 * @param marker when not null the form gets a label with an invalid name ("bad " + marker), so that the builder reports it
+	 */
+	private Form form(String name, String marker) throws Exception
 	{
 		Form form = solution.createNewForm(VALIDATOR, null, name, null, true, new Dimension(100, 100));
-		if (style != null) form.setStyleName(style);
+		if (marker != null) form.createNewGraphicalComponent(new Point(10, 10)).setName("bad " + marker);
 		return form;
 	}
 
@@ -154,7 +158,7 @@ class ServoyBuilderIncrementalTest
 		List<String> afterKnown = List.copyOf(messages());
 		boolean unknown = check(project, folder("forms"), file("missing.frm", "frm", "forms/missing.frm"));
 
-		assertAll(() -> assertTrue(handled), () -> assertEquals(List.of(MarkerMessages.StyleNotFound.fill("nostyle", "f1").getText()), afterKnown),
+		assertAll(() -> assertTrue(handled), () -> assertEquals(List.of(MarkerMessages.ElementNameInvalidIdentifier.fill("bad nostyle").getText()), afterKnown),
 			() -> assertFalse(unknown));
 	}
 
@@ -173,8 +177,8 @@ class ServoyBuilderIncrementalTest
 		boolean handled = check(project, folder("forms"), file("f1.js", "js", "forms/f1.js"));
 
 		List<String> messages = messages();
-		assertAll(() -> assertTrue(handled), () -> assertTrue(messages.contains(MarkerMessages.StyleNotFound.fill("childstyle", "child").getText()), messages.toString()),
-			() -> assertTrue(messages.contains(MarkerMessages.StyleNotFound.fill("dependentstyle", "dependent").getText()), messages.toString()));
+		assertAll(() -> assertTrue(handled), () -> assertTrue(messages.contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad childstyle").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad dependentstyle").getText()), messages.toString()));
 	}
 
 	@Test
@@ -199,7 +203,7 @@ class ServoyBuilderIncrementalTest
 
 		boolean handled = check(owner, scope);
 
-		assertAll(() -> assertTrue(handled), () -> assertTrue(messages().contains(MarkerMessages.StyleNotFound.fill("userstyle", "user").getText()), messages().toString()),
+		assertAll(() -> assertTrue(handled), () -> assertTrue(messages().contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad userstyle").getText()), messages().toString()),
 			() -> assertNull(BuilderDependencies.getInstance().getScopeDependency("globals")));
 	}
 
@@ -212,7 +216,7 @@ class ServoyBuilderIncrementalTest
 
 		boolean handled = check(project, folder("datasources"), folder("srv"), file("orders.tbl", "tbl", "datasources/srv/orders.tbl"));
 
-		assertAll(() -> assertTrue(handled), () -> assertTrue(messages().contains(MarkerMessages.StyleNotFound.fill("userstyle", "user").getText()), messages().toString()),
+		assertAll(() -> assertTrue(handled), () -> assertTrue(messages().contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad userstyle").getText()), messages().toString()),
 			() -> assertNull(BuilderDependencies.getInstance().getDatasourceDependency("db:/srv/orders")));
 	}
 

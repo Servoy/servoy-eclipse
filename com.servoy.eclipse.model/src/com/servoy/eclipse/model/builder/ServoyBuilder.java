@@ -574,9 +574,6 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	public final static Pair<String, ProblemSeverity> VALUELIST_DB_NO_DATAPROVIDERS = new Pair<String, ProblemSeverity>("valuelistDBNoDataproviders",
 		ProblemSeverity.ERROR);
 	// styles
-	public final static Pair<String, ProblemSeverity> STYLE_NOT_FOUND = new Pair<String, ProblemSeverity>("styleNotFound", ProblemSeverity.WARNING);
-	public final static Pair<String, ProblemSeverity> STYLE_CLASS_NO_STYLE = new Pair<String, ProblemSeverity>("styleClassNoStyle", ProblemSeverity.WARNING);
-	public final static Pair<String, ProblemSeverity> STYLE_CLASS_NOT_FOUND = new Pair<String, ProblemSeverity>("styleClassNotFound", ProblemSeverity.WARNING);
 
 	// solution problems
 	public final static Pair<String, ProblemSeverity> SOLUTION_BAD_STRUCTURE = new Pair<String, ProblemSeverity>("solutionBadStructure", ProblemSeverity.ERROR);

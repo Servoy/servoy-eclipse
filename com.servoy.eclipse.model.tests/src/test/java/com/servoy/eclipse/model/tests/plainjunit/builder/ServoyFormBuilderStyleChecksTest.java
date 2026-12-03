@@ -96,25 +96,6 @@ class ServoyFormBuilderStyleChecksTest
 	}
 
 	@Test
-	@DisplayName("a style class on a form and on its elements is reported when the form has no style")
-	void styleClassWithoutStyle() throws Exception
-	{
-		Form form = newForm("f1");
-		form.setStyleClass("formClass");
-		GraphicalComponent label = form.createNewGraphicalComponent(new Point(10, 10));
-		label.setName("lbl");
-		label.setStyleClass("labelClass");
-		GraphicalComponent unnamed = form.createNewGraphicalComponent(new Point(10, 40));
-		unnamed.setStyleClass("otherClass");
-
-		List<String> messages = check(form);
-
-		assertAll(() -> assertTrue(messages.contains(MarkerMessages.StyleFormClassNoStyle.fill("formClass", "f1").getText()), messages.toString()),
-			() -> assertTrue(messages.contains(MarkerMessages.StyleElementClassNoStyle.fill("labelClass", "lbl", "f1").getText()), messages.toString()),
-			() -> assertTrue(messages.contains(MarkerMessages.StyleFormClassNoStyle.fill("otherClass", "f1").getText()), messages.toString()));
-	}
-
-	@Test
 	@DisplayName("a form that is used as a form component may not have scripts, and its event properties are not allowed")
 	void formComponentWithScript() throws Exception
 	{

@@ -137,7 +137,6 @@ import com.servoy.eclipse.model.util.WorkspaceFileAccess;
 import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.PersistIndexCache;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.documentation.ClientSupport;
 import com.servoy.j2db.persistence.AbstractRepository;
 import com.servoy.j2db.persistence.Form;
@@ -174,7 +173,6 @@ import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StringResource;
-import com.servoy.j2db.persistence.Style;
 import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.server.ngclient.FormElementHelper;
@@ -3080,10 +3078,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 		if (modifiedStyleList.size() > 0)
 		{
-			for (IPersist style : modifiedStyleList)
-			{
-				ComponentFactory.flushStyle(null, (Style)style);
-			}
 			firePersistsChanged(true, modifiedStyleList);
 			firePersistsChanged(false, modifiedStyleList);
 		}

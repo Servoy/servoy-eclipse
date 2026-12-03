@@ -38,7 +38,6 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IBasicFormManager;
-import com.servoy.j2db.IDataRendererFactory;
 import com.servoy.j2db.IEventsManager;
 import com.servoy.j2db.IMenuManager;
 import com.servoy.j2db.IMessagesCallback;
@@ -76,7 +75,6 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServer;
 import com.servoy.j2db.server.shared.IApplicationServerAccess;
 import com.servoy.j2db.server.shared.IUserManager;
-import com.servoy.j2db.ui.ItemFactory;
 import com.servoy.j2db.util.DataSourceUtils;
 import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.RendererParentWrapper;
@@ -194,11 +192,6 @@ public class DesignApplication implements IApplication, IMessagesCallback
 	public ICmdManager getCmdManager()
 	{
 		return getClient().getCmdManager();
-	}
-
-	public IDataRendererFactory getDataRenderFactory()
-	{
-		return getClient().getDataRenderFactory();
 	}
 
 	public IDataServer getDataServer()
@@ -509,11 +502,6 @@ public class DesignApplication implements IApplication, IMessagesCallback
 			return getI18NMessage(key.substring(5), null);
 		}
 		return key;
-	}
-
-	public ItemFactory getItemFactory()
-	{
-		return null;
 	}
 
 	public Locale getLocale()

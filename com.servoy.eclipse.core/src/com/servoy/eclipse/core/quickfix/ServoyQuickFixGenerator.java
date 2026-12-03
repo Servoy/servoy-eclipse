@@ -272,16 +272,6 @@ public class ServoyQuickFixGenerator implements IMarkerResolutionGenerator
 					fixes = new IMarkerResolution[] { new DeletePersistQuickFix(persist, servoyProject) };
 				}
 			}
-			else if (type.equals(ServoyBuilder.MISSING_STYLE))
-			{
-				boolean clearStyle = marker.getAttribute("clearStyle", false);
-				String uuid = marker.getAttribute("Uuid", null);
-				String styleClass = marker.getAttribute("styleClass", null);
-				if (uuid != null && styleClass != null)
-				{
-					fixes = new IMarkerResolution[] { new ClearOrModifyToCaseSensitiveMissingStyleQuickFix(uuid, clearStyle, styleClass) };
-				}
-			}
 			else if (type.equals(ServoyBuilder.DUPLICATE_NAME_MARKER_TYPE))
 			{
 				String solName = marker.getAttribute("SolutionName", null);

@@ -29,7 +29,6 @@ import org.eclipse.gef.GraphicalEditPart;
 import com.servoy.eclipse.designer.internal.core.OutlineBorder;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
 import com.servoy.j2db.IApplication;
-import com.servoy.j2db.component.ComponentFactory;
 import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
@@ -100,7 +99,7 @@ public class PersistGraphicalEditPartFigureFactory implements IFigureFactory<Per
 						}
 						else
 						{
-							borderDisabled = !paintedBackground.equals(ComponentFactory.getPartBackground(application, part, form));
+							borderDisabled = !paintedBackground.equals(form.getTransparent() ? null : part.getBackground());
 						}
 					}
 				}
