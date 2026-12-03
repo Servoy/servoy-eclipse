@@ -353,6 +353,87 @@ class ServoyBuilderProjectTest
 		assertEquals(List.of(), messages());
 	}
 
+	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
+	private void validatorAndConverter() throws Exception
+	{
+		com.servoy.j2db.dataprocessing.IPropertyDescriptor descriptor = mock(com.servoy.j2db.dataprocessing.IPropertyDescriptor.class);
+		when(descriptor.getType()).thenReturn(Integer.valueOf(com.servoy.j2db.dataprocessing.IPropertyDescriptor.GLOBAL_METHOD));
+		java.util.Map<String, String> defaults = java.util.Map.of("method", "");
+		com.servoy.j2db.dataprocessing.IColumnValidator validator = mock(com.servoy.j2db.dataprocessing.IColumnValidator.class,
+			Mockito.withSettings().extraInterfaces(com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider.class));
+		when(validator.getName()).thenReturn("v");
+		when(validator.getDefaultProperties()).thenReturn(defaults);
+		when(((com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider)validator).getPropertyDescriptor("method")).thenReturn(descriptor);
+		com.servoy.j2db.dataprocessing.IColumnConverter converter = mock(com.servoy.j2db.dataprocessing.IColumnConverter.class,
+			Mockito.withSettings().extraInterfaces(com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider.class));
+		when(converter.getName()).thenReturn("c");
+		when(converter.getDefaultProperties()).thenReturn(defaults);
+		when(((com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider)converter).getPropertyDescriptor("method")).thenReturn(descriptor);
+		com.servoy.j2db.dataprocessing.IColumnValidatorManager validators = mock(com.servoy.j2db.dataprocessing.IColumnValidatorManager.class);
+		when(validators.getValidator("v")).thenReturn(validator);
+		@SuppressWarnings("unchecked")
+		com.servoy.j2db.dataprocessing.IConverterManager<com.servoy.j2db.dataprocessing.IColumnConverter> converters = mock(
+			com.servoy.j2db.dataprocessing.IConverterManager.class);
+		when(converters.getConverter("c")).thenReturn(converter);
+		com.servoy.j2db.dataprocessing.IFoundSetManagerInternal foundSets = mock(com.servoy.j2db.dataprocessing.IFoundSetManagerInternal.class);
+		when(foundSets.getColumnValidatorManager()).thenReturn(validators);
+		when(foundSets.getColumnConverterManager()).thenReturn(converters);
+		com.servoy.j2db.IServiceProvider serviceProvider = mock(com.servoy.j2db.IServiceProvider.class);
+		when(serviceProvider.getFoundSetManager()).thenReturn(foundSets);
+		ModelTestAccess.installServoyModel(model, serviceProvider);
+	}
+
+	private Column columnWithValidator(String name, String method)
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setValidatorName("v");
+		info.setValidatorProperties("{\"method\":\"" + method + "\"}");
+		return column(name, info);
+	}
+
+	private Column columnWithConverter(String name, String method)
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setConverterName("c");
+		info.setConverterProperties("{\"method\":\"" + method + "\"}");
+		return column(name, info);
+	}
+
+	@Test
+	@DisplayName("a validator or converter whose global method does not exist is reported on the column, one that is deprecated is reported as deprecated usage")
+	void validatorAndConverterMethods() throws Exception
+	{
+		com.servoy.j2db.persistence.ScriptMethod old = solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "oldFn");
+		old.setDeclaration("/** @deprecated */\nfunction oldFn() {}");
+		validatorAndConverter();
+		tableWithColumns(columnWithValidator("v_missing", "globals.missing"), columnWithValidator("v_old", "globals.oldFn"),
+			columnWithConverter("c_missing", "globals.missing"), columnWithConverter("c_old", "globals.oldFn"));
+
+		builder.checkResource(project);
+
+		List<String> messages = messages();
+		String deprecated = old.getDisplayName() + "()";
+		assertAll(() -> assertTrue(messages.contains(MarkerMessages.ColumnValidatorInvalid.fill("orders", "v_missing").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ElementUsingDeprecatedFunction.fill(deprecated, "table orders", "v").getText()),
+				messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnConverterInvalid.fill("orders", "c_missing").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ElementUsingDeprecatedFunction.fill(deprecated, "table orders", "c").getText()),
+				messages.toString()));
+	}
+
+	@Test
+	@DisplayName("a validator or converter whose global method exists and is not deprecated gets no marker")
+	void validatorAndConverterFine() throws Exception
+	{
+		solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "fine");
+		validatorAndConverter();
+		tableWithColumns(columnWithValidator("v_fine", "globals.fine"), columnWithConverter("c_fine", "globals.fine"));
+
+		builder.checkResource(project);
+
+		assertEquals(List.of(), messages());
+	}
+
 	/** a table with one column that gets its value from the given lookup */
 	private void tableWithLookup(String columnName, String lookupValue) throws Exception
 	{
