@@ -478,6 +478,26 @@ class ServoyBuilderProjectTest
 		}
 	}
 
+	@Test
+	@DisplayName("a column of a table that a mobile solution uses is reported when its name is a reserved word, and not when the solution is not mobile")
+	void reservedWindowObjectColumn() throws Exception
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		Column reserved = column("reserved_col", info);
+		when(reserved.hasBadNaming(any(), org.mockito.ArgumentMatchers.eq(true))).thenReturn(Boolean.TRUE);
+		tableWithColumns(reserved);
+		solution.createNewForm(new ScriptNameValidator(), null, "f1", "db:/srv/orders", true, new java.awt.Dimension(10, 10));
+		String expected = MarkerMessages.ReservedWindowObjectColumn.fill("reserved_col").getText();
+
+		builder.checkResource(project);
+		List<String> notMobile = List.copyOf(messages());
+		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.MOBILE);
+		builder.checkResource(project);
+
+		assertAll(() -> assertEquals(false, notMobile.contains(expected), notMobile.toString()),
+			() -> assertTrue(messages().contains(expected), messages().toString()));
+	}
+
 	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
 	private void validatorAndConverter() throws Exception
 	{
