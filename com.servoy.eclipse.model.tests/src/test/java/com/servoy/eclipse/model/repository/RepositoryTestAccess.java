@@ -29,6 +29,12 @@ public final class RepositoryTestAccess
 	{
 	}
 
+	/** puts the comments that were in a script file (json array text) on a persist, the way the deserializer does when it reads a script file */
+	public static void setExtraDocComments(com.servoy.j2db.persistence.AbstractBase persist, String commentsJsonArray)
+	{
+		persist.putCustomProperty(new String[] { SolutionDeserializer.EXTRA_DOC_COMMENTS }, commentsJsonArray);
+	}
+
 	/** @see SolutionSerializer#normalizeFormComponentChildCustomProperties(JSONObject) */
 	public static JSONObject normalizeFormComponentChildCustomProperties(JSONObject jsonValue)
 	{
