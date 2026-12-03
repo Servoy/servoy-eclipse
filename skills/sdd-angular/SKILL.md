@@ -55,6 +55,11 @@ into every phase subagent prompt — those subagents start with a fresh context 
 the repo otherwise. **Do not assume Angular version, test runner (Vitest vs Karma/Jasmine),
 or build commands — take them from PROJECT_CONTEXT.**
 
+The project context should include a `How to run one test:` entry (the command or MCP call to
+run a single test class or method) and a
+`Test location:` entry (the directory/package convention for a new test of a class). The
+`prove-finding` flow uses them; if one is absent the orchestrator asks the user once.
+
 ## Context isolation principle
 
 Each phase runs as a `subagent` (the built-in `general` agent) with a **fresh context**.
@@ -228,11 +233,72 @@ Spec file: SPEC_PATH
 """)
 ```
 
+When `PROOF_FILES` is not empty, also pass it as "Ignore these paths: they are proof tests kept
+from an earlier review round, not part of the change under review".
+
 Response must begin with `APPROVED` or `CHANGES NEEDED`.
 
 **If `CHANGES NEEDED`:** `question` with "Auto-fix" (spawn a `subagent(agent='general')` with
-project context + spec path + review findings + `phases/coding.md`, then re-run Phase 3),
+project context + spec path + review findings + `phases/coding.md`; when `PROOF_FILES` is not
+empty, tell it not to edit or delete those paths; then re-run Phase 3, passing `PROOF_FILES` as
+ignore paths, as above),
 "I'll fix manually" (pause), or "Override". Repeat until `APPROVED` or overridden.
+
+When `CHANGES NEEDED` and at least one Blocking finding has a `Proposed proof:` block, also offer
+"Prove blocking findings" ahead of "Auto-fix".
+
+If **Prove blocking findings**: you (the orchestrator, not the subagent) own every user prompt
+of this flow. Before spawning:
+1. Resolve the `How to run one test:` entry of `PROJECT_CONTEXT`. If it is missing or
+   `unknown`, ask the user once ("How do I run a single test in this repo?") and pass the
+   answer as `RUN_ONE_TEST`. If the user declines, mark all selected findings `Unprovable`
+   ("no way to run one test") and do not spawn.
+2. Read the `Test location:` entry of `PROJECT_CONTEXT` (or infer it from its test section).
+   If it is missing or `unknown`, ask the user once ("Where should the test go?") and pass the
+   answer as `TEST_LOCATION`.
+3. Proofs are always `plain` (Vitest); there is no integration cost step. Pass
+   `INTEGRATION_CONFIRMED=false`.
+
+Then load the `prove-finding` skill and spawn a `subagent(agent='general')` with its
+instructions plus `MODE=sdd`, `PROJECT_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
+`INTEGRATION_CONFIRMED` and the Blocking findings that carry a `Proposed proof:` block
+(`Claim:`, `Location:`, `Runner:`, `Cost:`, `Category:`). No `EXPECTED_REF` is passed (the
+working tree is the change under review). The subagent never prompts the user.
+
+After the run, for each `Proven` finding ask (`question`, default first): "Delete the test
+(Recommended)" or "Keep the test in the working tree". There is no commit option here (Phase 6
+owns the commit). Delete the proof file yourself for "Delete" and also when the user does not
+answer. Then, per returned `PROOF_STATUS`:
+- `Not reproduced`: before removing the finding from the Blocking list, show the user its
+  `TEST_SOURCE` and `RUN_OUTPUT` and ask (`question`): "Confirm: drop this finding" (default) /
+  "Keep the finding". Only a confirmed drop removes it. For a kept finding record
+  `Proof status: Not reproduced (user kept the finding)`; it stays Blocking (so the verdict stays
+  `CHANGES NEEDED`).
+- `Proven`: keep it and append the finding's `TEST_SOURCE` and `RUN_OUTPUT` to the findings
+  passed to Auto-fix (they are part of the contract for the fix).
+- `Inconclusive` / `Unprovable`: keep it unchanged.
+Recompute the verdict: it stays `CHANGES NEEDED` while any Blocking finding remains. The verdict
+becomes `APPROVED` (non-blocking items stay listed, gate proceeds to Phase 4) only when every
+Blocking finding that was `Not reproduced` was confirmed dropped and no other Blocking finding
+remains. Otherwise show the gate again with the recomputed findings, then Phase 3 re-runs as
+today.
+
+Track `Proof status:` per Blocking finding in the orchestrator (initially `Not attempted`).
+Tracking is per Phase 3 run: after Auto-fix and the re-review the findings are new, so statuses
+reset to `Not attempted`. Within one Phase 3 run, when the gate is shown again after a prove
+run, a repeat "Prove blocking findings" runs only on Blocking findings whose `Proof status:` is
+still `Not attempted` (or `Inconclusive`, only if the user explicitly asks); `Proven` and
+`Not reproduced` findings are not re-run.
+
+Kept proofs: a proof test the user chose to keep is NOT added to `TEST_FILES`, is NOT passed to
+Phase 4 (test generation stays isolated from review findings) and is not reviewed in Phase 5;
+Phases 4 and 5 receive the paths only as an ignore list.
+Record the paths as `PROOF_FILES`. When `PROOF_FILES` is not empty, every later (re-)spawn of
+the Phase 3 code review and of the Phase 5 test review passes them with the line "Ignore these
+paths: they are proof tests kept from an earlier review round, not part of the change under
+review", and the Auto-fix coding agent is told not to edit or delete them.
+In this skill the runner is Vitest (`ng test --no-watch --include "**/<x>.spec.ts"`) and there
+is no integration runner: proofs are always `plain`.
 
 ---
 
@@ -250,6 +316,10 @@ subagent(agent='general', prompt="""
 Spec file: SPEC_PATH
 """)
 ```
+
+When `PROOF_FILES` is not empty, also pass it as "Ignore these paths: they are proof tests kept
+from an earlier review round. Do not modify, delete, extend or reuse them, and do not create a
+test with the same class or file name."
 
 Record the output as `TEST_FILES`.
 
@@ -270,6 +340,9 @@ Spec file: SPEC_PATH
 """)
 ```
 
+Ignore `PROOF_FILES` paths: when it is not empty, pass it as "Ignore these paths: they are proof
+tests kept from an earlier review round, not part of the change under review".
+
 Response must begin with `APPROVED` or `CHANGES NEEDED`. **If `CHANGES NEEDED`:** spawn a fix
 agent with review findings + project context + spec path, re-run Phase 5. Repeat until
 `APPROVED`.
@@ -278,8 +351,14 @@ agent with review findings + project context + spec path, re-run Phase 5. Repeat
 
 ## Phase 6 — Pre-commit build, then commit
 
-**6a. Choose and run a pre-commit build.** The scoped `ng test` the earlier phases ran is
-**not** sufficient on its own: the production bundle (`ng build`) type-checks far more strictly
+**6a. Choose and run a pre-commit build.** Kept proofs first: if `PROOF_FILES` is not empty, run
+each kept proof test before choosing the build (using the `How to run one test` entry of
+`PROJECT_CONTEXT`). A proof that still fails means the fix is incomplete: show it and loop back to
+Phase 2/3, or let the user remove it, before any build runs. During the build-fix loop below,
+`PROOF_FILES` must never be edited or deleted; a build failure inside a proof test is reported to
+the user, not fixed in the proof.
+
+The scoped `ng test` the earlier phases ran is **not** sufficient on its own: the production bundle (`ng build`) type-checks far more strictly
 than Vitest (`ng test`), so a change can pass every scoped unit test and still fail the
 production build (e.g. a `TS2322` assignability error when a widened shared type is assigned
 into a component's narrower local declaration). The production build catches this; the test
@@ -307,8 +386,17 @@ user decides otherwise) before the gate.
 **6b. HUMAN GATE — Final approval.** `question` (Header "Ready to commit", noting what build was
 run/skipped and its result): "Commit now" or "Let me review first".
 
+If `PROOF_FILES` is not empty, use the kept-proof run from 6a (re-run it if code changed since).
+List the ones that now pass in the question and ask whether to stage them as regression tests
+alongside `TEST_FILES`. A proof that still fails blocks the gate with a warning: show it and do
+not offer "Commit now" until it passes or the user removes it.
+
 When approved, review changes with `git status` (or `eclipse-git_gitStatus` when the Eclipse
 MCP is available). Stage every file belonging to this feature.
+
+`PROOF_FILES` are NOT staged by this generic "stage every file belonging to this feature" step.
+They are staged only after the user approves the `PROOF_FILES` staging question above, and only
+those that currently pass.
 
 **Include:** feature code, spec file, test files, package.json changes if a dependency was
 added/aligned.

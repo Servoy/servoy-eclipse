@@ -63,6 +63,8 @@ already inherited from the parent. Pin exact versions.
 ### 5. Check for spec-defined test cases / existing test files
 If the spec lists named test cases, implement each. If a test class already exists, add only
 the missing cases.
+If the prompt lists proof-test paths to ignore, treat them as absent: do not modify, delete,
+extend or reuse them, and do not create a test with the same class or file name.
 
 ### 6. Write the tests
 Cover:

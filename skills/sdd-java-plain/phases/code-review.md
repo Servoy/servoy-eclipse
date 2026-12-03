@@ -44,7 +44,8 @@ flag missing MANIFEST/OSGi export declarations; they do not apply.
 ### 3. Get the diff and read full files
 
 Use `git diff` (or `eclipse-git_gitDiff` when the Eclipse MCP is available) to see all changes.
-Then **read every changed/added file in full** with the read tool.
+Then **read every changed/added file in full** with the read tool. If the prompt lists
+proof-test paths to ignore, exclude them from the diff review and do not raise findings on them.
 
 Do NOT review only the diff. You need full file context to catch:
 - Missing error handling on adjacent code paths
@@ -106,6 +107,13 @@ Then produce the full review:
 
 #### Blocking (must fix before merge)
 1. `<file>:<line>` — <clear description of the bug and the realistic scenario where it breaks>
+   - `Proposed proof:`
+     - `Claim:` <one sentence stating the wrong behaviour as an assertion>
+     - `Location:` `<file>:<line>` of the production code
+     - `Runner:` plain | integration | none
+     - `Cost:` seconds | minutes
+     - `Category:` security | other (`security` for injection, auth, path-traversal or data-exposure findings, else `other`)
+     (or, when no test can be written: `Unprovable: <one-line reason>` instead of the block)
 
 #### Non-blocking (minor issues / suggestions)
 1. `<file>:<line>` — <description>

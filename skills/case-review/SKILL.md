@@ -446,8 +446,64 @@ Keep this to a screenful. The full detail is in `REVIEW_PATH`.
   - "Add the manual test plan to the issue tracker" — the reviewer-derived manual/regression steps
   - "Post review questions to the issue tracker" — the open questions for the author
   - "Dig deeper on one finding" — I'll investigate a specific item further
+  - "Prove findings with a test" - write and run a test per selected finding as evidence
+    (offered only when at least one Top risk carries a `Proposed proof:` block)
 
 Handling:
+
+- **"Prove findings with a test"** - ask a second `question` (`multiple: true`) listing the
+  Top risks that carry a `Proposed proof:` block, each with its `Runner:` and `Cost:`
+  (mark `Cost: minutes` entries as slow). You (the orchestrator, not the subagent) own every
+  user prompt of this flow. Before spawning:
+  1. Resolve the `How to run one test:` entry of `REPO_CONTEXT`. If it is missing or
+     `unknown`, ask the user once ("How do I run a single test in this repo?") and pass the
+     answer as `RUN_ONE_TEST`. If the user declines, mark all selected findings `Unprovable`
+     ("no way to run one test") and do not spawn.
+  2. Read the `Test location:` entry of `REPO_CONTEXT`. If it is missing or `unknown`, ask the
+     user once ("Where should the test go?") and pass the answer as `TEST_LOCATION`.
+  3. If any selected finding has `Cost: minutes` or `Runner: integration`, tell the user the
+     cost ("minutes: this starts the integration runner (see `How to run one test`)") and ask
+     for confirmation. Pass
+     `INTEGRATION_CONFIRMED=true|false`; when `false` those findings are `Unprovable`
+     ("integration run declined").
+
+  Then load the `prove-finding` skill and spawn a `subagent` (`agent: general`) with its
+  instructions plus `MODE=case-review`, `REPO_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
+  `INTEGRATION_CONFIRMED`, and the selected findings (`Claim:`, `Location:`, `Runner:`,
+  `Cost:`, `Category:`). Also pass `EXPECTED_REF` (the tip commit of the reviewed range per
+  `SCOPE`) so the skill can check that the file under test (`Location:` file) is identical to
+  the reviewed version; when `SCOPE` is `working tree`, omit `EXPECTED_REF` (the working tree
+  is the change under review, the guard is skipped). The subagent never prompts the user.
+
+  After the run, for each `Proven` finding:
+  1. Ask (`question`, default first): "Delete the test (Recommended)" / "Keep the test in the
+     working tree". Delete the proof file yourself for "Delete" and also when the user does not
+     answer this question.
+  2. Separately, independent of the answer to 1, when the tracker is Jira or GitHub ask
+     "Attach the test source to the issue?": show the exact text; posting needs a SEPARATE
+     explicit yes and uses the mechanics of "Post review questions" below. Attaching uses the
+     in-memory `TEST_SOURCE`, so it works whether the file was deleted or kept.
+  3. Separately, and only if "Keep" was chosen in 1, ask "Commit the test?": show the exact
+     file and commit message (`<KEY> add regression proof [ai]` plus repo conventions) and
+     require a SEPARATE explicit yes.
+
+  Then update the review briefing file (`REVIEW_PATH`) in place (scratch files only) from the
+  returned `PROOF_STATUS` per finding:
+  - `Proven`: set `Proof status: Proven (test: <path>#<method>, kept|deleted)` in the Top risks
+    entry and add the `TEST_SOURCE` and `RUN_OUTPUT`. A `Proven` finding never raises the
+    rating by itself.
+  - `Not reproduced`: before dropping, show the user the finding's `TEST_SOURCE` and
+    `RUN_OUTPUT` and ask (`question`): "Confirm: drop this finding" (default) / "Keep the
+    finding". Only a confirmed drop takes effect: move the finding to `## Dropped findings`
+    with the reason "proof test passed: claim not reproduced (<test path>)", remove it from Top
+    risks, and recompute the Phase E rating from the surviving Top risks with the same rules
+    the synthesis used. If it was the only finding at its level the rating drops one level at
+    most, and the briefing states "downgraded from <X> after proof failed to reproduce
+    <finding>". For a kept finding record `Proof status: Not reproduced (user kept the
+    finding)`; it stays in Top risks, no rating change.
+  - `Inconclusive` / `Unprovable`: keep the finding, set `Proof status:` to that value, no
+    rating change. An `Inconclusive` or `Unprovable` finding is never dropped.
+  Findings not selected keep `Proof status: Not attempted`. Tell the user the new rating.
 
 - **"Add the manual test plan"** — build the list from the briefing's **Manual test plan**
   section (the "Verifying the fix" and "Regression checks" steps a human still has to run).
@@ -510,9 +566,11 @@ On **"Yes"** or **"Write but don't commit"**:
    - the release-target verdict (`FIX_VERSION_CHECK`) with its per-(Fix Version,
      repository) reasons, when it is `MISMATCH` or `INDETERMINATE` (never for
      `NOT_APPLICABLE`);
-   - a one-line pointer to the reviewed scope (repo + commit sha(s)).
+   - a one-line pointer to the reviewed scope (repo + commit sha(s));
+   - when "Prove findings with a test" ran: one line per `Proven` or dropped (`Not reproduced`)
+     finding with its `Proof status:`, and the paths of any proof tests that were kept.
 
-   Omit internal root-cause reasoning, dropped-findings bookkeeping, and reading order —
+   Omit internal root-cause reasoning, any other dropped-findings bookkeeping, and reading order —
    those were scaffolding for the review, not artifacts worth keeping.
 
 2. **Delete the four scratch reports** from `REPORT_DIR` (narrative, regression, security,
@@ -534,12 +592,12 @@ On **"Yes"** additionally:
 
 On **"Keep the 4 reports"** — leave everything in place and commit nothing.
 
-On **"Discard everything"** — delete the four scratch reports and commit nothing; write no
-summary.
+On **"Discard everything"** - delete the four scratch reports and commit nothing; write no
+summary. Proof tests the user chose to keep in Phase F are left in place.
 
-This is the skill's **only** write to source control, and only ever the single summary
-file plus an optional `.gitignore` line — never the scratch reports, never code, never a
-push.
+Apart from a proof test the user explicitly chose to commit in Phase F, this is the skill's
+**only** write to source control: the single summary file plus an optional `.gitignore`
+line - never the scratch reports, never a push.
 
 ### Phase F.1 — Resolve or bounce the Jira issue (Jira issue keys only)
 
@@ -620,15 +678,17 @@ the workflow's own behaviour, not an error. If the chosen transition is no longe
 (the workflow changed under you), re-read transitions and report what is actually available
 rather than guessing. Never transition without the explicit answers from both gates.
 
-This skill **never pushes and never edits source files.** Its only writes, all behind the
-explicit human gates above, are:
+This skill **never pushes**, and the reviewed code and its history stay read-only. Its only
+writes, all behind the explicit human gates above, are:
 - a single committed **review summary** (`<ISSUE_REF>-review-summary.md`) plus an optional
   `.gitignore` line for the scratch dir (Phase F.0) — never the scratch reports, never code;
 - the Jira issue's **assignee, status, and a worklog** (Phase A.0 and F.1) — the worklog is
-  the review time, logged on the resolve/bounce transition per the user's Time Spent answer.
+  the review time, logged on the resolve/bounce transition per the user's Time Spent answer;
+- a new **proof test** created by the `prove-finding` skill (Phase F), deleted by default;
+  it is kept only after the user chooses "Keep", and committed only after a further separate
+  explicit yes.
 
-The reviewed code and its history are read-only, and it never pushes. If the reviewer wants
-a fix applied, that is a separate task.
+If the reviewer wants a fix applied, that is a separate task.
 
 ---
 

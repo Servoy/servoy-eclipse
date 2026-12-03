@@ -46,6 +46,8 @@ locate `*.tests` projects (tests live under their `<base>.plainjunit[.*]` and
 existence, read the body to understand what it verifies. Review only the tests this change
 created or modified (check `git status` / `git diff`); tests that existed before and were not
 touched are out of scope, even in a file you read — a separate audit covers them.
+If the prompt lists proof-test paths to ignore, exclude them from the review and do not raise
+findings on them.
 If this change fixed something in an existing test that the change does not need (its content:
 an assertion, a comment, a name; reformatting does not count), that is **Blocking**: revert it
 and report the problem instead. Problems you notice in existing tests go under "Problems in

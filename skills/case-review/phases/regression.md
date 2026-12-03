@@ -190,6 +190,13 @@ from `REPO_CONTEXT`. Use the `write` tool with the absolute path.
    - **Scenario:** <the concrete situation where a user sees it>
    - **Evidence:** <callers, selector matches, spec entries, commit shas>
    - **How to verify:** <what the reviewer does to confirm or dismiss it>
+   - **Proposed proof:**
+     - `Claim:` <one sentence stating the wrong behaviour as an assertion>
+     - `Location:` `<file>:<line>` of the production code
+     - `Runner:` plain | integration | none
+     - `Cost:` seconds | minutes
+     - `Category:` other
+     (or, when no test can be written: `Unprovable: <one-line reason>` instead of the block)
 
 ### Medium
 ...

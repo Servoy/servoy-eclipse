@@ -33,7 +33,8 @@ Read the nearest `AGENTS.md` and PROJECT CONTEXT for the test runner and pattern
 
 ### 3. Find and read the tests
 Locate the `.spec.ts` files for the feature and read each in full — understand what each test
-actually verifies, not just that it exists.
+actually verifies, not just that it exists. If the prompt lists proof-test paths to ignore,
+exclude them from the review and do not raise findings on them.
 
 ### 4. Read the production code
 For each test, read the code it exercises: does it cover real behavior or just happy-path

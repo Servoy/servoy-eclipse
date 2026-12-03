@@ -250,6 +250,8 @@ and reports zero tests.
 ### 5. Check for spec-defined test cases and existing test files
 If the spec has a test-cases section, implement every row exactly as named. Search for the
 expected test class name (`eclipse-ide_fileSearch`); if it exists, add only missing cases.
+If the prompt lists proof-test paths to ignore, treat them as absent: do not modify, delete,
+extend or reuse them, and do not create a test with the same class or file name.
 Do not fix anything in existing tests that this change does not need (an assertion, a comment, a
 name, a weak test): list it under "Problems in existing tests" in your Output; the user decides.
 Reformatting by `formatFile` is fine.

@@ -44,6 +44,8 @@ components/services are tested in this repo and copy that setup style.
 ### 4. Find existing test files
 Search for existing `.spec.ts` files for the components/services under test. If one exists,
 **add** cases to it rather than replacing it.
+If the prompt lists proof-test paths to ignore, treat them as absent: do not modify, delete,
+extend or reuse them, and do not create a test with the same class or file name.
 
 ### 5. Write the tests
 

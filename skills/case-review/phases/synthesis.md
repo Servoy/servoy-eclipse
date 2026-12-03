@@ -33,6 +33,10 @@ the rest. Put the thing that could go wrong there.
    and a finding that matches a known gotcha should be strengthened, not softened.
    If `REPO_CONTEXT` reports **documentation drift**, carry it into the briefing — a stale
    architecture document is something the reviewer may want fixed alongside the change.
+   For each top finding that has a `Proposed proof:` block, record it as a candidate and carry
+   the block forward; a finding with `Unprovable: <reason>` carries that line forward.
+   Synthesis itself never runs a proof: the orchestrator does that in Phase F, behind a user
+   gate, through the `prove-finding` skill.
 5. **Decide what the human must look at themselves.** This is the most valuable section of
    the briefing. Be ruthless: two to four items, not ten. Something belongs there if it needs
    product judgement, domain knowledge, or a look at the running system — things no agent can
@@ -108,6 +112,13 @@ survived your verification. Three to five items.>
 1. **[High | Medium | Low]** <Title> — `<file>:<line>`
    - <What breaks, in which scenario>
    - <How to confirm or dismiss it>
+   - Proposed proof: `Claim:` <...> / `Location:` `<file>:<line>` / `Runner:` plain | integration | none / `Cost:` seconds | minutes / `Category:` security | other (carried forward unchanged from the phase report)
+     (or `Unprovable: <one-line reason>` instead)
+   - Proof status: Not attempted
+
+`Proof status:` is exactly one of `Proven` | `Not reproduced` | `Inconclusive` | `Unprovable` |
+`Not attempted`, followed by `(test: <path>#<method>, kept|deleted)` when a test was written.
+You always write `Not attempted`; it is reserved for the orchestrator's Phase F to update.
 
 When `FIX_VERSION_CHECK` is `MISMATCH`, add it here as a **Medium** finding (a
 delivery/targeting error, not code-correctness or security), using this template:
@@ -187,7 +198,8 @@ rather than semantically. Never present a gap as a clean result.>
 ## Dropped findings
 <Findings from the specialist reports you verified and rejected, with the reason in one line
 each. Omit the section if nothing was dropped. This keeps the specialists honest and shows the
-reviewer the space was actually searched.>
+reviewer the space was actually searched. Phase F may later append findings whose proof test
+passed, with the reason "proof test passed: claim not reproduced (<test path>)".>
 ```
 
 ## Finish

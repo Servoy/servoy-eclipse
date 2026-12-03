@@ -50,6 +50,8 @@ actually run in the build the project uses (e.g. the right Maven profile/goal), 
 Search under each module's `src/test/java` (with `grep`/`glob`, or `eclipse-ide_fileSearch`
 when available) for the feature/class-name terms. Read each test class in full — don't just
 check existence, read the body to understand what it verifies.
+If the prompt lists proof-test paths to ignore, exclude them from the review and do not raise
+findings on them.
 
 ### 4. Read the production code
 For each test, read the production code it exercises. Verify: does it cover the real behavior

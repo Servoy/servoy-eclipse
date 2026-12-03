@@ -184,6 +184,13 @@ stop. Do not fill the remaining sections with "n/a".>
 - **Mechanism:** <how an attacker reaches it, concretely>
 - **Impact:** <what they achieve>
 - **Caused by this change:** yes / pre-existing but now reachable
+- **Proposed proof:**
+  - `Claim:` <one sentence stating the wrong behaviour as an assertion>
+  - `Location:` `<file>:<line>` of the production code
+  - `Runner:` plain | integration | none
+  - `Cost:` seconds | minutes
+  - `Category:` security (always, for every finding of this phase)
+  (or, when no test can be written: `Unprovable: <one-line reason>` instead of the block)
 - **Suggested direction:** <what to do about it — a direction, not a patch>
 
 ## Robustness

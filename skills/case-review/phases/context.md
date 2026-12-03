@@ -124,7 +124,11 @@ Section 2 will usually have answered most of this. Fill only what is genuinely m
   issue keys are required, whether there is a marker such as a trailing tag for AI-assisted
   work, whether a scope prefix is used.
 - Where tests live and how they are named, if no document said. Look at an existing test
-  directory rather than guessing.
+  directory rather than guessing. Record where a new test for a class X goes as the
+  `Test location:` line of the output (`unknown` if you cannot tell).
+- How to run ONE test (a single class or method): the command or MCP call, and whether the
+  repo distinguishes a fast plain run from a slow integration run and what each costs. Take it
+  from `AGENTS.md` or the project context; if no document says, record `unknown`. Do not guess.
 - The branch and merge policy, if not documented — infer from the branch names present and
   whether merge commits or rebases dominate recent history.
 
@@ -283,6 +287,8 @@ inference, and they need to know which they are holding.
 - Language(s): ... <(source)>
 - Build: ...
 - Test framework: ...
+- How to run one test: <command or MCP call; plain vs integration and the cost of each | unknown>
+- Test location: <directory/package convention for a new test of class X, e.g. same package under src/test/java | unknown>
 - Layout: <single module | multi-module: list | monorepo: list>
 
 ### Architecture & layering

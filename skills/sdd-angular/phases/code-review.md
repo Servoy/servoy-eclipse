@@ -34,6 +34,8 @@ model (OnPush/zoneless vs Zone.js).
 ### 3. Get the diff and read full files
 Use `git diff` (or `eclipse-git_gitDiff` when the Eclipse MCP is present). Then read every
 changed/added file **in full**, plus the templates/styles that pair with changed components.
+If the prompt lists proof-test paths to ignore, exclude them from the diff review and do not
+raise findings on them.
 
 ### 4. Bug hunt (primary focus)
 
@@ -88,6 +90,13 @@ Then:
 
 #### Blocking (must fix before merge)
 1. `<file>:<line>` — <clear description + the realistic scenario where it breaks>
+   - `Proposed proof:`
+     - `Claim:` <one sentence stating the wrong behaviour as an assertion>
+     - `Location:` `<file>:<line>` of the production code
+     - `Runner:` plain (always plain in Angular repos; Vitest)
+     - `Cost:` seconds | minutes
+     - `Category:` security | other (`security` for injection, auth, path-traversal or data-exposure findings, else `other`)
+     (or, when no test can be written: `Unprovable: <one-line reason>` instead of the block)
 
 #### Non-blocking (minor issues / suggestions)
 1. `<file>:<line>` — <description>

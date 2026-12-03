@@ -12,6 +12,10 @@ hint (`branch <name>`, `range <A>..<B>`, or `working tree`).
 If no arguments are given, review the changes on the current branch relative to its merge
 base with the mainline, and say so explicitly before starting.
 
-This aid never pushes and never edits source files. It may, only with your explicit
-confirmation at the end, commit a single condensed review summary (and delete the scratch
-phase reports), and set the Jira issue's assignee/status.
+This aid never pushes, and the reviewed code stays read-only. Its only writes are, each
+behind your explicit confirmation:
+- a single condensed review summary (committed at the end) and the deletion of the scratch
+  phase reports;
+- the Jira issue's assignee, status and worklog;
+- a new proof test created by the `prove-finding` skill. It is deleted by default, kept only
+  if you choose so, and committed only after a further separate explicit yes.
