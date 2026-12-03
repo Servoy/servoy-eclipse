@@ -353,6 +353,40 @@ class ServoyBuilderProjectTest
 		assertEquals(List.of(), messages());
 	}
 
+	@Test
+	@DisplayName("the files of the active solution that could not be read are reported with the reason, or with a general text when there is none")
+	void deserializeErrors() throws Exception
+	{
+		HashMap<java.io.File, String> exceptions = new HashMap<>();
+		exceptions.put(new java.io.File("forms/broken.frm"), "Unexpected token at character 12 of the file");
+		exceptions.put(new java.io.File("forms/empty.frm"), null);
+		when(servoyProject.getDeserializeExceptions()).thenReturn(exceptions);
+
+		builder.checkResource(project);
+
+		assertAll(
+			() -> assertTrue(messages().contains(MarkerMessages.SolutionDeserializeError.fill("sol", "Unexpected token at character 12 of the file").getText()),
+				messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.SolutionDeserializeError.fill("sol", "Errors in file content.").getText()),
+				messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a module that should be active but has no solution and no read errors is reported as probably corrupted")
+	void moduleWithoutSolution() throws Exception
+	{
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.FALSE);
+		when(model.shouldBeModuleOfActiveSolution("sol")).thenReturn(Boolean.TRUE);
+		when(servoyProject.getSolution()).thenReturn(null);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[0]);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(
+			MarkerMessages.SolutionDeserializeError.fill("sol", "Probably some corrupted file(s). Please check solution metadata file.").getText()),
+			messages().toString());
+	}
+
 	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
 	private void validatorAndConverter() throws Exception
 	{
