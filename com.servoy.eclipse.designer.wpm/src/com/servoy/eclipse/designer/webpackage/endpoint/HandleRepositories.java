@@ -17,6 +17,7 @@
 
 package com.servoy.eclipse.designer.webpackage.endpoint;
 
+import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.osgi.service.prefs.BackingStoreException;
@@ -63,14 +64,14 @@ public class HandleRepositories implements IDeveloperService
 			JSONArray allpackages = getAllInstalledPackagesService.setSelectedWebPackageIndex(url);
 			result.put("packages", allpackages);
 			JSONArray storedIndexes = null;
-			String indexes = Activator.getEclipsePreferences().node("wpm").get("indexes", null);
+			String indexes = getPreferences().node("wpm").get("indexes", null);
 			if (indexes == null) storedIndexes = new JSONArray();
 			else storedIndexes = new JSONArray(indexes);
 			storedIndexes.put(storedIndexes.length(), values);
-			Activator.getEclipsePreferences().node("wpm").put("indexes", storedIndexes.toString());
+			getPreferences().node("wpm").put("indexes", storedIndexes.toString());
 			try
 			{
-				Activator.getEclipsePreferences().flush();
+				getPreferences().flush();
 			}
 			catch (BackingStoreException e)
 			{
@@ -89,7 +90,7 @@ public class HandleRepositories implements IDeveloperService
 			}
 			else
 			{
-				String indexes = Activator.getEclipsePreferences().node("wpm").get("indexes", null);
+				String indexes = getPreferences().node("wpm").get("indexes", null);
 				if (indexes != null)
 				{
 					JSONArray storedIndexes = new JSONArray(indexes);
@@ -108,7 +109,7 @@ public class HandleRepositories implements IDeveloperService
 			String name = message.getString("name");
 
 			JSONArray storedIndexes = null;
-			String indexes = Activator.getEclipsePreferences().node("wpm").get("indexes", null);
+			String indexes = getPreferences().node("wpm").get("indexes", null);
 			if (indexes == null) storedIndexes = new JSONArray();
 			else storedIndexes = new JSONArray(indexes);
 			for (int i = 0; i < storedIndexes.length(); i++)
@@ -124,10 +125,10 @@ public class HandleRepositories implements IDeveloperService
 					break;
 				}
 			}
-			Activator.getEclipsePreferences().node("wpm").put("indexes", storedIndexes.toString());
+			getPreferences().node("wpm").put("indexes", storedIndexes.toString());
 			try
 			{
-				Activator.getEclipsePreferences().flush();
+				getPreferences().flush();
 			}
 			catch (BackingStoreException e)
 			{
@@ -148,7 +149,7 @@ public class HandleRepositories implements IDeveloperService
 		defaultServoy.put("selected", selectedUrl.equals(GetAllInstalledPackages.MAIN_WEBPACKAGEINDEX));
 		result.put(defaultServoy);
 
-		String indexes = Activator.getEclipsePreferences().node("wpm").get("indexes", null);
+		String indexes = getPreferences().node("wpm").get("indexes", null);
 		if (indexes != null)
 		{
 			JSONArray stored = new JSONArray(indexes);
@@ -160,6 +161,14 @@ public class HandleRepositories implements IDeveloperService
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * The preferences of the core plugin, which keep the added repositories under "wpm". A plain unit test overrides this.
+	 */
+	protected IEclipsePreferences getPreferences()
+	{
+		return Activator.getEclipsePreferences();
 	}
 
 	@Override

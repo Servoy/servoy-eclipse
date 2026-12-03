@@ -25,7 +25,7 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.json.JSONObject;
 
-import com.servoy.eclipse.core.ServoyModelManager;
+import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -91,7 +91,8 @@ public class RemoveWebPackageHandler implements IDeveloperService
 
 	static IProject getInstallTargetProject(String solutionName)
 	{
-		ServoyProject initialActiveProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(solutionName);
+		// the model provider gives the same developer model as ServoyModelManager, without starting it in a plain unit test
+		ServoyProject initialActiveProject = ServoyModelFinder.getServoyModel().getServoyProject(solutionName);
 		IProject project = initialActiveProject.getProject();
 		return project;
 	}
