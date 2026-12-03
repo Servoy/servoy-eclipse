@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.servoy.eclipse.core.ServoyModelManager;
+import com.servoy.eclipse.core.repository.EclipseUserManager;
 import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.PersistFinder;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -64,6 +65,27 @@ public class ElementSettingsModel
 		securityInfo = new HashMap<String, Map<String, Integer>>();
 	}
 
+	/*
+	 * The lookups below are the seams of this model: each wraps one static lookup of the running developer (its user manager, the client id of the
+	 * application server, the persist change notification) so that a plain unit test can override it. The behaviour is the same as the inline calls
+	 * they replace.
+	 */
+
+	protected EclipseUserManager getUserManager()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager();
+	}
+
+	protected String getClientId()
+	{
+		return ApplicationServerRegistry.get().getClientId();
+	}
+
+	protected void firePersistChanged(IPersist form)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, form, false);
+	}
+
 	public void setCurrentGroup(String group)
 	{
 		this.currentGroup = group;
@@ -99,7 +121,7 @@ public class ElementSettingsModel
 		else if (!permissionsToReset.contains(currentGroup))
 		{
 			// read it from the user manager
-			List<SecurityInfo> infos = ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().getSecurityInfos(currentGroup, form);
+			List<SecurityInfo> infos = getUserManager().getSecurityInfos(currentGroup, form);
 			if (infos != null)
 			{
 				// first check using PersistIdentifier - so it works OK for children of form components
@@ -140,7 +162,7 @@ public class ElementSettingsModel
 			element = ElementUtil.getOverridePersist(PersistContext.create(element, form));
 			if (!uuid.equals(element.getUUID()))
 			{
-				ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, element.getAncestor(IRepository.FORMS), false);
+				firePersistChanged(element.getAncestor(IRepository.FORMS));
 			}
 		}
 		catch (RepositoryException ex)
@@ -171,8 +193,8 @@ public class ElementSettingsModel
 			String solutionName = form.getSolution().getName();
 			for (String group : permissionsToReset)
 			{
-				ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().resetFormSecurityAccess(
-					ApplicationServerRegistry.get().getClientId(), group, form.getUUID());
+				getUserManager().resetFormSecurityAccess(
+					getClientId(), group, form.getUUID());
 			}
 			for (String group : securityInfo.keySet())
 			{
@@ -184,8 +206,8 @@ public class ElementSettingsModel
 						if (formElements.stream().anyMatch(formElement -> (PersistFinder.INSTANCE.fromPersist(formElement).toJSONString().equals(uid) ||
 							formElement.getUUID().toString().equals(uid))))
 						{
-							ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().setFormSecurityAccess(
-								ApplicationServerRegistry.get().getClientId(), group, currentGroupSecurityInfo.get(uid), form.getUUID(), uid, solutionName);
+							getUserManager().setFormSecurityAccess(
+								getClientId(), group, currentGroupSecurityInfo.get(uid), form.getUUID(), uid, solutionName);
 						}
 
 					}
@@ -194,12 +216,12 @@ public class ElementSettingsModel
 			securityInfo.clear();
 			permissionsToReset.clear();
 			boolean modified = false;
-			IDataSet groups = ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager()
-				.getGroups(ApplicationServerRegistry.get().getClientId());
+			IDataSet groups = getUserManager()
+				.getGroups(getClientId());
 			for (int i = 0; i < groups.getRowCount(); i++)
 			{
 				String groupName = groups.getRow(i)[1].toString();
-				List<SecurityInfo> infos = ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().getSecurityInfos(groupName, form);
+				List<SecurityInfo> infos = getUserManager().getSecurityInfos(groupName, form);
 				if (infos != null)
 				{
 					Iterator<SecurityInfo> it = infos.iterator();
@@ -220,7 +242,7 @@ public class ElementSettingsModel
 			}
 			if (modified)
 			{
-				ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().writeSecurityInfoIfNeeded(form, false);
+				getUserManager().writeSecurityInfoIfNeeded(form, false);
 			}
 		}
 		catch (Exception ex)
@@ -271,7 +293,7 @@ public class ElementSettingsModel
 	public void clearAllPermissions()
 	{
 		securityInfo.clear();
-		IDataSet groups = ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().getGroups(ApplicationServerRegistry.get().getClientId());
+		IDataSet groups = getUserManager().getGroups(getClientId());
 		groups.getRows().forEach(row -> permissionsToReset.add(row[1].toString()));
 	}
 
