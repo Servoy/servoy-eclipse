@@ -17,6 +17,7 @@
 
 package com.servoy.eclipse.model.tests.plainjunit.war;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,6 +39,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -85,6 +87,7 @@ class WarExporterExportTest
 	private TestWarExportModel model;
 	private IXMLExportUserChannel channel;
 	private IServoyModel servoyModel;
+	private com.servoy.j2db.server.shared.IApplicationServerSingleton appServerSingleton;
 	private BaseNGPackageManager packageManager;
 	private final List<MockedStatic<?>> statics = new ArrayList<>();
 
@@ -92,6 +95,7 @@ class WarExporterExportTest
 	void setUp() throws Exception
 	{
 		servoyModel = ModelTestAccess.installMockServoyModel();
+		appServerSingleton = ModelTestAccess.installMockApplicationServer();
 		FlattenedSolution flattened = mock(FlattenedSolution.class);
 		when(flattened.getName()).thenReturn("mysol");
 		when(servoyModel.getFlattenedSolution()).thenReturn(flattened);
@@ -463,5 +467,148 @@ class WarExporterExportTest
 		when(monitor.isCanceled()).thenReturn(Boolean.TRUE);
 
 		assertNull(new WarExporter(model, channel).doExport(monitor));
+	}
+
+	/** a jar with a manifest that has the given extra main attributes */
+	private static void writeJarWith(File file, String symbolicName, String version, Map<String, String> attributes) throws IOException
+	{
+		file.getParentFile().mkdirs();
+		Manifest manifest = new Manifest();
+		manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+		manifest.getMainAttributes().putValue("Bundle-SymbolicName", symbolicName);
+		manifest.getMainAttributes().putValue("Bundle-Version", version);
+		attributes.forEach((key, value) -> manifest.getMainAttributes().putValue(key, value));
+		try (JarOutputStream out = new JarOutputStream(new FileOutputStream(file), manifest))
+		{
+			// no entries needed
+		}
+	}
+
+	@Test
+	@DisplayName("a plugin that is a directory is copied as it is and listed in the plugins properties, when the plugins stay (rmi)")
+	void pluginDirectory() throws Exception
+	{
+		writeFile(new File(appServer, "plugins/mydir/inner/file.txt"), "content");
+		writeFile(new File(appServer, "plugins/mydir/top.txt"), "top");
+		model.plugins.add("mydir");
+		model.startRMI = true;
+
+		File war = export();
+
+		Set<String> names = entries(war);
+		String listing = text(war, "plugins/plugins.properties");
+		assertAll(() -> assertTrue(names.contains("plugins/mydir/inner/file.txt"), names.toString()), () -> assertTrue(names.contains("plugins/mydir/top.txt")),
+			() -> assertTrue(listing.contains("mydir/inner/file.txt="), listing), () -> assertTrue(listing.contains("mydir/top.txt="), listing));
+	}
+
+	@Test
+	@DisplayName("the jars on the class path of a plugin, the jars of the folder named like the plugin and the bundles it requires are copied with it")
+	void pluginClassPathAndRequiredBundles() throws Exception
+	{
+		writeJarWith(new File(appServer, "plugins/main.jar"), "my.main", "1.0.0", Map.of("Class-Path", "plugins/main/extra.jar", "Require-Bundle", "my.required;bundle-version=\"1.0\""));
+		writeJar(new File(appServer, "plugins/main/extra.jar"), "my.extra", "1.0.0");
+		writeFile(new File(appServer, "plugins/main/readme.txt"), "readme");
+		writeJar(new File(appServer, "plugins/required_1.0.0.jar"), "my.required", "1.0.0");
+		writeJar(new File(appServer, "plugins/unrelated_1.0.0.jar"), "my.unrelated", "1.0.0");
+		model.plugins.add("main.jar");
+		model.startRMI = true;
+
+		File war = export();
+
+		Set<String> names = entries(war);
+		String listing = text(war, "plugins/plugins.properties");
+		assertAll(() -> assertTrue(names.contains("plugins/main/extra.jar"), names.toString()), () -> assertTrue(names.contains("plugins/main/readme.txt")),
+			() -> assertTrue(names.contains("plugins/required_1.0.0.jar"), "the required bundle is copied: " + names),
+			() -> assertTrue(!names.contains("plugins/unrelated_1.0.0.jar"), "a bundle that is not required is not copied"),
+			() -> assertTrue(listing.contains("required_1.0.0.jar="), listing));
+	}
+
+	@Test
+	@DisplayName("a plugin with a jnlp file has the jars and the extension jnlp files that it names copied, jars of lib are left for the war lib")
+	void pluginJnlp() throws Exception
+	{
+		writeJar(new File(appServer, "plugins/jnlpplugin.jar"), "jnlp.plugin", "1.0.0");
+		writeFile(new File(appServer, "plugins/jnlpplugin.jar.jnlp"),
+			"<jnlp><resources><jar href=\"/servoy-client/plugins/jnlp/a.jar\"/><jar href=\"/lib/skipped.jar\"/><extension href=\"plugins/other.jnlp\"/></resources></jnlp>");
+		writeJar(new File(appServer, "plugins/jnlp/a.jar"), "jnlp.a", "1.0.0");
+		writeFile(new File(appServer, "plugins/other.jnlp"), "<jnlp><resources><jar href=\"plugins/jnlp/b.jar\"/></resources></jnlp>");
+		writeJar(new File(appServer, "plugins/jnlp/b.jar"), "jnlp.b", "1.0.0");
+		model.plugins.add("jnlpplugin.jar");
+		model.startRMI = true;
+
+		Set<String> names = entries(export());
+
+		assertAll(() -> assertTrue(names.contains("plugins/jnlpplugin.jar.jnlp"), names.toString()), () -> assertTrue(names.contains("plugins/other.jnlp")),
+			() -> assertTrue(names.contains("plugins/jnlp/b.jar"), names.toString()), () -> assertTrue(!names.contains("lib/skipped.jar")));
+	}
+
+	@Test
+	@DisplayName("a jnlp file that is not xml is reported and nothing is copied from it")
+	void brokenJnlp() throws Exception
+	{
+		writeJar(new File(appServer, "plugins/brokenplugin.jar"), "broken.plugin", "1.0.0");
+		writeFile(new File(appServer, "plugins/brokenplugin.jar.jnlp"), "this is not xml <<<");
+		model.plugins.add("brokenplugin.jar");
+		model.startRMI = true;
+
+		Set<String> names = entries(export());
+
+		assertAll(() -> assertTrue(names.contains("plugins/brokenplugin.jar"), names.toString()), () -> assertTrue(names.contains("plugins/brokenplugin.jar.jnlp")));
+	}
+
+	@Test
+	@DisplayName("jars without a manifest name are told apart by their file name (one of two is kept), and odd version strings in a manifest are read as far as they go")
+	void duplicateCheckOnOddJars() throws Exception
+	{
+		writeJar(new File(appServer, "plugins/plain-lib-1.2.3.jar"), null, null);
+		writeJar(new File(appServer, "plugins/plain-lib-2.0.0.jar"), null, null);
+		writeJar(new File(appServer, "plugins/odd_1.jar"), "odd.lib", "1.2.3.4.5-SNAPSHOT");
+		writeJar(new File(appServer, "plugins/odd_2.jar"), "odd.lib", "x.y");
+		writeJar(new File(appServer, "plugins/odd_3.jar"), "odd.lib", "2.0 beta");
+		model.plugins.add("plain-lib-1.2.3.jar");
+		model.plugins.add("plain-lib-2.0.0.jar");
+		model.plugins.add("odd_1.jar");
+		model.plugins.add("odd_2.jar");
+		model.plugins.add("odd_3.jar");
+
+		Set<String> names = entries(export());
+
+		// the jars without a manifest name get their name from the file name but not their version (it stays unknown), so which of the two
+		// plain-lib jars is kept is not defined: exactly one of them stays
+		assertAll(() -> assertEquals(1, names.stream().filter(name -> name.startsWith("WEB-INF/lib/plain-lib-")).count(), names.toString()),
+			() -> assertTrue(names.contains("WEB-INF/lib/odd_3.jar"), "the highest version of the odd ones is kept: " + names),
+			() -> assertTrue(!names.contains("WEB-INF/lib/odd_2.jar"), names.toString()));
+	}
+
+	@Test
+	@DisplayName("the licenses of the model are written encrypted into the exported servoy.properties, the ones that are already there are not repeated")
+	void licensesInProperties() throws Exception
+	{
+		when(appServerSingleton.checkClientLicense(any(), any(), any())).thenReturn(Boolean.TRUE);
+		model.addLicense(new com.servoy.eclipse.model.war.exporter.AbstractWarExportModel.License("ACME", "abcd-1234-efgh", "5"));
+		model.upgradedLicenses.put("abcd-1234-efgh", "wxyz-9999-qrst");
+
+		File war = export();
+
+		Properties properties = new Properties();
+		properties.load(new java.io.StringReader(text(war, "WEB-INF/servoy.properties")));
+		assertAll(() -> assertEquals("1", properties.getProperty("licenseManager.numberOfLicenses")), () -> assertEquals("ACME", properties.getProperty("license.0.company_name")),
+			() -> assertEquals("5", properties.getProperty("license.0.licenses")), () -> assertTrue(properties.getProperty("license.0.code").startsWith("encrypted:")));
+	}
+
+	@Test
+	@DisplayName("the passwords in the exported servoy.properties are encrypted, the user home is set and the file is sorted")
+	void propertiesEncryptedAndUserHome() throws Exception
+	{
+		writeFile(new File(model.servoyPropertiesFileName), "z.last=1\nServer.password=secret\nServer.pass=plain\nother.passphrase=encrypted:already\na.first=2\n");
+		model.setUserHome("/home/servoy");
+
+		File war = export();
+
+		String properties = text(war, "WEB-INF/servoy.properties");
+		assertAll(() -> assertTrue(properties.contains("Server.password=encrypted\\:"), properties), () -> assertTrue(!properties.contains("secret")),
+			() -> assertTrue(properties.contains("other.passphrase=encrypted\\:already"), properties), () -> assertTrue(properties.contains("Server.pass=plain")),
+			() -> assertTrue(properties.contains("servoy.user.home") || properties.contains("user.home") || properties.contains("home/servoy"), properties),
+			() -> assertTrue(properties.indexOf("a.first") < properties.indexOf("z.last"), "the properties are written sorted: " + properties));
 	}
 }

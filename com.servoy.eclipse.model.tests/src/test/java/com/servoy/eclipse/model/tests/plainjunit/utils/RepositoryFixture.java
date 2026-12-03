@@ -77,6 +77,13 @@ public final class RepositoryFixture implements AutoCloseable
 		when(applicationServer.getDeveloperRepository()).thenReturn(repository);
 	}
 
+	/** Makes the script parser the ES6 one for the rest of this fixture, so let, const and destructuring declarations are read. */
+	public RepositoryFixture useEs6Parser()
+	{
+		preferences.useEs6Parser();
+		return this;
+	}
+
 	public EclipseRepository repository()
 	{
 		return repository;

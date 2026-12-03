@@ -218,4 +218,72 @@ class ServoyBuilderDeprecatedUsageTest
 
 		assertEquals(0, fixture.workspace().markers().size());
 	}
+
+	private List<String> checkElement(com.servoy.j2db.persistence.IPersist persist) throws Exception
+	{
+		ServoyBuilder.checkDeprecatedElementUsage(persist, fixture.workspace().file("/sol/forms/f1.frm"), flattenedSolution);
+		return messages();
+	}
+
+	@Test
+	@DisplayName("a tab panel with a tab that shows a deprecated form, or uses a deprecated relation, is reported for both")
+	void tabPanelDeprecated() throws Exception
+	{
+		Form form = solution.createNewForm(VALIDATOR, null, "f1", null, true, new Dimension(100, 100));
+		Form tabForm = solution.createNewForm(VALIDATOR, null, "tabForm", null, true, new Dimension(100, 100));
+		tabForm.setDeprecated("x");
+		Relation relation = solution.createNewRelation(VALIDATOR, "rel1", "db:/srv/a", "db:/srv/b", com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		relation.setDeprecated("y");
+		com.servoy.j2db.persistence.TabPanel panel = form.createNewTabPanel("tabs");
+		panel.createNewTab("tab1", "rel1", tabForm);
+
+		List<String> messages = checkElement(panel);
+
+		assertEquals(List.of("Element \"tabs\" contains a deprecated form \"tabForm\". x", "Element \"tabs\" has a deprecated relation \"rel1\". y"), messages);
+	}
+
+	@Test
+	@DisplayName("a graphical component with a deprecated image media is reported")
+	void deprecatedMedia() throws Exception
+	{
+		Form form = solution.createNewForm(VALIDATOR, null, "f1", null, true, new Dimension(100, 100));
+		com.servoy.j2db.persistence.GraphicalComponent label = form.createNewGraphicalComponent(new java.awt.Point(1, 1));
+		label.setName("gc");
+		com.servoy.j2db.persistence.Media media = solution.createNewMedia(VALIDATOR, "pic.png");
+		media.setDeprecated("old pic");
+		label.setImageMediaID(media.getUUID().toString());
+
+		assertEquals(List.of("Element \"gc\" has a deprecated image media \"pic.png\". old pic"), checkElement(label));
+	}
+
+	@Test
+	@DisplayName("an absolute layout form that extends a css position form with elements is reported, with the form attributes")
+	void superFormOtherLayout() throws Exception
+	{
+		Form parent = solution.createNewForm(VALIDATOR, null, "parent", null, true, new Dimension(100, 100));
+		parent.setUseCssPosition(Boolean.TRUE);
+		parent.createNewField(new java.awt.Point(5, 5));
+		Form child = solution.createNewForm(VALIDATOR, null, "child", null, true, new Dimension(100, 100));
+		child.setUseCssPosition(Boolean.FALSE);
+		child.setExtendsID(parent.getUUID().toString());
+
+		List<String> messages = checkElement(child);
+
+		assertAll(() -> assertEquals(List.of("The absolute layout form 'child' should not extend the css position layout form 'parent'."), messages),
+			() -> assertEquals(child.getUUID().toString(), fixture.workspace().markers().get(0).attributes().get("Uuid")),
+			() -> assertEquals("sol", fixture.workspace().markers().get(0).attributes().get("SolutionName")));
+	}
+
+	@Test
+	@DisplayName("a form that extends a css position form without elements is not reported for its layout")
+	void superFormOtherLayoutWithoutElements() throws Exception
+	{
+		Form parent = solution.createNewForm(VALIDATOR, null, "parent", null, true, new Dimension(100, 100));
+		parent.setUseCssPosition(Boolean.TRUE);
+		Form child = solution.createNewForm(VALIDATOR, null, "child", null, true, new Dimension(100, 100));
+		child.setUseCssPosition(Boolean.FALSE);
+		child.setExtendsID(parent.getUUID().toString());
+
+		assertEquals(List.of(), checkElement(child));
+	}
 }

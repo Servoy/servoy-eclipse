@@ -5,3 +5,4 @@ allowBuilds:
   msgpackr-extract: true
 minimumReleaseAgeExclude:
   - '@types/node@26.6.11'
+  - '@angular/cdk@22.3.2'

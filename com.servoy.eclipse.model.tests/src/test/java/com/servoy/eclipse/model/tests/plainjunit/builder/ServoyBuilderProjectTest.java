@@ -354,6 +354,281 @@ class ServoyBuilderProjectTest
 	}
 
 	@Test
+	@DisplayName("the files of the active solution that could not be read are reported with the reason, or with a general text when there is none")
+	void deserializeErrors() throws Exception
+	{
+		HashMap<java.io.File, String> exceptions = new HashMap<>();
+		exceptions.put(new java.io.File("forms/broken.frm"), "Unexpected token at character 12 of the file");
+		exceptions.put(new java.io.File("forms/empty.frm"), null);
+		when(servoyProject.getDeserializeExceptions()).thenReturn(exceptions);
+
+		builder.checkResource(project);
+
+		assertAll(
+			() -> assertTrue(messages().contains(MarkerMessages.SolutionDeserializeError.fill("sol", "Unexpected token at character 12 of the file").getText()),
+				messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.SolutionDeserializeError.fill("sol", "Errors in file content.").getText()),
+				messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a module that should be active but has no solution and no read errors is reported as probably corrupted")
+	void moduleWithoutSolution() throws Exception
+	{
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.FALSE);
+		when(model.shouldBeModuleOfActiveSolution("sol")).thenReturn(Boolean.TRUE);
+		when(servoyProject.getSolution()).thenReturn(null);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[0]);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(
+			MarkerMessages.SolutionDeserializeError.fill("sol", "Probably some corrupted file(s). Please check solution metadata file.").getText()),
+			messages().toString());
+	}
+
+	@Test
+	@DisplayName("a table node of a database table that has no .dbi file is reported as lingering table files, one that has the file is not")
+	void lingeringTableFiles() throws Exception
+	{
+		com.servoy.eclipse.model.repository.DataModelManager dataModelManager = mock(com.servoy.eclipse.model.repository.DataModelManager.class);
+		when(model.getDataModelManager()).thenReturn(dataModelManager);
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		solution.createNewTableNode("db:/srv/orders");
+		solution.createNewTableNode("db:/srv/items");
+		org.eclipse.core.resources.IFile existing = fixture.workspace().file("/sol/items.dbi");
+		when(dataModelManager.getDBIFile("db:/srv/items")).thenReturn(existing);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.LingeringTableFiles.fill("orders").getText()), messages().toString()),
+			() -> assertEquals(false, messages().contains(MarkerMessages.LingeringTableFiles.fill("items").getText()), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("an in memory table that is in two solutions of the active solution is reported on the solution that comes second")
+	void duplicateMemTable() throws Exception
+	{
+		when(model.getDataModelManager()).thenReturn(mock(com.servoy.eclipse.model.repository.DataModelManager.class));
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		Solution moduleSolution = module.getSolution();
+		when(model.getDataSourceManager()).thenReturn(mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class));
+		when(module.getEditingSolution()).thenReturn(moduleSolution);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[] { servoyProject, module });
+		solution.createNewTableNode("mem:tbl");
+		module.getSolution().createNewTableNode("mem:tbl");
+		com.servoy.eclipse.model.inmemory.MemServer first = mock(com.servoy.eclipse.model.inmemory.MemServer.class);
+		com.servoy.eclipse.model.inmemory.MemServer second = mock(com.servoy.eclipse.model.inmemory.MemServer.class);
+		com.servoy.eclipse.model.inmemory.MemTable firstTable = mock(com.servoy.eclipse.model.inmemory.MemTable.class);
+		com.servoy.eclipse.model.inmemory.MemTable secondTable = mock(com.servoy.eclipse.model.inmemory.MemTable.class);
+		when(servoyProject.getMemServer()).thenReturn(first);
+		when(module.getMemServer()).thenReturn(second);
+		when(first.getTable("tbl")).thenReturn(firstTable);
+		when(first.getServoyProject()).thenReturn(servoyProject);
+		when(firstTable.getParent()).thenReturn(first);
+		when(second.getTable("tbl")).thenReturn(secondTable);
+		when(second.hasTable("tbl")).thenReturn(Boolean.TRUE);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.DuplicateMemTable.fill("tbl", "sol", "mod").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("an element that sits in a parent where it does not belong is reported as manually moved")
+	void badStructure() throws Exception
+	{
+		com.servoy.j2db.persistence.Form form = solution.createNewForm(new ScriptNameValidator(), null, "f1", null, true, new java.awt.Dimension(10, 10));
+		com.servoy.j2db.persistence.ValueList valueList = solution.createNewValueList(new ScriptNameValidator(), "vl1");
+		valueList.setParent(form);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.SolutionBadStructure_EntityManuallyMoved.fill("sol", "vl1").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("elements in a table node, portal, relation or tab panel that cannot be there are reported as manually moved")
+	void badStructureInOtherParents() throws Exception
+	{
+		ScriptNameValidator validator = new ScriptNameValidator();
+		com.servoy.j2db.persistence.Form form = solution.createNewForm(validator, null, "f1", null, true, new java.awt.Dimension(10, 10));
+		com.servoy.j2db.persistence.Portal portal = form.createNewPortal("portal1", new java.awt.Point(0, 0));
+		com.servoy.j2db.persistence.TabPanel tabPanel = form.createNewTabPanel("tabs1");
+		com.servoy.j2db.persistence.Relation relation = solution.createNewRelation(validator, "rel1", "db:/srvA/orders", "db:/srvB/items",
+			com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		com.servoy.j2db.persistence.TableNode tableNode = solution.createNewTableNode("db:/srv/orders");
+		when(model.getDataModelManager()).thenReturn(mock(com.servoy.eclipse.model.repository.DataModelManager.class));
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		String[] names = { "inPortal", "inRelation", "inTabs", "inTable" };
+		com.servoy.j2db.persistence.ISupportChilds[] parents = { portal, relation, tabPanel, tableNode };
+		for (int i = 0; i < names.length; i++)
+		{
+			solution.createNewValueList(validator, names[i]).setParent(parents[i]);
+		}
+
+		builder.checkResource(project);
+
+		List<String> messages = messages();
+		for (String name : names)
+		{
+			assertTrue(messages.contains(MarkerMessages.SolutionBadStructure_EntityManuallyMoved.fill("sol", name).getText()), name + " " + messages);
+		}
+	}
+
+	@Test
+	@DisplayName("a column of a table that a mobile solution uses is reported when its name is a reserved word, and not when the solution is not mobile")
+	void reservedWindowObjectColumn() throws Exception
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		Column reserved = column("reserved_col", info);
+		when(reserved.hasBadNaming(any(), org.mockito.ArgumentMatchers.eq(true))).thenReturn(Boolean.TRUE);
+		tableWithColumns(reserved);
+		solution.createNewForm(new ScriptNameValidator(), null, "f1", "db:/srv/orders", true, new java.awt.Dimension(10, 10));
+		String expected = MarkerMessages.ReservedWindowObjectColumn.fill("reserved_col").getText();
+
+		builder.checkResource(project);
+		List<String> notMobile = List.copyOf(messages());
+		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.MOBILE);
+		builder.checkResource(project);
+
+		assertAll(() -> assertEquals(false, notMobile.contains(expected), notMobile.toString()),
+			() -> assertTrue(messages().contains(expected), messages().toString()));
+	}
+
+	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
+	private void validatorAndConverter() throws Exception
+	{
+		com.servoy.j2db.dataprocessing.IPropertyDescriptor descriptor = mock(com.servoy.j2db.dataprocessing.IPropertyDescriptor.class);
+		when(descriptor.getType()).thenReturn(Integer.valueOf(com.servoy.j2db.dataprocessing.IPropertyDescriptor.GLOBAL_METHOD));
+		java.util.Map<String, String> defaults = java.util.Map.of("method", "");
+		com.servoy.j2db.dataprocessing.IColumnValidator validator = mock(com.servoy.j2db.dataprocessing.IColumnValidator.class,
+			Mockito.withSettings().extraInterfaces(com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider.class));
+		when(validator.getName()).thenReturn("v");
+		when(validator.getDefaultProperties()).thenReturn(defaults);
+		when(((com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider)validator).getPropertyDescriptor("method")).thenReturn(descriptor);
+		com.servoy.j2db.dataprocessing.IColumnConverter converter = mock(com.servoy.j2db.dataprocessing.IColumnConverter.class,
+			Mockito.withSettings().extraInterfaces(com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider.class));
+		when(converter.getName()).thenReturn("c");
+		when(converter.getDefaultProperties()).thenReturn(defaults);
+		when(((com.servoy.j2db.dataprocessing.IPropertyDescriptorProvider)converter).getPropertyDescriptor("method")).thenReturn(descriptor);
+		com.servoy.j2db.dataprocessing.IColumnValidatorManager validators = mock(com.servoy.j2db.dataprocessing.IColumnValidatorManager.class);
+		when(validators.getValidator("v")).thenReturn(validator);
+		@SuppressWarnings("unchecked")
+		com.servoy.j2db.dataprocessing.IConverterManager<com.servoy.j2db.dataprocessing.IColumnConverter> converters = mock(
+			com.servoy.j2db.dataprocessing.IConverterManager.class);
+		when(converters.getConverter("c")).thenReturn(converter);
+		com.servoy.j2db.dataprocessing.IFoundSetManagerInternal foundSets = mock(com.servoy.j2db.dataprocessing.IFoundSetManagerInternal.class);
+		when(foundSets.getColumnValidatorManager()).thenReturn(validators);
+		when(foundSets.getColumnConverterManager()).thenReturn(converters);
+		com.servoy.j2db.IServiceProvider serviceProvider = mock(com.servoy.j2db.IServiceProvider.class);
+		when(serviceProvider.getFoundSetManager()).thenReturn(foundSets);
+		ModelTestAccess.installServoyModel(model, serviceProvider);
+	}
+
+	private Column columnWithValidator(String name, String method)
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setValidatorName("v");
+		info.setValidatorProperties("{\"method\":\"" + method + "\"}");
+		return column(name, info);
+	}
+
+	private Column columnWithConverter(String name, String method)
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setConverterName("c");
+		info.setConverterProperties("{\"method\":\"" + method + "\"}");
+		return column(name, info);
+	}
+
+	@Test
+	@DisplayName("a validator or converter whose global method does not exist is reported on the column, one that is deprecated is reported as deprecated usage")
+	void validatorAndConverterMethods() throws Exception
+	{
+		com.servoy.j2db.persistence.ScriptMethod old = solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "oldFn");
+		old.setDeclaration("/** @deprecated */\nfunction oldFn() {}");
+		validatorAndConverter();
+		tableWithColumns(columnWithValidator("v_missing", "globals.missing"), columnWithValidator("v_old", "globals.oldFn"),
+			columnWithConverter("c_missing", "globals.missing"), columnWithConverter("c_old", "globals.oldFn"));
+
+		builder.checkResource(project);
+
+		List<String> messages = messages();
+		String deprecated = old.getDisplayName() + "()";
+		assertAll(() -> assertTrue(messages.contains(MarkerMessages.ColumnValidatorInvalid.fill("orders", "v_missing").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ElementUsingDeprecatedFunction.fill(deprecated, "table orders", "v").getText()),
+				messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ColumnConverterInvalid.fill("orders", "c_missing").getText()), messages.toString()),
+			() -> assertTrue(messages.contains(MarkerMessages.ElementUsingDeprecatedFunction.fill(deprecated, "table orders", "c").getText()),
+				messages.toString()));
+	}
+
+	@Test
+	@DisplayName("a validator or converter whose global method exists and is not deprecated gets no marker")
+	void validatorAndConverterFine() throws Exception
+	{
+		solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "fine");
+		validatorAndConverter();
+		tableWithColumns(columnWithValidator("v_fine", "globals.fine"), columnWithConverter("c_fine", "globals.fine"));
+
+		builder.checkResource(project);
+
+		assertEquals(List.of(), messages());
+	}
+
+	/** a table with one column that gets its value from the given lookup */
+	private void tableWithLookup(String columnName, String lookupValue) throws Exception
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setAutoEnterType(ColumnInfo.LOOKUP_VALUE_AUTO_ENTER);
+		info.setLookupValue(lookupValue);
+		tableWithColumns(column(columnName, info));
+	}
+
+	@Test
+	@DisplayName("a lookup on a global variable or method that does not exist, or on a relation that does not exist, is invalid")
+	void lookupInvalid() throws Exception
+	{
+		tableWithLookup("col1", "globals.missing");
+		builder.checkResource(project);
+		List<String> global = List.copyOf(messages());
+
+		tableWithLookup("col2", "norelation.column");
+		builder.checkResource(project);
+
+		String forGlobal = MarkerMessages.ColumnLookupInvalid.fill("orders", "col1").getText();
+		String forRelation = MarkerMessages.ColumnLookupInvalid.fill("orders", "col2").getText();
+		assertAll(() -> assertTrue(global.contains(forGlobal), global.toString()), () -> assertTrue(messages().contains(forRelation), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a lookup on a deprecated global variable or a deprecated global method is reported as deprecated usage on the column")
+	void lookupDeprecated() throws Exception
+	{
+		com.servoy.j2db.persistence.ScriptVariable variable = solution.createNewScriptVariable(new ScriptNameValidator(), "globals", "oldVar",
+			IColumnTypes.TEXT);
+		variable.setComment("/** @deprecated */");
+		com.servoy.j2db.persistence.ScriptMethod method = solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "oldFn");
+		method.setDeclaration("/** @deprecated */\nfunction oldFn() {}");
+
+		tableWithLookup("col1", "globals.oldVar");
+		builder.checkResource(project);
+		List<String> forVariable = List.copyOf(messages());
+		tableWithLookup("col2", "globals.oldFn");
+		builder.checkResource(project);
+
+		assertAll(
+			() -> assertTrue(forVariable.contains(MarkerMessages.ElementUsingDeprecatedVariable.fill("oldVar", "table orders", "Lookup value").getText()),
+				forVariable.toString()),
+			() -> assertTrue(messages().contains(
+				MarkerMessages.ElementUsingDeprecatedFunction.fill(method.getDisplayName() + "()", "table orders", "Lookup value").getText()),
+				messages().toString()));
+	}
+
+	@Test
 	@DisplayName("a server without its driver and a server that is a clone of itself are reported on the active solution")
 	void servers() throws Exception
 	{
@@ -386,5 +661,63 @@ class ServoyBuilderProjectTest
 			"Form 'f1' is part of a login solution and it must not have the datasource property set; its current datasource is : 'db:/srv/orders'"),
 			messages().toString()),
 			() -> assertTrue(fixture.workspace().markers().stream().anyMatch(m -> "dataSource".equals(m.attributes().get("PropertyName")))));
+	}
+
+	@Test
+	@DisplayName("a relation or valuelist on a server that does not exist is reported once for each missing server, with the server name")
+	void missingServers() throws Exception
+	{
+		solution.createNewRelation(new ScriptNameValidator(), "rel1", "db:/srvA/orders", "db:/srvB/items", com.servoy.base.query.IQueryConstants.INNER_JOIN);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.ServerNotAccessibleFirstOccurence.fill("sol", "srvA").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.ServerNotAccessibleFirstOccurence.fill("sol", "srvB").getText()), messages().toString()),
+			() -> assertTrue(fixture.workspace().markers().stream().anyMatch(m -> "srvA".equals(m.attributes().get("missingServer")))));
+	}
+
+	@Test
+	@DisplayName("an element name that is not a valid identifier is reported on the element")
+	void invalidIdentifier() throws Exception
+	{
+		com.servoy.j2db.persistence.ValueList valueList = solution.createNewValueList(new ScriptNameValidator(), "vl1");
+		valueList.setName("bad name");
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad name").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("the contents of a table node whose table cannot be found are reported as referencing an invalid table")
+	void tableNodeWithoutTable() throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		Mockito.doReturn(server).when(serverManager).getServer("srv");
+		when(model.getDataSourceManager()).thenReturn(mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class));
+		solution.getOrCreateTableNode("db:/srv/orders").createNewFoundsetMethod(new ScriptNameValidator(), "doIt", null);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.ItemReferencesInvalidTable.fill("Function", "doIt", "orders").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("the contents of a table node whose table is hidden in developer are reported as using a hidden table")
+	void tableNodeWithHiddenTable() throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		Mockito.doReturn(server).when(serverManager).getServer("srv");
+		ITable table = mock(ITable.class);
+		when(table.getDataSource()).thenReturn("db:/srv/orders");
+		when(table.isMarkedAsHiddenInDeveloper()).thenReturn(Boolean.TRUE);
+		com.servoy.eclipse.model.extensions.IDataSourceManager dataSources = mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class);
+		when(dataSources.getDataSource("db:/srv/orders")).thenReturn(table);
+		when(model.getDataSourceManager()).thenReturn(dataSources);
+		solution.getOrCreateTableNode("db:/srv/orders").createNewFoundsetMethod(new ScriptNameValidator(), "doIt", null);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.TableMarkedAsHiddenButUsedIn.fill("db:/srv/orders", "Function ", "doIt").getText()), messages().toString());
 	}
 }
