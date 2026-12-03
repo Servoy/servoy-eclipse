@@ -89,6 +89,12 @@ public class ComponentTemplateGenerator
 		Map<String, Boolean> ng2Compatible = new HashMap<String, Boolean>();
 		for (WebObjectSpecification spec : specs)
 		{
+			if (spec.getName().equals("servoycore-portal"))
+			{
+				// the portal has no Angular (Titanium) implementation; generating it creates [onXxxMethodID] bindings on an
+				// unknown element, which newer Angular 21.x compilers reject as "Binding to event property ... is disallowed"
+				continue;
+			}
 			if (model == null || model.getAllExportedComponents().contains(spec.getName()))
 			{
 				String packageName = spec.getPackageName();
