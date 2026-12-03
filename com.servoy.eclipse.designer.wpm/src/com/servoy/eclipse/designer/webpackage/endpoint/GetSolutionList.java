@@ -21,6 +21,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import com.servoy.eclipse.core.IActiveProjectListener;
+import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -38,7 +39,16 @@ public class GetSolutionList implements IDeveloperService, IActiveProjectListene
 	public GetSolutionList(WebPackageManagerEndpoint endpoint)
 	{
 		this.endpoint = endpoint;
-		ServoyModelManager.getServoyModelManager().getServoyModel().addActiveProjectListener(this);
+		getDeveloperServoyModel().addActiveProjectListener(this);
+	}
+
+	/**
+	 * The developer model this service listens to. A plain unit test overrides this instead of the static lookup, which would start the real
+	 * ServoyModel.
+	 */
+	protected IDeveloperServoyModel getDeveloperServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
 	@Override
@@ -56,7 +66,7 @@ public class GetSolutionList implements IDeveloperService, IActiveProjectListene
 	@Override
 	public void dispose()
 	{
-		ServoyModelManager.getServoyModelManager().getServoyModel().removeActiveProjectListener(this);
+		getDeveloperServoyModel().removeActiveProjectListener(this);
 	}
 
 	@Override
