@@ -35,6 +35,12 @@ public final class WpmTestAccess
 		return new WebPackagesServiceHandler(services);
 	}
 
+	/** selects the Servoy default index again, without reading it */
+	public static void resetSelectedWebPackageIndex()
+	{
+		GetAllInstalledPackages.selectWebPackageIndex(GetAllInstalledPackages.MAIN_WEBPACKAGEINDEX);
+	}
+
 	public static WebPackageManagerEndpoint endpoint(Function<WebPackageManagerEndpoint, WebPackagesServiceHandler> serviceHandlerFactory)
 	{
 		return new WebPackageManagerEndpoint(serviceHandlerFactory);
