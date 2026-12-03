@@ -37,7 +37,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.eclipse.core.runtime.ICoreRunnable;
-import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.jobs.ISchedulingRule;
 import org.eclipse.core.runtime.jobs.Job;
 import org.json.JSONArray;
@@ -86,20 +85,27 @@ public class PaletteCommonsHandler
 		return instance;
 	}
 
-	@SuppressWarnings("unchecked")
 	private PaletteCommonsHandler()
 	{
-		IPath stateLocation = Activator.getDefault().getStateLocation();
-		// take a sub dir where we store the files
-		IPath paletteResoucesPath = stateLocation.append("palette_resources");
-		// make sure it does exists.
-		paletteResoucesPath.toFile().mkdirs();
-		prefs = new DesignerPreferences();
+		this(Activator.getDefault().getStateLocation().append("palette_resources").toFile(), new DesignerPreferences());
+	}
 
-		historyCfgPath = paletteResoucesPath.append("hstCfg.obj").toFile();
-		historyTsPath = paletteResoucesPath.append("hstTs.obj").toFile();
-		configPath = paletteResoucesPath.append("cfg.obj").toFile();
-		tsPath = paletteResoucesPath.append("ts.obj").toFile();
+	/**
+	 * A handler that keeps its usage counters in the given directory and reads the size of the "commonly used" category from the given
+	 * preferences. The developer uses the palette_resources directory of the ui plugin's state location; a plain unit test passes a temporary
+	 * directory.
+	 */
+	@SuppressWarnings("unchecked")
+	PaletteCommonsHandler(File paletteResoucesDir, DesignerPreferences prefs)
+	{
+		// make sure it does exists.
+		paletteResoucesDir.mkdirs();
+		this.prefs = prefs;
+
+		historyCfgPath = new File(paletteResoucesDir, "hstCfg.obj");
+		historyTsPath = new File(paletteResoucesDir, "hstTs.obj");
+		configPath = new File(paletteResoucesDir, "cfg.obj");
+		tsPath = new File(paletteResoucesDir, "ts.obj");
 
 
 		historyCfgMap = (TreeMap<Long, HashMap<String, Integer>>)getMapFromFile(historyCfgPath);

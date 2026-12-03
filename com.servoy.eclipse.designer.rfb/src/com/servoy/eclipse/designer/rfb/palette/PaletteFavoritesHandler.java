@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.eclipse.core.runtime.ICoreRunnable;
-import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.jobs.ISchedulingRule;
 import org.eclipse.core.runtime.jobs.Job;
 import org.json.JSONArray;
@@ -54,13 +53,19 @@ public class PaletteFavoritesHandler
 
 	private PaletteFavoritesHandler()
 	{
-		IPath stateLocation = Activator.getDefault().getStateLocation();
-		// take a sub dir where we store the files
-		IPath paletteResourcesPath = stateLocation.append(PALETTE_RESOURCES_DIR);
-		// make sure it does exists.
-		paletteResourcesPath.toFile().mkdirs();
+		this(Activator.getDefault().getStateLocation().append(PALETTE_RESOURCES_DIR).toFile());
+	}
 
-		configPath = paletteResourcesPath.append(CONFIG_FILE_NAME).toFile();
+	/**
+	 * A handler that keeps its favorites in the given directory. The developer uses the palette_resources directory of the ui plugin's state
+	 * location; a plain unit test passes a temporary directory.
+	 */
+	PaletteFavoritesHandler(File paletteResourcesDir)
+	{
+		// make sure it does exists.
+		paletteResourcesDir.mkdirs();
+
+		configPath = new File(paletteResourcesDir, CONFIG_FILE_NAME);
 		configMap = loadConfigMap(configPath);
 		favoritesCategory = new JSONObject();
 		favoritesCategory.put("packageName", PACKAGE_NAME);
