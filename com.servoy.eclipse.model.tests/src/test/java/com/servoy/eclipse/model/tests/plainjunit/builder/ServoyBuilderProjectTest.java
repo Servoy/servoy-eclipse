@@ -353,6 +353,55 @@ class ServoyBuilderProjectTest
 		assertEquals(List.of(), messages());
 	}
 
+	/** a table with one column that gets its value from the given lookup */
+	private void tableWithLookup(String columnName, String lookupValue) throws Exception
+	{
+		ColumnInfo info = new ColumnInfo(true);
+		info.setAutoEnterType(ColumnInfo.LOOKUP_VALUE_AUTO_ENTER);
+		info.setLookupValue(lookupValue);
+		tableWithColumns(column(columnName, info));
+	}
+
+	@Test
+	@DisplayName("a lookup on a global variable or method that does not exist, or on a relation that does not exist, is invalid")
+	void lookupInvalid() throws Exception
+	{
+		tableWithLookup("col1", "globals.missing");
+		builder.checkResource(project);
+		List<String> global = List.copyOf(messages());
+
+		tableWithLookup("col2", "norelation.column");
+		builder.checkResource(project);
+
+		String forGlobal = MarkerMessages.ColumnLookupInvalid.fill("orders", "col1").getText();
+		String forRelation = MarkerMessages.ColumnLookupInvalid.fill("orders", "col2").getText();
+		assertAll(() -> assertTrue(global.contains(forGlobal), global.toString()), () -> assertTrue(messages().contains(forRelation), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("a lookup on a deprecated global variable or a deprecated global method is reported as deprecated usage on the column")
+	void lookupDeprecated() throws Exception
+	{
+		com.servoy.j2db.persistence.ScriptVariable variable = solution.createNewScriptVariable(new ScriptNameValidator(), "globals", "oldVar",
+			IColumnTypes.TEXT);
+		variable.setComment("/** @deprecated */");
+		com.servoy.j2db.persistence.ScriptMethod method = solution.createNewGlobalScriptMethod(new ScriptNameValidator(), "globals", "oldFn");
+		method.setDeclaration("/** @deprecated */\nfunction oldFn() {}");
+
+		tableWithLookup("col1", "globals.oldVar");
+		builder.checkResource(project);
+		List<String> forVariable = List.copyOf(messages());
+		tableWithLookup("col2", "globals.oldFn");
+		builder.checkResource(project);
+
+		assertAll(
+			() -> assertTrue(forVariable.contains(MarkerMessages.ElementUsingDeprecatedVariable.fill("oldVar", "table orders", "Lookup value").getText()),
+				forVariable.toString()),
+			() -> assertTrue(messages().contains(
+				MarkerMessages.ElementUsingDeprecatedFunction.fill(method.getDisplayName() + "()", "table orders", "Lookup value").getText()),
+				messages().toString()));
+	}
+
 	@Test
 	@DisplayName("a server without its driver and a server that is a clone of itself are reported on the active solution")
 	void servers() throws Exception
