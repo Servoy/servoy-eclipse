@@ -152,7 +152,20 @@ public final class DesignerTestSolution
 	}
 
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
-		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n";
+		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
+		"Name: table/table.spec\n" + "Web-Component: True\n";
+
+	/**
+	 * the table of bootstrapcomponents, trimmed: two properties the designer shows in its "autoshow" wizard (columns and the foundset) and a
+	 * droppable array of columns
+	 */
+	public static final String TABLE = "test-table";
+
+	private static final String TABLE_SPEC = "{\n" + "  \"name\": \"test-table\",\n" + "  \"displayName\": \"Table\",\n" + "  \"version\": 1,\n" +
+		"  \"definition\": \"test/table/table.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"columns\": { \"type\": \"column[]\", \"droppable\": true, \"tags\": { \"wizard\": \"autoshow\" } },\n" +
+		"    \"foundset\": { \"type\": \"foundset\", \"tags\": { \"wizard\": \"autoshow\" } },\n" + "    \"visible\": \"visible\"\n" + "  },\n" +
+		"  \"handlers\": {},\n" + "  \"api\": {},\n" + "  \"types\": { \"column\": { \"headerText\": \"tagstring\" } }\n" + "}";
 
 	/** the tab panel of bootstrapcomponents: a droppable array of tabs, captioned in the designer by their text, then their form */
 	public static final String TABPANEL = "test-tabpanel";
@@ -182,6 +195,7 @@ public final class DesignerTestSolution
 		Map<String, String> files = new HashMap<>();
 		files.put("tabpanel/tabpanel.spec", TABPANEL_SPEC);
 		files.put("button/button.spec", BUTTON_SPEC);
+		files.put("table/table.spec", TABLE_SPEC);
 		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
 	}
 
