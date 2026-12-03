@@ -18,6 +18,7 @@
 package com.servoy.eclipse.designer.webpackage.endpoint;
 
 import java.util.HashMap;
+import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -28,10 +29,24 @@ import org.json.JSONObject;
  */
 public class WebPackagesServiceHandler
 {
-	private final HashMap<String, IDeveloperService> configuredHandlers = new HashMap<>();
+	private final Map<String, IDeveloperService> configuredHandlers;
 
 	public WebPackagesServiceHandler(WebPackageManagerEndpoint endpoint)
 	{
+		this(createHandlers(endpoint));
+	}
+
+	/**
+	 * A handler that dispatches to the given services, keyed by the method name of the message (a plain unit test passes mocks).
+	 */
+	WebPackagesServiceHandler(Map<String, IDeveloperService> configuredHandlers)
+	{
+		this.configuredHandlers = configuredHandlers;
+	}
+
+	private static Map<String, IDeveloperService> createHandlers(WebPackageManagerEndpoint endpoint)
+	{
+		Map<String, IDeveloperService> configuredHandlers = new HashMap<>();
 		GetAllInstalledPackages getAllInstalledPackages = new GetAllInstalledPackages(endpoint);
 		configuredHandlers.put(GetAllInstalledPackages.CLIENT_SERVER_METHOD, getAllInstalledPackages);
 		configuredHandlers.put("install", new InstallWebPackageHandler());
@@ -43,6 +58,7 @@ public class WebPackagesServiceHandler
 		configuredHandlers.put(HandleRepositories.SET_SELECTED_REPOSITORY, handleRepositories);
 		configuredHandlers.put(HandleRepositories.ADD_REPOSITORY, handleRepositories);
 		configuredHandlers.put(HandleRepositories.REMOVE_REPOSITORY, handleRepositories);
+		return configuredHandlers;
 	}
 
 	public String handleMessage(String message)

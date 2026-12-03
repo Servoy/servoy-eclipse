@@ -104,7 +104,7 @@ public class AddPartsCommand extends AbstractModelsCommand
 					prevHeight = element.getHeight();
 				}
 				part.setHeight((prevHeight + nextHeight) / 2);
-				ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, part, false);
+				firePersistChanged(part);
 			}
 			createdParts = list;
 		}
@@ -112,6 +112,15 @@ public class AddPartsCommand extends AbstractModelsCommand
 		{
 			ServoyLog.logError("Cannot create part", e);
 		}
+	}
+
+	/**
+	 * Tells the developer model that a part was added or removed. A plain unit test overrides this instead of the static lookup, which would
+	 * start the real ServoyModel.
+	 */
+	protected void firePersistChanged(Part part)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, part, false);
 	}
 
 	@Override
@@ -135,7 +144,7 @@ public class AddPartsCommand extends AbstractModelsCommand
 			{
 				ServoyLog.logError("Could not undo create part " + part, e);
 			}
-			ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, part, false);
+			firePersistChanged(part);
 		}
 	}
 }

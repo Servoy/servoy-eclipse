@@ -19,6 +19,7 @@ package com.servoy.eclipse.designer.webpackage.endpoint;
 
 
 import java.io.IOException;
+import java.util.function.Function;
 
 import com.servoy.j2db.util.Debug;
 
@@ -41,11 +42,20 @@ import jakarta.websocket.server.ServerEndpoint;
 public class WebPackageManagerEndpoint
 {
 
-	private final WebPackagesServiceHandler webPackagesServiceHandler = new WebPackagesServiceHandler(this);
+	private final WebPackagesServiceHandler webPackagesServiceHandler;
 	private Session session;
 
 	public WebPackageManagerEndpoint()
 	{
+		this(WebPackagesServiceHandler::new);
+	}
+
+	/**
+	 * An endpoint whose messages are handled by the handler the given factory creates for it (a plain unit test passes a mock).
+	 */
+	WebPackageManagerEndpoint(Function<WebPackageManagerEndpoint, WebPackagesServiceHandler> serviceHandlerFactory)
+	{
+		this.webPackagesServiceHandler = serviceHandlerFactory.apply(this);
 	}
 
 	@OnOpen

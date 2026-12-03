@@ -82,22 +82,30 @@ public class ReorderCustomTypesCommand extends Command
 			});
 
 			source.getParent().setProperty(jsonKey, asList.toArray(new IChildWebObject[0]));
-			ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, source.getParent(), true);
+			firePersistChanged();
 		}
 	}
 
+
+	/**
+	 * Tells the developer model that the parent of the custom types changed. A plain unit test overrides this instead of the static lookup.
+	 */
+	protected void firePersistChanged()
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, source.getParent(), true);
+	}
 
 	@Override
 	public void undo()
 	{
 		source.getParent().setProperty(source.getJsonKey(), oldValue);
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, source.getParent(), true);
+		firePersistChanged();
 	}
 
 	@Override
 	public void redo()
 	{
 		super.redo();
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, source.getParent(), true);
+		firePersistChanged();
 	}
 }

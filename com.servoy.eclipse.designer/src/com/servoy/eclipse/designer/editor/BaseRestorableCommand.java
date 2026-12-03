@@ -82,6 +82,15 @@ public abstract class BaseRestorableCommand extends Command
 		return restorer.getRemoveState(object);
 	}
 
+	/**
+	 * Tells the developer model that the object changed, recursively. A plain unit test overrides this instead of the static lookup, which would
+	 * start the real ServoyModel.
+	 */
+	protected void firePersistChanged(Object object)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, object, true);
+	}
+
 	protected void saveState(Object object)
 	{
 		if (states != null && states.containsKey(object))
@@ -94,7 +103,7 @@ public abstract class BaseRestorableCommand extends Command
 
 	protected void save(Object object, Object state)
 	{
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, object, true);
+		firePersistChanged(object);
 		if (states != null && states.containsKey(object))
 		{
 			// already saved
@@ -155,7 +164,7 @@ public abstract class BaseRestorableCommand extends Command
 				}
 
 				// fire persist change recursively
-				ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, object, true);
+				firePersistChanged(object);
 			}
 			states = null;
 		}

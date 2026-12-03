@@ -121,7 +121,7 @@ public class DesignerFilter implements Filter
 			String formName = StringEscapeUtils.escapeHtml4(request.getParameter("formName"));
 			if (uri != null && uri.endsWith("palette"))
 			{
-				SpecProviderState specProvider = WebComponentSpecProvider.getSpecProviderState();
+				SpecProviderState specProvider = getSpecProviderState();
 
 				servletResponse.setContentType("application/json");
 
@@ -152,7 +152,7 @@ public class DesignerFilter implements Filter
 						return;
 					}
 
-					boolean skipDefault = EditorUtil.hideDefaultComponents(form);
+					boolean skipDefault = hideDefaultComponents(form);
 					boolean hasMenuProperty = false;
 
 					TreeMap<String, Pair<PackageSpecification<WebObjectSpecification>, List<WebObjectSpecification>>> componentCategories = new TreeMap<>();
@@ -202,9 +202,7 @@ public class DesignerFilter implements Filter
 						if (!orderedKeys.contains(category)) orderedKeys.add(category);
 					}
 
-					IEclipsePreferences prefs = InstanceScope.INSTANCE.getNode("com.servoy.eclipse.designer.rfb");
-					prefs.sync();
-					String json = prefs.get(PREFERENCE_KEY, "{}");
+					String json = getPaletteOrderPreference();
 					JSONObject jsonObject = new JSONObject(json);
 					JSONArray ordered = null;
 					if (jsonObject.has(layoutType)) ordered = (JSONArray)jsonObject.get(layoutType);
@@ -275,8 +273,7 @@ public class DesignerFilter implements Filter
 						}
 						else if (key.equals("Templates"))
 						{
-							List<IRootObject> templates = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveRootObjects(
-								IRepository.TEMPLATES);
+							List<IRootObject> templates = getTemplates();
 							if (templates.size() > 0)
 							{
 								if (form == null || form.getUseCssPosition() == null)
@@ -358,7 +355,7 @@ public class DesignerFilter implements Filter
 								if (spec.isDeprecated()) continue;
 								JSONObject layoutJson = new JSONObject();
 								layoutJson.put("name", spec.getName());
-								SolutionExplorerListContentProvider.extractApiDocs(spec);
+								extractApiDocs(spec);
 								layoutJson.put("description", spec.getDescriptionProcessed(false, HtmlUtils::applyDescriptionMagic));
 								if (spec.getConfig() != null)
 								{
@@ -448,7 +445,7 @@ public class DesignerFilter implements Filter
 									componentJson.put("componentType", "component");
 									componentJson.put("displayName", spec.getDisplayName());
 									componentJson.put("keywords", spec.getKeywords());
-									SolutionExplorerListContentProvider.extractApiDocs(spec);
+									extractApiDocs(spec);
 									componentJson.put("description", spec.getDescriptionProcessed(false, HtmlUtils::applyDescriptionMagic));
 
 									if (spec.getStyleVariantCategory() != null)
@@ -542,8 +539,7 @@ public class DesignerFilter implements Filter
 					}
 					jsonWriter.endArray();
 					JSONArray jsonArray = new JSONArray(sw.toString());
-					jsonArray = PaletteCommonsHandler.getInstance().insertcommonsCategory(jsonArray);
-					jsonArray = PaletteFavoritesHandler.getInstance().insertFavoritesCategory(jsonArray);
+					jsonArray = insertCommonsAndFavorites(jsonArray);
 					servletResponse.getWriter().write(jsonArray.toString());
 				}
 				catch (JSONException ex)
@@ -609,6 +605,50 @@ public class DesignerFilter implements Filter
 			Debug.error(e);
 			throw e;
 		}
+	}
+
+	/*
+	 * The lookups below are the seams of this filter: each wraps one static lookup of the running developer (spec provider, preferences,
+	 * workbench, model) so that a plain unit test can override it. The behaviour is the same as the inline calls they replace.
+	 */
+
+	protected SpecProviderState getSpecProviderState()
+	{
+		return WebComponentSpecProvider.getSpecProviderState();
+	}
+
+	protected boolean hideDefaultComponents(Form form)
+	{
+		return EditorUtil.hideDefaultComponents(form);
+	}
+
+	/**
+	 * The palette order the user saved, per layout type, as a json object string ("{}" when nothing was saved).
+	 */
+	protected String getPaletteOrderPreference() throws BackingStoreException
+	{
+		IEclipsePreferences prefs = InstanceScope.INSTANCE.getNode("com.servoy.eclipse.designer.rfb");
+		prefs.sync();
+		return prefs.get(PREFERENCE_KEY, "{}");
+	}
+
+	protected List<IRootObject> getTemplates()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel().getActiveRootObjects(IRepository.TEMPLATES);
+	}
+
+	protected void extractApiDocs(WebObjectSpecification spec)
+	{
+		SolutionExplorerListContentProvider.extractApiDocs(spec);
+	}
+
+	/**
+	 * Adds the "commonly used" and the "favorites" categories in front of the palette packages.
+	 */
+	protected JSONArray insertCommonsAndFavorites(JSONArray packages)
+	{
+		JSONArray withCommons = PaletteCommonsHandler.getInstance().insertcommonsCategory(packages);
+		return PaletteFavoritesHandler.getInstance().insertFavoritesCategory(withCommons);
 	}
 
 	private JSONArray getChildren(JSONObject config, WebLayoutSpecification spec)

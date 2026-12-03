@@ -54,6 +54,7 @@ import org.sablo.specification.WebServiceSpecProvider;
 
 import com.servoy.eclipse.core.Activator;
 import com.servoy.eclipse.core.IActiveProjectListener;
+import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.resource.WebPackageManagerEditorInput;
 import com.servoy.eclipse.core.util.SemVerComparator;
@@ -118,7 +119,7 @@ public class GetAllInstalledPackages implements IDeveloperService, ISpecReloadLi
 		boolean ignoreActiveSolution, boolean includeAllRepositories)
 	{
 		String activeSolutionName = ServoyModelFinder.getServoyModel().getFlattenedSolution().getName();
-		ServoyProject[] activeProjecWithModules = ServoyModelManager.getServoyModelManager().getServoyModel().getModulesOfActiveProject();
+		ServoyProject[] activeProjecWithModules = ServoyModelFinder.getServoyModel().getModulesOfActiveProject();
 		SpecProviderState componentSpecProviderState = WebComponentSpecProvider.getSpecProviderState();
 		SpecProviderState serviceSpecProviderState = WebServiceSpecProvider.getSpecProviderState();
 		JSONArray result = new JSONArray();
@@ -146,7 +147,7 @@ public class GetAllInstalledPackages implements IDeveloperService, ISpecReloadLi
 					{
 						String moduleParent = findModuleParent(ServoyModelFinder.getServoyModel().getFlattenedSolution().getSolution(), name,
 							new HashSet<String>());
-						ServoyProject solutionProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(name);
+						ServoyProject solutionProject = ServoyModelFinder.getServoyModel().getServoyProject(name);
 						pack.put("activeSolution", moduleParent != null ? moduleParent : activeSolutionName);
 						if (solutionProject != null && (moduleParent != null || "Solution-Main".equals(type)))
 						{
@@ -258,7 +259,7 @@ public class GetAllInstalledPackages implements IDeveloperService, ISpecReloadLi
 			for (String module : modulesList)
 			{
 				if (alreadyCheckedSolutions.contains(module)) continue;
-				ServoyProject solutionProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(module);
+				ServoyProject solutionProject = ServoyModelFinder.getServoyModel().getServoyProject(module);
 				if (solutionProject != null)
 				{
 					String moduleParent = findModuleParent(solutionProject.getSolution(), moduleName, alreadyCheckedSolutions);
@@ -274,7 +275,7 @@ public class GetAllInstalledPackages implements IDeveloperService, ISpecReloadLi
 
 	public JSONArray setSelectedWebPackageIndex(String index)
 	{
-		selectedWebPackageIndex = index;
+		selectWebPackageIndex(index);
 		try
 		{
 			return getAllInstalledPackages(null, this, false, false);
@@ -609,19 +610,36 @@ public class GetAllInstalledPackages implements IDeveloperService, ISpecReloadLi
 	{
 		WebComponentSpecProvider.getSpecReloadSubject().addSpecReloadListener(null, this);
 		WebServiceSpecProvider.getSpecReloadSubject().addSpecReloadListener(null, this);
-		ServoyModelManager.getServoyModelManager().getServoyModel().addActiveProjectListener(this);
+		getDeveloperServoyModel().addActiveProjectListener(this);
 	}
 
 	public void resourceListenersOff()
 	{
 		WebComponentSpecProvider.getSpecReloadSubject().removeSpecReloadListener(null, this);
 		WebServiceSpecProvider.getSpecReloadSubject().removeSpecReloadListener(null, this);
-		ServoyModelManager.getServoyModelManager().getServoyModel().removeActiveProjectListener(this);
+		getDeveloperServoyModel().removeActiveProjectListener(this);
+	}
+
+	/**
+	 * The developer model this service listens to for active project changes. A plain unit test overrides this instead of the static lookup,
+	 * which would start the real ServoyModel.
+	 */
+	protected IDeveloperServoyModel getDeveloperServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
 	public void reloadPackages()
 	{
 		webObjectSpecificationReloaded();
+	}
+
+	/**
+	 * Only remembers which index is selected, without reading its packages (a plain unit test resets the selection with this).
+	 */
+	static void selectWebPackageIndex(String index)
+	{
+		selectedWebPackageIndex = index;
 	}
 
 	public static String getSelectedWebPackageIndex()

@@ -61,7 +61,20 @@ public class FormTemplateHttpEndpoint implements Filter
 {
 	private static final String FORM_TEMPLATE_PATH = "/formtemplate/";
 
-	private final HeadlessFormTemplateContent content = new HeadlessFormTemplateContent();
+	private final HeadlessFormTemplateContent content;
+
+	public FormTemplateHttpEndpoint()
+	{
+		this(new HeadlessFormTemplateContent());
+	}
+
+	/**
+	 * An endpoint that takes its form state, specs and style sheets from the given content (a plain unit test passes a stub).
+	 */
+	FormTemplateHttpEndpoint(HeadlessFormTemplateContent content)
+	{
+		this.content = content;
+	}
 
 	@Override
 	public void init(FilterConfig filterConfig) throws ServletException
@@ -215,7 +228,10 @@ public class FormTemplateHttpEndpoint implements Filter
 		return html + injected;
 	}
 
-	private File getAngularIndexFile()
+	/**
+	 * The index.html of the built Angular client, or null when the solution project folder is not known yet. A plain unit test overrides this.
+	 */
+	protected File getAngularIndexFile()
 	{
 		File projectFolder = Activator.getInstance().getSolutionProjectFolder();
 		if (projectFolder == null) return null;

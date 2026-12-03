@@ -81,7 +81,11 @@ public class HeadlessFormTemplateContent
 	 */
 	private static final int MAX_NESTED_FORM_DEPTH = 5;
 
-	private FlattenedSolution getEditingFlattenedSolution()
+	/**
+	 * The editing flattened solution of the active project, or null without an active project. A plain unit test overrides this instead of
+	 * the static model lookup.
+	 */
+	protected FlattenedSolution getEditingFlattenedSolution()
 	{
 		ServoyProject activeProject = ServoyModelFinder.getServoyModel().getActiveProject();
 		if (activeProject == null) return null;
@@ -292,9 +296,17 @@ public class HeadlessFormTemplateContent
 		}
 		if (webObject instanceof WebComponent webComponent)
 		{
-			return WebComponentSpecProvider.getSpecProviderState().getWebObjectSpecification(webComponent.getTypeName());
+			return getWebObjectSpecification(webComponent.getTypeName());
 		}
 		return null;
+	}
+
+	/**
+	 * The spec of a component type, from the spec provider of the running developer. A plain unit test overrides this.
+	 */
+	protected WebObjectSpecification getWebObjectSpecification(String typeName)
+	{
+		return WebComponentSpecProvider.getSpecProviderState().getWebObjectSpecification(typeName);
 	}
 
 	/** Resolves a form-typed property value, which may be a form name or a form UUID, to a {@link Form}. */

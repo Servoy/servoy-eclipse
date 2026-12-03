@@ -111,214 +111,256 @@ public class Startup implements IStartup
 				@Override
 				protected IStatus run(IProgressMonitor monitor)
 				{
-					try
+					return checkForUpdatedPackagesNow(servoyProject);
+				}
+			};
+			checkForUpdatedPackagesJob.schedule();
+		}
+	}
+
+	/**
+	 * Compares the packages of the project with the ones of the package indexes: packages that have no release for this Servoy version any more
+	 * must be updated (the user is asked), packages with a newer release get a notification, once per version. What was notified is remembered
+	 * per solution in the notifications directory. Runs in a job; a plain unit test calls it directly.
+	 */
+	IStatus checkForUpdatedPackagesNow(final ServoyProject servoyProject)
+	{
+		try
+		{
+			BaseNGPackageManager packageManager = ServoyModelFinder.getServoyModel().getNGPackageManager();
+			List<IPackageReader> packageReaders = packageManager.getAllPackageReaders();
+			TreeMap<String, Pair<String, String>> projectPackages = new TreeMap<String, Pair<String, String>>();
+			for (IPackageReader packageReader : packageReaders)
+			{
+				// skip package projects
+				if (packageReader instanceof BaseNGPackageManager.ContainerPackageReader)
+				{
+					continue;
+				}
+				// skip older versions
+				if (projectPackages.containsKey(packageReader.getPackageName()) &&
+					packageReader.getVersion().compareTo(projectPackages.get(packageReader.getPackageName()).getRight()) < 0)
+					continue;
+
+				projectPackages.put(packageReader.getPackageName(),
+					new Pair<String, String>(packageReader.getPackageDisplayname(), packageReader.getVersion()));
+			}
+
+			File SPMNotifications = getNotificationsDir();
+			if (!SPMNotifications.exists()) SPMNotifications.mkdir();
+			File solutionSPMNotifications = new File(SPMNotifications, servoyProject.getProject().getName());
+			Properties solutionSPMNotificationsVersions = new Properties();
+			if (solutionSPMNotifications.exists())
+			{
+				try (InputStreamReader is = new InputStreamReader(solutionSPMNotifications.toURI().toURL().openStream()))
+				{
+					solutionSPMNotificationsVersions.load(is);
+				}
+			}
+
+			StringBuilder mustUpdatePackagesNames = new StringBuilder();
+			List<JSONObject> mustUpdatePackages = new ArrayList<JSONObject>();
+			StringBuilder updatedPackagesNames = new StringBuilder();
+			Set<String> projectPackagesNames = projectPackages.keySet();
+			JSONArray remotePackages = getAllInstalledPackages();
+			for (Object remotePackageObj : remotePackages)
+			{
+				if (remotePackageObj instanceof JSONObject)
+				{
+					JSONObject p = (JSONObject)remotePackageObj;
+					String name = p.optString("name");
+					if (name != null)
 					{
-						BaseNGPackageManager packageManager = ServoyModelFinder.getServoyModel().getNGPackageManager();
-						List<IPackageReader> packageReaders = packageManager.getAllPackageReaders();
-						TreeMap<String, Pair<String, String>> projectPackages = new TreeMap<String, Pair<String, String>>();
-						for (IPackageReader packageReader : packageReaders)
+						if (projectPackagesNames.contains(name))
 						{
-							// skip package projects
-							if (packageReader instanceof BaseNGPackageManager.ContainerPackageReader)
+							JSONArray releases = p.optJSONArray("releases");
+							if (releases != null && releases.length() > 0)
 							{
-								continue;
-							}
-							// skip older versions
-							if (projectPackages.containsKey(packageReader.getPackageName()) &&
-								packageReader.getVersion().compareTo(projectPackages.get(packageReader.getPackageName()).getRight()) < 0)
-								continue;
+								String projectVersion = projectPackages.get(name).getRight();
 
-							projectPackages.put(packageReader.getPackageName(),
-								new Pair<String, String>(packageReader.getPackageDisplayname(), packageReader.getVersion()));
-						}
-
-						File SPMNotifications = new File(Activator.getDefault().getStateLocation().toFile(), "SPMNotifications");
-						if (!SPMNotifications.exists()) SPMNotifications.mkdir();
-						File solutionSPMNotifications = new File(SPMNotifications, servoyProject.getProject().getName());
-						Properties solutionSPMNotificationsVersions = new Properties();
-						if (solutionSPMNotifications.exists())
-						{
-							try (InputStreamReader is = new InputStreamReader(solutionSPMNotifications.toURI().toURL().openStream()))
-							{
-								solutionSPMNotificationsVersions.load(is);
-							}
-						}
-
-						StringBuilder mustUpdatePackagesNames = new StringBuilder();
-						List<JSONObject> mustUpdatePackages = new ArrayList<JSONObject>();
-						StringBuilder updatedPackagesNames = new StringBuilder();
-						Set<String> projectPackagesNames = projectPackages.keySet();
-						JSONArray remotePackages = GetAllInstalledPackages.getAllInstalledPackages(false, true);
-						for (Object remotePackageObj : remotePackages)
-						{
-							if (remotePackageObj instanceof JSONObject)
-							{
-								JSONObject p = (JSONObject)remotePackageObj;
-								String name = p.optString("name");
-								if (name != null)
+								// check for must update packages
+								boolean mustUpdate = false;
+								for (int i = releases.length() - 1; i >= 0; i--)
 								{
-									if (projectPackagesNames.contains(name))
+									JSONObject releasePackage = releases.optJSONObject(i);
+									if (releasePackage != null)
 									{
-										JSONArray releases = p.optJSONArray("releases");
-										if (releases != null && releases.length() > 0)
+										String version = releasePackage.optString("version");
+										if (version != null)
 										{
-											String projectVersion = projectPackages.get(name).getRight();
+											// we have at least one version we could update to
+											if (!mustUpdate) mustUpdate = true;
 
-											// check for must update packages
-											boolean mustUpdate = false;
-											for (int i = releases.length() - 1; i >= 0; i--)
+											if (SemVerComparator.compare(version, projectVersion) <= 0)
 											{
-												JSONObject releasePackage = releases.optJSONObject(i);
-												if (releasePackage != null)
-												{
-													String version = releasePackage.optString("version");
-													if (version != null)
-													{
-														// we have at least one version we could update to
-														if (!mustUpdate) mustUpdate = true;
+												// project version is the same or better then a compatible one, so update can be skipped
+												mustUpdate = false;
+												break;
+											}
+										}
+									}
+								}
+								if (mustUpdate)
+								{
+									mustUpdatePackagesNames.append(projectPackages.get(name).getLeft()).append(" - ")
+										.append(projectVersion).append('\n');
+									mustUpdatePackages.add(p);
+								}
 
-														if (SemVerComparator.compare(version, projectVersion) <= 0)
-														{
-															// project version is the same or better then a compatible one, so update can be skipped
-															mustUpdate = false;
-															break;
-														}
-													}
-												}
-											}
-											if (mustUpdate)
-											{
-												mustUpdatePackagesNames.append(projectPackages.get(name).getLeft()).append(" - ")
-													.append(projectVersion).append('\n');
-												mustUpdatePackages.add(p);
-											}
-
-											// add notification for latest release
-											JSONObject latestRelease = releases.optJSONObject(0);
-											if (latestRelease != null)
-											{
-												String version = latestRelease.optString("version");
-												if (version != null && SemVerComparator.compare(version, projectVersion) > 0)
-												{
-													String alreadyNotifiedVersion = solutionSPMNotificationsVersions.getProperty(name);
-													if (alreadyNotifiedVersion == null || !alreadyNotifiedVersion.equals(version))
-													{
-														updatedPackagesNames.append(projectPackages.get(name).getLeft()).append(" - ")
-															.append(projectVersion).append(" -> ").append(version).append('\n');
-														solutionSPMNotificationsVersions.setProperty(name, version);
-													}
-												}
-											}
+								// add notification for latest release
+								JSONObject latestRelease = releases.optJSONObject(0);
+								if (latestRelease != null)
+								{
+									String version = latestRelease.optString("version");
+									if (version != null && SemVerComparator.compare(version, projectVersion) > 0)
+									{
+										String alreadyNotifiedVersion = solutionSPMNotificationsVersions.getProperty(name);
+										if (alreadyNotifiedVersion == null || !alreadyNotifiedVersion.equals(version))
+										{
+											updatedPackagesNames.append(projectPackages.get(name).getLeft()).append(" - ")
+												.append(projectVersion).append(" -> ").append(version).append('\n');
+											solutionSPMNotificationsVersions.setProperty(name, version);
 										}
 									}
 								}
 							}
 						}
-
-						// the following packages needs to be updated
-						if (mustUpdatePackages.size() > 0)
-						{
-							final boolean doMustUpdate[] = { false };
-							PlatformUI.getWorkbench().getDisplay().syncExec(() -> {
-								ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
-								if (servoyProject == activeProject)
-								{
-									Shell activeShell = UIUtils.getActiveShell();
-									doMustUpdate[0] = ServoyMessageDialog.openQuestion(activeShell, "SPM",
-										"The following packages are not compatible with this Servoy version and must be updated.\n\n" +
-											mustUpdatePackagesNames +
-											"\nClick Yes to update them now.");
-								}
-							});
-							if (doMustUpdate[0])
-							{
-								// do update
-								for (JSONObject p : mustUpdatePackages)
-								{
-									try
-									{
-										InstallWebPackageHandler.importPackage(p, null);
-									}
-									catch (IOException ex)
-									{
-										ServoyLog.logError(ex);
-									}
-								}
-							}
-							return Status.OK_STATUS;
-						}
-
-						if (updatedPackagesNames.length() > 0)
-						{
-							final ArrayList<INotification> notifications = new ArrayList<INotification>();
-							notifications.add(new INotification()
-							{
-								public String getTitle()
-								{
-									return "Open SPM";
-								}
-
-								public String getDescription()
-								{
-									return "The following packages have updates.\n\n" + updatedPackagesNames + "\nOpen SPM to update them.";
-								}
-
-								public String getLink()
-								{
-									return "com.servoy.eclipse.designer.wpm.open";
-								}
-
-								public Date getDate()
-								{
-									return null;
-								}
-
-								public boolean isCommand()
-								{
-									return true;
-								}
-							});
-
-							PlatformUI.getWorkbench().getDisplay().asyncExec(() -> {
-								ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
-								if (servoyProject == activeProject)
-								{
-									NotificationPopUpUI notificationPopUpUI = new NotificationPopUpUI(Display.getCurrent(), notifications, null);
-									notificationPopUpUI.setDelayClose(0);
-									notificationPopUpUI.open();
-								}
-							});
-						}
-
-						// save shown versions
-						try (FileOutputStream fos = new FileOutputStream(solutionSPMNotifications))
-						{
-							solutionSPMNotificationsVersions.store(fos, "SPM notifications last shown versions");
-						}
-
-						// remove saved notifications for already deleted projects
-						for (File file : SPMNotifications.listFiles())
-						{
-							if (file.isFile())
-							{
-								ServoyProject p = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(file.getName());
-								if (p == null)
-								{
-									file.delete();
-								}
-							}
-						}
 					}
-					catch (Exception ex)
-					{
-						ServoyLog.logError(ex);
-					}
-
-					return Status.OK_STATUS;
 				}
+			}
 
-			};
-			checkForUpdatedPackagesJob.schedule();
+			// the following packages needs to be updated
+			if (mustUpdatePackages.size() > 0)
+			{
+				if (askToUpdate(servoyProject, mustUpdatePackagesNames.toString()))
+				{
+					// do update
+					for (JSONObject p : mustUpdatePackages)
+					{
+						try
+						{
+							installPackage(p);
+						}
+						catch (IOException ex)
+						{
+							ServoyLog.logError(ex);
+						}
+					}
+				}
+				return Status.OK_STATUS;
+			}
+
+			if (updatedPackagesNames.length() > 0)
+			{
+				showUpdateNotification(servoyProject, updatedPackagesNames.toString());
+			}
+			// save shown versions
+			try (FileOutputStream fos = new FileOutputStream(solutionSPMNotifications))
+			{
+				solutionSPMNotificationsVersions.store(fos, "SPM notifications last shown versions");
+			}
+			// remove saved notifications for already deleted projects
+			for (File file : SPMNotifications.listFiles())
+			{
+				if (file.isFile())
+				{
+					ServoyProject p = ServoyModelFinder.getServoyModel().getServoyProject(file.getName());
+					if (p == null)
+					{
+						file.delete();
+					}
+				}
+			}
 		}
+		catch (Exception ex)
+		{
+			ServoyLog.logError(ex);
+		}
+		return Status.OK_STATUS;
+	}
+
+	/*
+	 * The lookups below are the seams of the check: each wraps one call into the running developer (its state directory, the package indexes, a dialog, a
+	 * notification popup, the installer) so that a plain unit test can override it. The behaviour is the same as the inline code they replace.
+	 */
+
+	protected File getNotificationsDir()
+	{
+		return new File(Activator.getDefault().getStateLocation().toFile(), "SPMNotifications");
+	}
+
+	protected JSONArray getAllInstalledPackages()
+	{
+		return GetAllInstalledPackages.getAllInstalledPackages(false, true);
+	}
+
+	protected void installPackage(JSONObject pck) throws IOException
+	{
+		InstallWebPackageHandler.importPackage(pck, null);
+	}
+
+	/**
+	 * Asks, while the project is still the active one, whether the packages that are not compatible with this Servoy version must be updated now.
+	 */
+	protected boolean askToUpdate(ServoyProject servoyProject, String mustUpdatePackagesNames)
+	{
+		final boolean doMustUpdate[] = { false };
+		PlatformUI.getWorkbench().getDisplay().syncExec(() -> {
+			ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+			if (servoyProject == activeProject)
+			{
+				Shell activeShell = UIUtils.getActiveShell();
+				doMustUpdate[0] = ServoyMessageDialog.openQuestion(activeShell, "SPM",
+					"The following packages are not compatible with this Servoy version and must be updated.\n\n" +
+						mustUpdatePackagesNames +
+						"\nClick Yes to update them now.");
+			}
+		});
+		return doMustUpdate[0];
+	}
+
+	/**
+	 * Shows, while the project is still the active one, the notification that the given packages have updates.
+	 */
+	protected void showUpdateNotification(ServoyProject servoyProject, String updatedPackagesNames)
+	{
+		final ArrayList<INotification> notifications = new ArrayList<INotification>();
+		notifications.add(new INotification()
+		{
+			public String getTitle()
+			{
+				return "Open SPM";
+			}
+
+			public String getDescription()
+			{
+				return "The following packages have updates.\n\n" + updatedPackagesNames + "\nOpen SPM to update them.";
+			}
+
+			public String getLink()
+			{
+				return "com.servoy.eclipse.designer.wpm.open";
+			}
+
+			public Date getDate()
+			{
+				return null;
+			}
+
+			public boolean isCommand()
+			{
+				return true;
+			}
+		});
+
+		PlatformUI.getWorkbench().getDisplay().asyncExec(() -> {
+			ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
+			if (servoyProject == activeProject)
+			{
+				NotificationPopUpUI notificationPopUpUI = new NotificationPopUpUI(Display.getCurrent(), notifications, null);
+				notificationPopUpUI.setDelayClose(0);
+				notificationPopUpUI.open();
+			}
+		});
 	}
 }

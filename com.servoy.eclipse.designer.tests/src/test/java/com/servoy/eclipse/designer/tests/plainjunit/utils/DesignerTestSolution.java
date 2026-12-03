@@ -1,0 +1,206 @@
+/*
+ This file belongs to the Servoy development and deployment environment, Copyright (C) 1997-2026 Servoy BV
+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Affero General Public License as published by the Free
+ Software Foundation; either version 3 of the License, or (at your option) any
+ later version.
+
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License along
+ with this program; if not, see http://www.gnu.org/licenses or write to the Free
+ Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
+ */
+
+package com.servoy.eclipse.designer.tests.plainjunit.utils;
+
+import java.rmi.RemoteException;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+
+import org.sablo.InMemPackageReader;
+import org.sablo.specification.Package.IPackageReader;
+import org.sablo.specification.WebComponentSpecProvider;
+
+import com.servoy.j2db.FlattenedSolution;
+import com.servoy.j2db.persistence.AbstractRepository;
+import com.servoy.j2db.persistence.ChangeHandler;
+import com.servoy.j2db.persistence.ContentSpec;
+import com.servoy.j2db.persistence.IPersist;
+import com.servoy.j2db.persistence.IRepository;
+import com.servoy.j2db.persistence.IRootObject;
+import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.persistence.RootObjectMetaData;
+import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.persistence.StaticContentSpecLoader;
+import com.servoy.j2db.server.ngclient.DefaultComponentPropertiesProvider;
+import com.servoy.j2db.server.ngclient.property.types.Types;
+import com.servoy.j2db.util.UUID;
+
+/**
+ * Real persists and real component specs for the plain designer tests: an in-memory repository that creates a solution with a change handler (so
+ * forms, components and custom types can be created the way the designer does), a flattened solution over it, and component specs loaded into
+ * the real spec provider from in-memory spec files. The spec files are trimmed copies of the specs of the component packages
+ * (bootstrapcomponents, servoy-extra-components): only the properties the designer code under test reads.
+ */
+public final class DesignerTestSolution
+{
+	private DesignerTestSolution()
+	{
+	}
+
+	/** an in-memory repository, as the ngclient tests use */
+	private static final class Repository extends AbstractRepository
+	{
+		private RootObjectMetaData metaData;
+		private IRootObject rootObject;
+
+		Repository()
+		{
+			super(null);
+		}
+
+		@Override
+		public IRootObject createNewRootObject(String name, int objectTypeId, UUID uuid) throws RepositoryException
+		{
+			metaData = createRootObjectMetaData(uuid, name, objectTypeId, 1, 1);
+			rootObject = createRootObject(metaData);
+			return rootObject;
+		}
+
+		@Override
+		protected Collection<RootObjectMetaData> loadRootObjectMetaDatas()
+		{
+			return Arrays.asList(metaData);
+		}
+
+		@Override
+		protected IRootObject loadRootObject(RootObjectMetaData romd, int releaseNumber)
+		{
+			return rootObject;
+		}
+
+		@Override
+		protected ContentSpec loadContentSpec()
+		{
+			return StaticContentSpecLoader.getContentSpec();
+		}
+
+		@Override
+		public void setUserProperties(int systemUserId, @SuppressWarnings("rawtypes") Map props)
+		{
+		}
+
+		@Override
+		public void setRootObjectActiveRelease(UUID rootObjectId, int releaseNumber)
+		{
+		}
+
+		@Override
+		public long[] getActiveRootObjectsLastModified(UUID[] rootObjectIds)
+		{
+			return null;
+		}
+
+		@Override
+		public byte[] getMediaBlob(int blob_id)
+		{
+			return null;
+		}
+
+		@Override
+		public Properties getUserProperties(int user_id)
+		{
+			return null;
+		}
+
+		@Override
+		public void restoreObjectToCurrentRelease(IPersist persist)
+		{
+		}
+
+		@Override
+		public void updateRootObject(IRootObject root)
+		{
+		}
+	}
+
+	/** a new empty solution whose create-new methods work */
+	public static Solution newSolution(String name) throws RepositoryException
+	{
+		Repository repository = new Repository();
+		Solution solution = (Solution)repository.createNewRootObject(name, IRepository.SOLUTIONS, UUID.randomUUID());
+		solution.setChangeHandler(new ChangeHandler(repository));
+		return solution;
+	}
+
+	/** a flattened solution over the solution alone */
+	public static FlattenedSolution flattened(Solution solution) throws RemoteException
+	{
+		return new FlattenedSolution()
+		{
+			{
+				setSolutionAndModules(solution.getName(), new Solution[] { solution });
+			}
+		};
+	}
+
+	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
+		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
+		"Name: table/table.spec\n" + "Web-Component: True\n";
+
+	/**
+	 * the table of bootstrapcomponents, trimmed: two properties the designer shows in its "autoshow" wizard (columns and the foundset) and a
+	 * droppable array of columns
+	 */
+	public static final String TABLE = "test-table";
+
+	private static final String TABLE_SPEC = "{\n" + "  \"name\": \"test-table\",\n" + "  \"displayName\": \"Table\",\n" + "  \"version\": 1,\n" +
+		"  \"definition\": \"test/table/table.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"columns\": { \"type\": \"column[]\", \"droppable\": true, \"tags\": { \"wizard\": \"autoshow\" } },\n" +
+		"    \"foundset\": { \"type\": \"foundset\", \"tags\": { \"wizard\": \"autoshow\" } },\n" + "    \"visible\": \"visible\"\n" + "  },\n" +
+		"  \"handlers\": {},\n" + "  \"api\": {},\n" + "  \"types\": { \"column\": { \"headerText\": \"tagstring\" } }\n" + "}";
+
+	/** the tab panel of bootstrapcomponents: a droppable array of tabs, captioned in the designer by their text, then their form */
+	public static final String TABPANEL = "test-tabpanel";
+
+	private static final String TABPANEL_SPEC = "{\n" + "  \"name\": \"test-tabpanel\",\n" + "  \"displayName\": \"TabPanel\",\n" +
+		"  \"version\": 1,\n" + "  \"definition\": \"test/tabpanel/tabpanel.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"tabs\": { \"type\": \"tab[]\", \"pushToServer\": \"deep\", \"droppable\": true },\n" +
+		"    \"styleClass\": { \"type\": \"styleclass\" },\n" + "    \"visible\": \"visible\"\n" + "  },\n" + "  \"handlers\": {},\n" +
+		"  \"api\": {},\n" + "  \"types\": {\n" + "    \"tab\": {\n" +
+		"      \"containedForm\": { \"type\": \"form\", \"tags\": { \"useAsCaptionInDeveloper\": true, \"captionPriority\": 2 } },\n" +
+		"      \"text\": { \"type\": \"tagstring\", \"tags\": { \"useAsCaptionInDeveloper\": true, \"captionPriority\": 1 } },\n" +
+		"      \"name\": { \"type\": \"string\" }\n" + "    }\n" + "  }\n" + "}";
+
+	/** the button of bootstrapcomponents: nothing droppable */
+	public static final String BUTTON = "test-button";
+
+	private static final String BUTTON_SPEC = "{\n" + "  \"name\": \"test-button\",\n" + "  \"displayName\": \"Button\",\n" +
+		"  \"version\": 1,\n" + "  \"definition\": \"test/button/button.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"text\": { \"type\": \"tagstring\", \"initialValue\": \"Button\" },\n" + "    \"enabled\": { \"type\": \"enabled\", \"default\": true },\n" +
+		"    \"visible\": \"visible\"\n" + "  },\n" + "  \"handlers\": { \"onActionMethodID\": { \"parameters\": [{ \"name\": \"event\", \"type\": \"JSEvent\" }] } },\n" +
+		"  \"api\": {}\n" + "}";
+
+	/** loads the test component specs into the real spec provider; pair with {@link #unloadComponentSpecs()} */
+	public static void loadComponentSpecs()
+	{
+		Types.getTypesInstance().registerTypes();
+		Map<String, String> files = new HashMap<>();
+		files.put("tabpanel/tabpanel.spec", TABPANEL_SPEC);
+		files.put("button/button.spec", BUTTON_SPEC);
+		files.put("table/table.spec", TABLE_SPEC);
+		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
+	}
+
+	public static void unloadComponentSpecs()
+	{
+		WebComponentSpecProvider.disposeInstance();
+	}
+}

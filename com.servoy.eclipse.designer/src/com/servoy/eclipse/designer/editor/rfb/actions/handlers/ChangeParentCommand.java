@@ -161,7 +161,7 @@ public class ChangeParentCommand extends Command
 			child.flagChanged();
 			updateChildPosition(flattenedNewParent, changes, false);
 		}
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, changes);
+		firePersistsChanged(changes);
 	}
 
 	@Override
@@ -179,6 +179,15 @@ public class ChangeParentCommand extends Command
 		ISupportChilds flattenedNewParent = PersistHelper.getFlattenedPersist(ModelUtils.getEditingFlattenedSolution(child.getParent()), form,
 			oldParent != null ? oldParent : newParent);
 		updateChildPosition(flattenedNewParent, changes, true);
+		firePersistsChanged(changes);
+	}
+
+	/**
+	 * Tells the developer model which persists the move changed. A plain unit test overrides this instead of the static lookup, which would
+	 * start the real ServoyModel.
+	 */
+	protected void firePersistsChanged(List<IPersist> changes)
+	{
 		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, changes);
 	}
 
