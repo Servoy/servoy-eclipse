@@ -89,10 +89,12 @@ public class ComponentTemplateGenerator
 		Map<String, Boolean> ng2Compatible = new HashMap<String, Boolean>();
 		for (WebObjectSpecification spec : specs)
 		{
-			if (spec.getName().equals("servoycore-portal"))
+			if (spec.getName().equals("servoycore-portal") || spec.getName().equals("customrenderedcomponents-listcomponent"))
 			{
-				// the portal has no Angular (Titanium) implementation; generating it creates [onXxxMethodID] bindings on an
-				// unknown element, which newer Angular 21.x compilers reject as "Binding to event property ... is disallowed"
+				// the portal and the old (deprecated) customrenderedcomponents listcomponent have no Angular (Titanium) implementation;
+				// generating them creates [onXxx] bindings on an unknown element, which newer Angular compilers (21.2+/22)
+				// reject as "Binding to event property ... is disallowed". The listcomponent is still in the manifest of
+				// custom-rendered-components v2025.3.0 (the version used by 2026.03), and that manifest has no per component NG2 list.
 				continue;
 			}
 			if (model == null || model.getAllExportedComponents().contains(spec.getName()))
