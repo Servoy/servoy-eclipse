@@ -29,7 +29,6 @@ import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.specification.WebObjectSpecification;
 import org.sablo.websocket.utils.PropertyUtils;
 
-import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.designer.editor.BaseRestorableCommand;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.designer.editor.commands.AddContainerCommand;
@@ -142,6 +141,6 @@ public class SetCustomArrayPropertiesCommand extends BaseRestorableCommand
 				webComponent.removeChild(customType);
 			}
 		}
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, webComponent, true);
+		firePersistChanged(webComponent);
 	}
 }
