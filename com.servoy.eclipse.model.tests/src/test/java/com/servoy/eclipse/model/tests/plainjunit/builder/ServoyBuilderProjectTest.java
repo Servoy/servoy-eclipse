@@ -449,6 +449,35 @@ class ServoyBuilderProjectTest
 		assertTrue(messages().contains(MarkerMessages.SolutionBadStructure_EntityManuallyMoved.fill("sol", "vl1").getText()), messages().toString());
 	}
 
+	@Test
+	@DisplayName("elements in a table node, portal, relation or tab panel that cannot be there are reported as manually moved")
+	void badStructureInOtherParents() throws Exception
+	{
+		ScriptNameValidator validator = new ScriptNameValidator();
+		com.servoy.j2db.persistence.Form form = solution.createNewForm(validator, null, "f1", null, true, new java.awt.Dimension(10, 10));
+		com.servoy.j2db.persistence.Portal portal = form.createNewPortal("portal1", new java.awt.Point(0, 0));
+		com.servoy.j2db.persistence.TabPanel tabPanel = form.createNewTabPanel("tabs1");
+		com.servoy.j2db.persistence.Relation relation = solution.createNewRelation(validator, "rel1", "db:/srvA/orders", "db:/srvB/items",
+			com.servoy.base.query.IQueryConstants.INNER_JOIN);
+		com.servoy.j2db.persistence.TableNode tableNode = solution.createNewTableNode("db:/srv/orders");
+		when(model.getDataModelManager()).thenReturn(mock(com.servoy.eclipse.model.repository.DataModelManager.class));
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		String[] names = { "inPortal", "inRelation", "inTabs", "inTable" };
+		com.servoy.j2db.persistence.ISupportChilds[] parents = { portal, relation, tabPanel, tableNode };
+		for (int i = 0; i < names.length; i++)
+		{
+			solution.createNewValueList(validator, names[i]).setParent(parents[i]);
+		}
+
+		builder.checkResource(project);
+
+		List<String> messages = messages();
+		for (String name : names)
+		{
+			assertTrue(messages.contains(MarkerMessages.SolutionBadStructure_EntityManuallyMoved.fill("sol", name).getText()), name + " " + messages);
+		}
+	}
+
 	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
 	private void validatorAndConverter() throws Exception
 	{
