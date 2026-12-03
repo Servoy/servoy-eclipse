@@ -387,6 +387,68 @@ class ServoyBuilderProjectTest
 			messages().toString());
 	}
 
+	@Test
+	@DisplayName("a table node of a database table that has no .dbi file is reported as lingering table files, one that has the file is not")
+	void lingeringTableFiles() throws Exception
+	{
+		com.servoy.eclipse.model.repository.DataModelManager dataModelManager = mock(com.servoy.eclipse.model.repository.DataModelManager.class);
+		when(model.getDataModelManager()).thenReturn(dataModelManager);
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		solution.createNewTableNode("db:/srv/orders");
+		solution.createNewTableNode("db:/srv/items");
+		org.eclipse.core.resources.IFile existing = fixture.workspace().file("/sol/items.dbi");
+		when(dataModelManager.getDBIFile("db:/srv/items")).thenReturn(existing);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.LingeringTableFiles.fill("orders").getText()), messages().toString()),
+			() -> assertEquals(false, messages().contains(MarkerMessages.LingeringTableFiles.fill("items").getText()), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("an in memory table that is in two solutions of the active solution is reported on the solution that comes second")
+	void duplicateMemTable() throws Exception
+	{
+		when(model.getDataModelManager()).thenReturn(mock(com.servoy.eclipse.model.repository.DataModelManager.class));
+		when(servoyProject.getEditingSolution()).thenReturn(solution);
+		solution.setModulesNames("mod");
+		ServoyProject module = module("mod", SolutionMetaData.SOLUTION);
+		Solution moduleSolution = module.getSolution();
+		when(model.getDataSourceManager()).thenReturn(mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class));
+		when(module.getEditingSolution()).thenReturn(moduleSolution);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[] { servoyProject, module });
+		solution.createNewTableNode("mem:tbl");
+		module.getSolution().createNewTableNode("mem:tbl");
+		com.servoy.eclipse.model.inmemory.MemServer first = mock(com.servoy.eclipse.model.inmemory.MemServer.class);
+		com.servoy.eclipse.model.inmemory.MemServer second = mock(com.servoy.eclipse.model.inmemory.MemServer.class);
+		com.servoy.eclipse.model.inmemory.MemTable firstTable = mock(com.servoy.eclipse.model.inmemory.MemTable.class);
+		com.servoy.eclipse.model.inmemory.MemTable secondTable = mock(com.servoy.eclipse.model.inmemory.MemTable.class);
+		when(servoyProject.getMemServer()).thenReturn(first);
+		when(module.getMemServer()).thenReturn(second);
+		when(first.getTable("tbl")).thenReturn(firstTable);
+		when(first.getServoyProject()).thenReturn(servoyProject);
+		when(firstTable.getParent()).thenReturn(first);
+		when(second.getTable("tbl")).thenReturn(secondTable);
+		when(second.hasTable("tbl")).thenReturn(Boolean.TRUE);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.DuplicateMemTable.fill("tbl", "sol", "mod").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("an element that sits in a parent where it does not belong is reported as manually moved")
+	void badStructure() throws Exception
+	{
+		com.servoy.j2db.persistence.Form form = solution.createNewForm(new ScriptNameValidator(), null, "f1", null, true, new java.awt.Dimension(10, 10));
+		com.servoy.j2db.persistence.ValueList valueList = solution.createNewValueList(new ScriptNameValidator(), "vl1");
+		valueList.setParent(form);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.SolutionBadStructure_EntityManuallyMoved.fill("sol", "vl1").getText()), messages().toString());
+	}
+
 	/** a service provider whose validator "v" and converter "c" have one global method property, named "method" */
 	private void validatorAndConverter() throws Exception
 	{
