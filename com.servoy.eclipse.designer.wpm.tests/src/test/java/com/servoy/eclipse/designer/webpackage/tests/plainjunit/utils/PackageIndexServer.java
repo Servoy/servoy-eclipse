@@ -37,6 +37,9 @@ import com.sun.net.httpserver.HttpServer;
  */
 public final class PackageIndexServer implements AutoCloseable
 {
+	/** 2026-01-01 00:00:00 UTC */
+	private static final long FIXED_ENTRY_TIME = 1767225600000L;
+
 	private final HttpServer server;
 	private final Map<String, byte[]> bodies = new ConcurrentHashMap<>();
 	private final List<String> requested = new CopyOnWriteArrayList<>();
@@ -88,13 +91,18 @@ public final class PackageIndexServer implements AutoCloseable
 		return requested;
 	}
 
-	/** a valid zip with one entry of the given name and content */
+	/**
+	 * a valid zip with one entry of the given name and content; the entry has a fixed time, so the same content always gives the same bytes (a zip
+	 * stores the modification time in 2 second steps, which made two zips of the same content made a moment apart differ)
+	 */
 	public static byte[] zip(String entryName, String content) throws IOException
 	{
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (ZipOutputStream zip = new ZipOutputStream(bytes))
 		{
-			zip.putNextEntry(new ZipEntry(entryName));
+			ZipEntry entry = new ZipEntry(entryName);
+			entry.setTime(FIXED_ENTRY_TIME);
+			zip.putNextEntry(entry);
 			zip.write(content.getBytes(StandardCharsets.UTF_8));
 			zip.closeEntry();
 		}
