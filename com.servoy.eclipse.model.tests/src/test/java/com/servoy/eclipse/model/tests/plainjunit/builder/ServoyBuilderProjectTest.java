@@ -387,4 +387,62 @@ class ServoyBuilderProjectTest
 			messages().toString()),
 			() -> assertTrue(fixture.workspace().markers().stream().anyMatch(m -> "dataSource".equals(m.attributes().get("PropertyName")))));
 	}
+
+	@Test
+	@DisplayName("a relation or valuelist on a server that does not exist is reported once for each missing server, with the server name")
+	void missingServers() throws Exception
+	{
+		solution.createNewRelation(new ScriptNameValidator(), "rel1", "db:/srvA/orders", "db:/srvB/items", com.servoy.base.query.IQueryConstants.INNER_JOIN);
+
+		builder.checkResource(project);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.ServerNotAccessibleFirstOccurence.fill("sol", "srvA").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.ServerNotAccessibleFirstOccurence.fill("sol", "srvB").getText()), messages().toString()),
+			() -> assertTrue(fixture.workspace().markers().stream().anyMatch(m -> "srvA".equals(m.attributes().get("missingServer")))));
+	}
+
+	@Test
+	@DisplayName("an element name that is not a valid identifier is reported on the element")
+	void invalidIdentifier() throws Exception
+	{
+		com.servoy.j2db.persistence.ValueList valueList = solution.createNewValueList(new ScriptNameValidator(), "vl1");
+		valueList.setName("bad name");
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.ElementNameInvalidIdentifier.fill("bad name").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("the contents of a table node whose table cannot be found are reported as referencing an invalid table")
+	void tableNodeWithoutTable() throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		Mockito.doReturn(server).when(serverManager).getServer("srv");
+		when(model.getDataSourceManager()).thenReturn(mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class));
+		solution.getOrCreateTableNode("db:/srv/orders").createNewFoundsetMethod(new ScriptNameValidator(), "doIt", null);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.ItemReferencesInvalidTable.fill("Function", "doIt", "orders").getText()), messages().toString());
+	}
+
+	@Test
+	@DisplayName("the contents of a table node whose table is hidden in developer are reported as using a hidden table")
+	void tableNodeWithHiddenTable() throws Exception
+	{
+		IServerInternal server = (IServerInternal)mock(IServer.class, Mockito.withSettings().extraInterfaces(IServerInternal.class));
+		Mockito.doReturn(server).when(serverManager).getServer("srv");
+		ITable table = mock(ITable.class);
+		when(table.getDataSource()).thenReturn("db:/srv/orders");
+		when(table.isMarkedAsHiddenInDeveloper()).thenReturn(Boolean.TRUE);
+		com.servoy.eclipse.model.extensions.IDataSourceManager dataSources = mock(com.servoy.eclipse.model.extensions.IDataSourceManager.class);
+		when(dataSources.getDataSource("db:/srv/orders")).thenReturn(table);
+		when(model.getDataSourceManager()).thenReturn(dataSources);
+		solution.getOrCreateTableNode("db:/srv/orders").createNewFoundsetMethod(new ScriptNameValidator(), "doIt", null);
+
+		builder.checkResource(project);
+
+		assertTrue(messages().contains(MarkerMessages.TableMarkedAsHiddenButUsedIn.fill("db:/srv/orders", "Function ", "doIt").getText()), messages().toString());
+	}
 }

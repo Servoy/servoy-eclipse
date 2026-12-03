@@ -153,4 +153,46 @@ class ServoyBuilderDuplicatesTest
 
 		assertEquals(List.of(), messages());
 	}
+
+	@Test
+	@DisplayName("a global scope file with the name of a scope of another solution is reported on both files")
+	void duplicateScope() throws Exception
+	{
+		IServoyModel model = ModelTestAccess.currentModel();
+		IProject workspaceProject = fixture.workspace().project("sol");
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.TRUE);
+		ServoyProject servoyProject = mock(ServoyProject.class);
+		when(servoyProject.getSolution()).thenReturn(solution);
+		when(model.getServoyProject("sol")).thenReturn(servoyProject);
+		doReturn(List.of(new com.servoy.j2db.util.Pair<String, com.servoy.j2db.persistence.IRootObject>("shared", other))).when(flattenedSolution).getAllScopes();
+		org.eclipse.core.resources.IFile script = fixture.workspace().file("/sol/shared.js");
+		when(script.getProject()).thenReturn(workspaceProject);
+		when(script.getParent()).thenReturn(workspaceProject);
+		org.eclipse.core.resources.IWorkspace workspace = org.eclipse.core.resources.ResourcesPlugin.getWorkspace();
+		when(script.getWorkspace()).thenReturn(workspace);
+
+		ServoyBuilder.checkDuplicateScopes(script);
+
+		assertAll(() -> assertTrue(messages().contains(MarkerMessages.DuplicateScopeFound.fill("shared", "other").getText()), messages().toString()),
+			() -> assertTrue(messages().contains(MarkerMessages.DuplicateScopeFound.fill("shared", "sol").getText()), messages().toString()));
+	}
+
+	@Test
+	@DisplayName("the globals scope, and a scope of a solution that is not active, are never reported as duplicate")
+	void duplicateScopeIgnored() throws Exception
+	{
+		IServoyModel model = ModelTestAccess.currentModel();
+		IProject workspaceProject = fixture.workspace().project("sol");
+		doReturn(List.of(new com.servoy.j2db.util.Pair<String, com.servoy.j2db.persistence.IRootObject>("globals", other))).when(flattenedSolution).getAllScopes();
+		org.eclipse.core.resources.IFile globals = fixture.workspace().file("/sol/globals.js");
+		when(globals.getProject()).thenReturn(workspaceProject);
+		when(globals.getParent()).thenReturn(workspaceProject);
+
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.FALSE);
+		ServoyBuilder.checkDuplicateScopes(globals);
+		when(model.isSolutionActive("sol")).thenReturn(Boolean.TRUE);
+		ServoyBuilder.checkDuplicateScopes(globals);
+
+		assertEquals(List.of(), messages());
+	}
 }
