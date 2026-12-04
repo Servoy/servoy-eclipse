@@ -100,8 +100,7 @@ public class InstallWebPackageHandler implements IDeveloperService
 				packagesInstalledResources,
 				new ArrayList<String>(), isMainSolutionInstall);
 
-			final Boolean installingSolutions = new Boolean(solutionsWithDependencies.size() > 0);
-			if (installingSolutions.booleanValue())
+			if (solutionsWithDependencies.size() > 0)
 			{
 				if (isMainSolutionInstall)
 				{
@@ -112,44 +111,8 @@ public class InstallWebPackageHandler implements IDeveloperService
 					}
 					lastSolutionPackageInstallInfo.keepResourcesProjectOpen = false;
 				}
-				Display.getDefault().asyncExec(new Runnable()
-				{
-					public void run()
-					{
-						try
-						{
-							IRunnableWithProgress importSolutionsRunnable = NewSolutionWizard.importSolutions(solutionsWithDependencies, "Import solution",
-								isMainSolutionInstall ? null : selectedSolution, false, true);
-
-							IProgressService progressService = PlatformUI.getWorkbench().getProgressService();
-							progressService.run(true, false, importSolutionsRunnable);
-							if (!isMainSolutionInstall) NewSolutionWizard.addAsModule(pck.getString("name"), selectedSolution, null);
-						}
-						catch (Exception e)
-						{
-							ServoyLog.logError(e);
-						}
-						synchronized (installingSolutions)
-						{
-							installingSolutions.notify();
-						}
-					}
-				});
-			}
-			// wait for the solutions to be installed
-			if (installingSolutions.booleanValue())
-			{
-				synchronized (installingSolutions)
-				{
-					try
-					{
-						installingSolutions.wait();
-					}
-					catch (InterruptedException ex)
-					{
-						ServoyLog.logError(ex);
-					}
-				}
+				environment.importSolutions(solutionsWithDependencies, isMainSolutionInstall ? null : selectedSolution,
+					isMainSolutionInstall ? null : pck.getString("name"));
 			}
 			IFolder componentsFolder = RemoveWebPackageHandler.checkPackagesFolderCreated(selectedSolution, SolutionSerializer.NG_PACKAGES_DIR_NAME);
 			for (String packageName : webpackagesWithDependencies.keySet())
@@ -161,8 +124,7 @@ public class InstallWebPackageHandler implements IDeveloperService
 
 			if (isMainSolutionInstall)
 			{
-				ServoyModelManager.getServoyModelManager().getServoyModel()
-					.setActiveProject(ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(selectedSolution), true);
+				environment.activate(selectedSolution);
 			}
 		}
 		finally
@@ -230,13 +192,7 @@ public class InstallWebPackageHandler implements IDeveloperService
 			catch (IOException e)
 			{
 				ServoyLog.logError(e);
-				Display.getDefault().syncExec(new Runnable()
-				{
-					public void run()
-					{
-						MessageDialog.openError(UIUtils.getActiveShell(), "Error", e.getMessage());
-					}
-				});
+				environment.showError(e.getMessage());
 				throw e;
 			}
 
@@ -262,7 +218,7 @@ public class InstallWebPackageHandler implements IDeveloperService
 
 					if (!"Solution".equals(pck.getString("packageType")) && !"Solution-Main".equals(pck.getString("packageType")))
 					{
-						ServoyProject activeSolutionProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(selectedSolution);
+						ServoyProject activeSolutionProject = ServoyModelFinder.getServoyModel().getServoyProject(selectedSolution);
 						// if active solution has an ng-package-project with the same name, skip downloading from WPM
 						boolean hasNGPackageProject = false;
 						if (activeSolutionProject != null)
@@ -285,7 +241,7 @@ public class InstallWebPackageHandler implements IDeveloperService
 
 					if (allInstalledPackages == null)
 					{
-						allInstalledPackages = GetAllInstalledPackages.getAllInstalledPackages(isMainSolutionInstall, true);
+						allInstalledPackages = environment.getAllInstalledPackages(isMainSolutionInstall);
 					}
 
 					for (Object pckObj : allInstalledPackages)
@@ -331,17 +287,9 @@ public class InstallWebPackageHandler implements IDeveloperService
 													}
 													else
 													{
-														Display.getDefault().syncExec(() -> {
-
-															response[0] = new MessageDialog(UIUtils.getActiveShell(), "Servoy Package Manager",
-																null,
-																"'" + packageName + "' requires '" + nameAndVersion[0] + "' version " + installVersion +
-																	", but you have version " + installedVersion +
-																	" installed. Do you want to overwrite the installed one?",
-																MessageDialog.QUESTION,
-																new String[] { IDialogConstants.YES_LABEL, IDialogConstants.NO_LABEL },
-																0).open();
-														});
+														response[0] = environment.askToOverwrite("'" + packageName + "' requires '" + nameAndVersion[0] +
+															"' version " + installVersion + ", but you have version " + installedVersion +
+															" installed. Do you want to overwrite the installed one?") ? Window.OK : Window.CANCEL;
 														installActions.add(nameAndVersion[0] + installVersion);
 													}
 												}
@@ -435,4 +383,86 @@ public class InstallWebPackageHandler implements IDeveloperService
 	public void dispose()
 	{
 	}
+
+	/**
+	 * The calls of an install into the running developer: the import wizard and the progress service on the UI thread, the dialogs, the package
+	 * list of the repositories and the activation of a solution. A plain unit test in this package replaces {@link #environment}; the default is
+	 * what the install always did.
+	 */
+	static class InstallEnvironment
+	{
+		/**
+		 * Imports the solutions on the UI thread and waits until that is done.
+		 *
+		 * @param targetSolution the solution the imported one becomes a module of, null for a main solution install
+		 * @param moduleName the solution to add as module of the target solution, null for a main solution install
+		 */
+		void importSolutions(Map<String, SolutionPackageInstallInfo> solutions, String targetSolution, String moduleName)
+		{
+			final Object installingSolutions = new Object();
+			final boolean[] done = { false };
+			Display.getDefault().asyncExec(() -> {
+				try
+				{
+					IRunnableWithProgress importSolutionsRunnable = NewSolutionWizard.importSolutions(solutions, "Import solution", targetSolution, false,
+						true);
+					IProgressService progressService = PlatformUI.getWorkbench().getProgressService();
+					progressService.run(true, false, importSolutionsRunnable);
+					if (moduleName != null) NewSolutionWizard.addAsModule(moduleName, targetSolution, null);
+				}
+				catch (Exception e)
+				{
+					ServoyLog.logError(e);
+				}
+				synchronized (installingSolutions)
+				{
+					done[0] = true;
+					installingSolutions.notify();
+				}
+			});
+			// wait for the solutions to be installed
+			synchronized (installingSolutions)
+			{
+				try
+				{
+					while (!done[0])
+					{
+						installingSolutions.wait();
+					}
+				}
+				catch (InterruptedException ex)
+				{
+					ServoyLog.logError(ex);
+				}
+			}
+		}
+
+		void activate(String solutionName)
+		{
+			ServoyModelManager.getServoyModelManager().getServoyModel()
+				.setActiveProject(ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(solutionName), true);
+		}
+
+		void showError(String message)
+		{
+			Display.getDefault().syncExec(() -> MessageDialog.openError(UIUtils.getActiveShell(), "Error", message));
+		}
+
+		boolean askToOverwrite(String message)
+		{
+			int[] response = { Window.CANCEL };
+			Display.getDefault().syncExec(() -> {
+				response[0] = new MessageDialog(UIUtils.getActiveShell(), "Servoy Package Manager", null, message, MessageDialog.QUESTION,
+					new String[] { IDialogConstants.YES_LABEL, IDialogConstants.NO_LABEL }, 0).open();
+			});
+			return response[0] == Window.OK;
+		}
+
+		JSONArray getAllInstalledPackages(boolean ignoreActiveSolution)
+		{
+			return GetAllInstalledPackages.getAllInstalledPackages(ignoreActiveSolution, true);
+		}
+	}
+
+	static InstallEnvironment environment = new InstallEnvironment();
 }
