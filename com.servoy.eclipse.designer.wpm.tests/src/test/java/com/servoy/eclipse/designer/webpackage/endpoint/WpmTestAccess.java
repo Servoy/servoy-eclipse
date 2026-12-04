@@ -17,8 +17,15 @@
 
 package com.servoy.eclipse.designer.webpackage.endpoint;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+
+import org.json.JSONArray;
+
+import com.servoy.eclipse.ui.wizards.NewSolutionWizard.SolutionPackageInstallInfo;
 
 /**
  * Test-side access to the package private constructors of the web package manager endpoint classes (this test bundle is a fragment of the wpm
@@ -33,6 +40,74 @@ public final class WpmTestAccess
 	public static WebPackagesServiceHandler serviceHandler(Map<String, IDeveloperService> services)
 	{
 		return new WebPackagesServiceHandler(services);
+	}
+
+	/**
+	 * What an install does in the running developer (import wizard, dialogs, package list, activation), recorded instead; and the answer to the
+	 * "overwrite the installed version?" question.
+	 */
+	public static final class RecordingInstallEnvironment extends InstallWebPackageHandler.InstallEnvironment
+	{
+		public final List<String> imported = new ArrayList<>();
+		public final List<String> importTargets = new ArrayList<>();
+		public final List<String> modules = new ArrayList<>();
+		public final List<String> activated = new ArrayList<>();
+		public final List<String> errors = new ArrayList<>();
+		public final List<String> questions = new ArrayList<>();
+		public final Map<String, Boolean> keepResourcesProjectOpen = new LinkedHashMap<>();
+		public boolean overwrite;
+		public JSONArray allPackages = new JSONArray();
+
+		@Override
+		void importSolutions(Map<String, SolutionPackageInstallInfo> solutions, String targetSolution, String moduleName)
+		{
+			imported.addAll(solutions.keySet());
+			solutions.forEach((name, info) -> keepResourcesProjectOpen.put(name, Boolean.valueOf(info.keepResourcesProjectOpen)));
+			importTargets.add(String.valueOf(targetSolution));
+			modules.add(String.valueOf(moduleName));
+		}
+
+		@Override
+		void activate(String solutionName)
+		{
+			activated.add(solutionName);
+		}
+
+		@Override
+		void showError(String message)
+		{
+			errors.add(message);
+		}
+
+		@Override
+		boolean askToOverwrite(String message)
+		{
+			questions.add(message);
+			return overwrite;
+		}
+
+		@Override
+		JSONArray getAllInstalledPackages(boolean ignoreActiveSolution)
+		{
+			return allPackages;
+		}
+	}
+
+	/** installs use the given environment until {@link #resetInstallEnvironment()} */
+	public static void useInstallEnvironment(InstallWebPackageHandler.InstallEnvironment environment)
+	{
+		InstallWebPackageHandler.environment = environment;
+	}
+
+	public static void resetInstallEnvironment()
+	{
+		InstallWebPackageHandler.environment = new InstallWebPackageHandler.InstallEnvironment();
+	}
+
+	/** selects the given index, without reading it */
+	public static void selectWebPackageIndex(String url)
+	{
+		GetAllInstalledPackages.selectWebPackageIndex(url);
 	}
 
 	/** selects the Servoy default index again, without reading it */
