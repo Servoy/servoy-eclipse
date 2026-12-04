@@ -472,6 +472,11 @@ public abstract class DesignerActionFactory extends ActionFactory
 	public static final String SAME_HEIGHT_TOOLTIP = SAME_HEIGHT_TEXT;
 	public static final ImageDescriptor SAME_HEIGHT_IMAGE = Activator.loadImageDescriptorFromBundle("same_height.png");
 	public static final String SAME_HEIGHT_ID = "com.servoy.eclipse.designer.rfb.sameheight";
+
+	public static final String TOGGLE_ANCHORING_TOP_ID = "com.servoy.eclipse.designer.rfb.anchorTop";
+	public static final String TOGGLE_ANCHORING_RIGHT_ID = "com.servoy.eclipse.designer.rfb.anchorRight";
+	public static final String TOGGLE_ANCHORING_BOTTOM_ID = "com.servoy.eclipse.designer.rfb.anchorBottom";
+	public static final String TOGGLE_ANCHORING_LEFT_ID = "com.servoy.eclipse.designer.rfb.anchorLeft";
 	public static final ActionFactory SAME_HEIGHT = new ActionFactory("same-height")
 	{
 
