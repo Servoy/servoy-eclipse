@@ -149,7 +149,7 @@ public class CypressTestDiscoveryService {
 					return relative.substring(0, relative.length() - E2E_CY_JS_EXTENSION.length());
 				}
 				return relative.substring(0, relative.length() - E2E_CY_TS_EXTENSION.length());
-			}).toList();
+			}).distinct().toList();
 		} catch (IOException e) {
 			return Collections.emptyList();
 		}

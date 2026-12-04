@@ -41,7 +41,7 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 public class FormSpecRunner
 {
 	private static final int DEFAULT_TIMEOUT_SECONDS = 60;
-	private static final String DEFAULT_CYPRESS_VERSION = "^15.13.1";
+	static final String DEFAULT_CYPRESS_VERSION = "^15.13.1";
 	private static final int PACKAGE_INSTALL_TIMEOUT_SECONDS = 300;
 	private static final int BINARY_VERIFY_TIMEOUT_SECONDS = 120;
 	private static final int BINARY_INSTALL_TIMEOUT_SECONDS = 600;
@@ -933,14 +933,15 @@ public class FormSpecRunner
 			// 2. <targetForm>.cy.js in solution subdir
 			// 3. <targetForm>.cy.ts in solution subdir
 			// 4. recursive search under e2eBaseDir (all solutions)
+			// SVY-21802: .cy.ts is preferred over .cy.js when both exist
 			Path specFilePath = e2eDir.resolve(targetForm);
 			if (!Files.exists(specFilePath))
 			{
-				specFilePath = e2eDir.resolve(targetForm + ".cy.js");
+				specFilePath = e2eDir.resolve(targetForm + ".cy.ts");
 			}
 			if (!Files.exists(specFilePath))
 			{
-				specFilePath = e2eDir.resolve(targetForm + ".cy.ts");
+				specFilePath = e2eDir.resolve(targetForm + ".cy.js");
 			}
 			if (!Files.exists(specFilePath) && Files.exists(e2eBaseDir))
 			{
@@ -951,13 +952,13 @@ public class FormSpecRunner
 				{
 					specFilePath = baseRelative;
 				}
-				else if (Files.exists(e2eBaseDir.resolve(targetForm + ".cy.js")))
-				{
-					specFilePath = e2eBaseDir.resolve(targetForm + ".cy.js");
-				}
 				else if (Files.exists(e2eBaseDir.resolve(targetForm + ".cy.ts")))
 				{
 					specFilePath = e2eBaseDir.resolve(targetForm + ".cy.ts");
+				}
+				else if (Files.exists(e2eBaseDir.resolve(targetForm + ".cy.js")))
+				{
+					specFilePath = e2eBaseDir.resolve(targetForm + ".cy.js");
 				}
 				else
 				{
@@ -970,6 +971,13 @@ public class FormSpecRunner
 							.filter(p -> {
 								String name = p.getFileName().toString();
 								return name.equals(baseName + ".cy.js") || name.equals(baseName + ".cy.ts");
+							})
+							.sorted((a, b) -> {
+								// deterministic: .cy.ts before .cy.js, then by path
+								boolean aTs = a.getFileName().toString().endsWith(".cy.ts");
+								boolean bTs = b.getFileName().toString().endsWith(".cy.ts");
+								if (aTs != bTs) return aTs ? -1 : 1;
+								return a.compareTo(b);
 							})
 							.findFirst()
 							.orElse(e2eDir.resolve(targetForm + ".cy.js")); // keep as missing path for error message
@@ -1066,6 +1074,52 @@ public class FormSpecRunner
 	}
 
 	/**
+	 * Type-checks the TypeScript E2E specs in the scripts folder with <code>tsc --noEmit</code> (SVY-21802).
+	 *
+	 * @param scriptsDir the e2e-test-scripts folder
+	 * @return <code>null</code> on success, otherwise the diagnostics text (or a note starting with "Type check skipped" when the dependencies are not installed yet)
+	 */
+	public String typeCheckE2E(Path scriptsDir)
+	{
+		try
+		{
+			Path tscJs = scriptsDir.resolve("node_modules").resolve("typescript").resolve("bin").resolve("tsc");
+			if (!Files.exists(tscJs))
+			{
+				return "Type check skipped: dependencies not installed yet, they are installed on first E2E run";
+			}
+			NodeTools tools = resolveNodeTools();
+			if (tools.node() == null)
+			{
+				return "Type check skipped: Node.js is not available";
+			}
+			Path cacheFolder = resolveCacheFolder();
+			Files.createDirectories(cacheFolder);
+			Map<String, String> env = CypressToolchain.buildEnvironment(System.getenv(), tools, scriptsDir, scriptsDir.resolve("node_modules"), cacheFolder);
+			List<String> command = List.of(tools.node().getAbsolutePath(), tscJs.toString(), "--noEmit", "-p", "tsconfig.json");
+			ProcessResult result = runProcess(command, scriptsDir, env, BINARY_VERIFY_TIMEOUT_SECONDS);
+			if (result.timedOut())
+			{
+				return "Type check timed out after " + BINARY_VERIFY_TIMEOUT_SECONDS + " seconds.";
+			}
+			if (result.exitCode() == 0)
+			{
+				return null;
+			}
+			return result.output().isBlank() ? "tsc exited with code " + result.exitCode() : result.output();
+		}
+		catch (InterruptedException e)
+		{
+			Thread.currentThread().interrupt();
+			return "Type check interrupted.";
+		}
+		catch (Exception e)
+		{
+			return "Type check failed to run: " + e.getMessage();
+		}
+	}
+
+	/**
 	 * Returns the path to the project-local Cypress launcher (node_modules/.bin/cypress[.cmd]),
 	 * or null if neither exists.
 	 */
@@ -1106,11 +1160,14 @@ public class FormSpecRunner
 			{
 				return null;
 			}
-			if (resolveLocalCypressCmd(scriptsDir.resolve("node_modules").resolve(".bin")) != null)
+			String packageJsonText = Files.readString(packageJson, StandardCharsets.UTF_8);
+			if (!packageJsonText.contains("\"cypress\""))
 			{
 				return null;
 			}
-			if (!Files.readString(packageJson, StandardCharsets.UTF_8).contains("\"cypress\""))
+			// SVY-21802: also install when typescript is listed but not installed yet
+			boolean typescriptMissing = packageJsonText.contains("\"typescript\"") && !Files.exists(scriptsDir.resolve("node_modules").resolve("typescript"));
+			if (!typescriptMissing && resolveLocalCypressCmd(scriptsDir.resolve("node_modules").resolve(".bin")) != null)
 			{
 				return null;
 			}
