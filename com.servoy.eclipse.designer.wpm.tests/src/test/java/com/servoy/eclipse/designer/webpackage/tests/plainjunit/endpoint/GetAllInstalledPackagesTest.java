@@ -436,4 +436,14 @@ class GetAllInstalledPackagesTest
 
 		verify(endpoint, never()).send(anyString());
 	}
+
+	@Test
+	@DisplayName("a package file of the index that is not a package (no releases) is left out; the other packages are still listed")
+	void brokenPackageFile() throws Exception
+	{
+		String url = index("/index-broken", pkg("grid", "Grid", "Web-Component", release("1.0.0", null)), pkg("broken", "Broken", "Web-Component"));
+		server.serve("/index-broken/packages/broken.json", "{\"name\":\"broken\"}");
+
+		assertEquals(List.of("grid"), names(service().setSelectedWebPackageIndex(url)));
+	}
 }
