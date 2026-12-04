@@ -34,31 +34,26 @@ export class SessionView implements OnInit {
         // Replace placeholders but keep scripts intact
         const processedHtml = res.replace('{{redirectUrl}}', sessionProblem.redirectUrl!).replace('ng-href', 'href');
 
-        // Extract <script src>
-        const externalScriptRegex = /<script\b[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script\s*>/gi;
+        // Parse into an inert <template> (scripts are not executed) instead of using a regexp to filter HTML,
+        // so every script tag variant (e.g. "</script >", mixed case, extra attributes) is handled by the browser's own parser.
+        const template = document.createElement('template');
+        template.innerHTML = processedHtml;
 
-        let safeHtml = processedHtml;
-
-        // Remove external scripts from HTML string; repeat until stable to avoid
-        // incomplete multi-character sanitization where new matches can appear.
-        let previousHtml: string;
-        do {
-          previousHtml = safeHtml;
-          safeHtml = safeHtml.replace(externalScriptRegex, '');
-        } while (safeHtml !== previousHtml);
+        // Extract <script src> and remove them from the markup
+        const externalScripts = Array.from(template.content.querySelectorAll('script[src]'));
+        const scriptInfos = externalScripts.map((script) => ({ src: script.getAttribute('src')!, defer: script.hasAttribute('defer') }));
+        externalScripts.forEach((script) => script.remove());
 
         // Bind safe markup
-        this.htmlString = this.sanitizer.bypassSecurityTrustHtml(safeHtml);
+        this.htmlString = this.sanitizer.bypassSecurityTrustHtml(template.innerHTML);
         this.cdRef.detectChanges();
 
         // Re-inject external scripts with nonce
-        let match;
-        while ((match = externalScriptRegex.exec(processedHtml)) !== null) {
-          const src = match[1];
+        for (const info of scriptInfos) {
           const script = document.createElement('script');
           script.setAttribute('nonce', sessionProblem.nonce!);
-          script.src = src;
-          if (/defer/i.test(match[0])) script.defer = true;
+          script.src = info.src;
+          if (info.defer) script.defer = true;
           document.body.appendChild(script);
         }
       });
