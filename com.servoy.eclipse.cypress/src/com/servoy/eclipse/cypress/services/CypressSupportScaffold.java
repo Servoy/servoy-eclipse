@@ -192,6 +192,55 @@ public final class CypressSupportScaffold
 		return "    setupNodeEvents(on, config) {\n" + setupNodeEventsBody() + "    },\n";
 	}
 
+	/** Idempotency sentinel of the ambient custom-command declarations in <code>index.d.ts</code> (SVY-21802). */
+	private static final String TYPES_SENTINEL = "// --- SVY-21802 custom command declarations (added by Servoy Copilot) ---";
+
+	/**
+	 * Ambient TypeScript declarations (no imports) for the custom commands generated specs use: <code>cy.login</code>,
+	 * <code>cy.measureAtViewport</code> and <code>cy.measureContainer</code>, so <code>tsc --noEmit</code> can type-check <code>.cy.ts</code> specs.
+	 */
+	public static String customCommandDeclarations()
+	{
+		return TYPES_SENTINEL + "\n" +
+			"declare namespace Cypress {\n" +
+			"  interface Chainable {\n" +
+			"    login(username?: string, password?: string): Chainable<void>;\n" +
+			"    measureAtViewport(selector: string, width: number, height: number): Chainable<{ innerWidth: number; containerWidth: number }>;\n" +
+			"    measureContainer(selector: string): Chainable<{ innerWidth: number; containerWidth: number }>;\n" +
+			"  }\n" +
+			"}\n";
+	}
+
+	/**
+	 * Ensures <code>index.d.ts</code> in the given support directory declares the custom commands (SVY-21802). Creates the file when missing,
+	 * appends the declarations when the sentinel is absent, and otherwise leaves it untouched. Non-fatal: failures are logged and swallowed.
+	 *
+	 * @param supportDir the <code>cypress/support</code> directory
+	 */
+	public static void ensureTypeDeclarations(Path supportDir)
+	{
+		try
+		{
+			Files.createDirectories(supportDir);
+			Path dts = supportDir.resolve("index.d.ts");
+			if (!Files.exists(dts))
+			{
+				Files.writeString(dts, customCommandDeclarations(), StandardCharsets.UTF_8);
+				return;
+			}
+			String existing = Files.readString(dts, StandardCharsets.UTF_8);
+			if (!existing.contains(TYPES_SENTINEL))
+			{
+				String prefix = existing.isEmpty() || existing.endsWith("\n") ? existing : existing + "\n";
+				Files.writeString(dts, prefix + "\n" + customCommandDeclarations(), StandardCharsets.UTF_8);
+			}
+		}
+		catch (IOException e)
+		{
+			ServoyLog.logError("Could not scaffold Cypress type declarations in " + supportDir, e);
+		}
+	}
+
 	/**
 	 * Ensures <code>cypress/support/commands.js</code> and <code>e2e.js</code> exist under the given scripts root and that the measurement commands are
 	 * present, merging them in idempotently:
