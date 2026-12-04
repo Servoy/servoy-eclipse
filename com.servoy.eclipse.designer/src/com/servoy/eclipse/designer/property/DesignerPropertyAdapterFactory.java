@@ -25,7 +25,6 @@ import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IAdapterFactory;
 import org.eclipse.core.runtime.Path;
-import org.eclipse.gef.EditPart;
 import org.eclipse.ui.views.properties.IPropertySource;
 import org.sablo.specification.PackageSpecification;
 import org.sablo.specification.PropertyDescription;
@@ -152,45 +151,6 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 				{
 					autoSave = true;
 				}
-			}
-		}
-		else if (obj instanceof EditPart)
-		{
-			EditPart editPart = (EditPart)obj;
-			Form contextForm = getEditpartFormContext(editPart);
-			context = contextForm;
-
-			if (key == IResource.class)
-			{
-				return getResource(contextForm);
-			}
-
-			if (key == Openable.class)
-			{
-				Openable tmp = Openable.getOpenable(editPart.getModel() != null ? editPart.getModel() : contextForm);
-				tmp.setAttribute("FormDesigner", "true");
-				return tmp;
-			}
-
-			Object model = editPart.getModel();
-
-			if (model instanceof FormElementGroup)
-			{
-				if (key == IPropertySource.class)
-				{
-					return createFormElementGroupPropertySource((FormElementGroup)model, contextForm);
-				}
-				if (key == FormElementGroup.class)
-				{
-					return getEditingFormElementGroup((FormElementGroup)model);
-				}
-				return null;
-			}
-
-			if (model instanceof IPersist)
-			{
-				persist = (IPersist)model;
-				retargetToEditor = false;
 			}
 		}
 		else if (obj instanceof PersistEditor)
@@ -455,25 +415,4 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 		return new FormElementGroupPropertySource(editingGroup, context);
 	}
 
-	/**
-	 * @param editPart
-	 * @return
-	 */
-	private Form getEditpartFormContext(EditPart editPart)
-	{
-		EditPart formEditPart = editPart;
-		while (formEditPart != null)
-		{
-			if (formEditPart instanceof IPersistEditPart)
-			{
-				IPersist persist = ((IPersistEditPart)formEditPart).getPersist();
-				if (persist instanceof Form)
-				{
-					return (Form)persist;
-				}
-			}
-			formEditPart = formEditPart.getParent();
-		}
-		return null;
-	}
 }

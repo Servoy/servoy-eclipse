@@ -18,7 +18,7 @@ package com.servoy.eclipse.designer.editor.commands;
 
 import java.util.function.Consumer;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 /**
  * Execute a command and and add refresh()

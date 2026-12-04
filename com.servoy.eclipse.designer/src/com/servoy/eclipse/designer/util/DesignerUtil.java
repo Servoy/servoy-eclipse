@@ -29,8 +29,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import org.eclipse.draw2d.geometry.Dimension;
-import org.eclipse.gef.EditPart;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.IEditorPart;
@@ -52,7 +50,6 @@ import com.servoy.eclipse.core.resource.PersistEditorInput;
 import com.servoy.eclipse.core.util.TemplateElementHolder;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.designer.outline.FormOutlineContentProvider;
-import com.servoy.eclipse.designer.property.IPersistEditPart;
 import com.servoy.eclipse.dnd.FormElementDragData.PersistDragData;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.util.ModelUtils;
@@ -90,46 +87,6 @@ public class DesignerUtil
 {
 	private static final String ADD_COMPONENT_SUBMENU_ITEM_TEXT = "component";
 
-	public static List<EditPart> removeChildEditParts(List<EditPart> editParts)
-	{
-		List<EditPart> newEditParts = new ArrayList<EditPart>(editParts.size());
-
-		for (EditPart editPart : editParts)
-		{
-			boolean foundParent = false;
-			if (editPart instanceof IPersistEditPart)
-			{
-				IPersistEditPart persistEditpart = (IPersistEditPart)editPart;
-				IPersist persist = persistEditpart.getPersist();
-				for (EditPart editPart2 : editParts)
-				{
-					if (editPart2 instanceof IPersistEditPart && ((IPersistEditPart)editPart2).getPersist() == persist.getParent())
-					{
-						foundParent = true;
-						break;
-					}
-				}
-			}
-			if (!foundParent) newEditParts.add(editPart);
-		}
-
-		return newEditParts;
-	}
-
-
-	/**
-	 * @param awtDimension
-	 * @return draw2d Dimension
-	 */
-	public static Dimension convertDimension(java.awt.Dimension awtDimension)
-	{
-		if (awtDimension == null)
-		{
-			return null;
-		}
-		return new Dimension(awtDimension.width, awtDimension.height);
-	}
-
 	public static boolean containsInheritedElement(List selectedEditParts)
 	{
 		return containsInheritedElement(selectedEditParts, false);
@@ -150,37 +107,23 @@ public class DesignerUtil
 	{
 		if (selectedEditParts != null && !selectedEditParts.isEmpty())
 		{
-			if (selectedEditParts.get(0) instanceof EditPart)
+			for (Object selectedEditPart : selectedEditParts)
 			{
-				for (Object selectedEditPart : selectedEditParts)
+				Object formElement = null;
+				IPersist context = null;
+				if (selectedEditPart instanceof PersistContext)
 				{
-					EditPart object = (EditPart)selectedEditPart;
-					EditPart parent = object.getParent();
-					if (parent != null && parent.getModel() instanceof IPersist &&
-						isInheritedFormElement(object.getModel(), (IPersist)parent.getModel(), allowOverrideElements))
-						return true;
-				}
-			}
-			else
-			{
-				for (Object selectedEditPart : selectedEditParts)
-				{
-					Object formElement = null;
-					IPersist context = null;
-					if (selectedEditPart instanceof PersistContext)
-					{
-						PersistContext persistContext = (PersistContext)selectedEditPart;
-						context = persistContext.getContext();
-						formElement = persistContext.getPersist();
+					PersistContext persistContext = (PersistContext)selectedEditPart;
+					context = persistContext.getContext();
+					formElement = persistContext.getPersist();
 
-					}
-					else if (selectedEditPart instanceof FormElementGroup)
-					{
-						context = ((FormElementGroup)selectedEditPart).getParent();
-						formElement = selectedEditPart;
-					}
-					if (isInheritedFormElement(formElement, context, allowOverrideElements)) return true;
 				}
+				else if (selectedEditPart instanceof FormElementGroup)
+				{
+					context = ((FormElementGroup)selectedEditPart).getParent();
+					formElement = selectedEditPart;
+				}
+				if (isInheritedFormElement(formElement, context, allowOverrideElements)) return true;
 			}
 		}
 		return false;
@@ -228,29 +171,6 @@ public class DesignerUtil
 			}
 		}
 		return previousPart;
-	}
-
-	public static Set<EditPart> getFormEditparts(Iterable<EditPart> editparts)
-	{
-		if (editparts == null)
-		{
-			return null;
-		}
-		Set<EditPart> parents = new HashSet<EditPart>();
-
-		for (EditPart editPart : editparts)
-		{
-			for (EditPart parent = editPart; parent != null; parent = parent.getParent())
-			{
-				if (parent.getModel() instanceof Form)
-				{
-					parents.add(parent);
-					break;
-				}
-			}
-		}
-
-		return parents;
 	}
 
 	private static boolean isDropAllowed(IPersist dropTargetPersist, IPersist draggedPersist)

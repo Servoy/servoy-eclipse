@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.jface.window.Window;
 import org.eclipse.ui.PlatformUI;
 import org.json.JSONArray;

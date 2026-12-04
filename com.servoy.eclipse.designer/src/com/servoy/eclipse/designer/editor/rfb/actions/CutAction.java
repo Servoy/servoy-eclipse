@@ -17,19 +17,20 @@
 
 package com.servoy.eclipse.designer.editor.rfb.actions;
 
-import org.eclipse.gef.ui.actions.SelectionAction;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.ui.ISharedImages;
 import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.actions.ActionFactory;
 
+import com.servoy.eclipse.designer.actions.PartSelectionAction;
+
 /** Command to cut selected editor models.
  * 
  * @author rgansevles
  *
  */
-public class CutAction extends SelectionAction
+public class CutAction extends PartSelectionAction
 {
 	private final CopyAction copyAction;
 	private final DeleteAction deleteAction;

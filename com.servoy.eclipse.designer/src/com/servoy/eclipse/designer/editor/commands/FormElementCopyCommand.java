@@ -22,7 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;

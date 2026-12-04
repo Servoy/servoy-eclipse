@@ -18,10 +18,11 @@ package com.servoy.eclipse.designer.editor.rfb.actions;
 
 import java.util.stream.Collectors;
 
-import org.eclipse.gef.ui.actions.SelectAllAction;
+import org.eclipse.jface.action.Action;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.StructuredSelection;
+import org.eclipse.ui.actions.ActionFactory;
 
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.designer.editor.rfb.RfbVisualFormEditorDesignPage;
@@ -36,15 +37,17 @@ import com.servoy.j2db.util.Utils;
  * @author jcompagner
  */
 
-public class FixedSelectAllAction extends SelectAllAction
+public class FixedSelectAllAction extends Action
 {
 	private final BaseVisualFormEditor part;
 	private final ISelectionProvider selectionProvider;
 
 	public FixedSelectAllAction(BaseVisualFormEditor part, ISelectionProvider selectionProvider)
 	{
-		super(part);
 		this.part = part;
+		setText("&Select All");
+		setToolTipText("Select All");
+		setId(ActionFactory.SELECT_ALL.getId());
 		this.selectionProvider = selectionProvider;
 	}
 
@@ -56,43 +59,43 @@ public class FixedSelectAllAction extends SelectAllAction
 		{
 			// TODO select same type of component/bean
 
-//			for (IPersist persist : Utils.<IPersist> iterate(selectedElements.iterator()))
-//			{
-//				for (int i = 0; i < selectedElements.size(); i++)
-//				{
-//					if (selectedElements.get(i) instanceof PersistGraphicalEditPart && persist != null)
-//					{
-//						if (persist.getTypeID() != ((IPersist)((PersistGraphicalEditPart)selectedElements.get(i)).getModel()).getTypeID())
-//						{
-//							persist = null;
-//						}
-//					}
-//				}
-//				List selection = new ArrayList();
-//				if (persist != null)
-//				{
-//					for (int i = 0; i < elements.size(); i++)
-//					{
-//						if (elements.get(i) instanceof PersistGraphicalEditPart &&
-//							persist.getTypeID() == ((IPersist)((PersistGraphicalEditPart)elements.get(i)).getModel()).getTypeID())
-//						{
-//							if (persist.getTypeID() == IRepository.GRAPHICALCOMPONENTS)
-//							{
-//								IPersist currentPersist = (IPersist)((PersistGraphicalEditPart)elements.get(i)).getModel();
-//								int id1 = ((GraphicalComponent)persist).getOnActionMethodID();
-//								int id2 = ((GraphicalComponent)currentPersist).getOnActionMethodID();
-//								if (!((id1 == 0 && id2 == 0) || ((id1 > 0 || id1 == -1) && (id2 > 0 || id2 == -1))))
-//								{
-//									continue;
-//								}
-//							}
-//							selection.add(elements.get(i));
-//						}
-//					}
-//					viewer.setSelection(new StructuredSelection(selection));
-//					return;
-//				}
-//			}
+			//			for (IPersist persist : Utils.<IPersist> iterate(selectedElements.iterator()))
+			//			{
+			//				for (int i = 0; i < selectedElements.size(); i++)
+			//				{
+			//					if (selectedElements.get(i) instanceof PersistGraphicalEditPart && persist != null)
+			//					{
+			//						if (persist.getTypeID() != ((IPersist)((PersistGraphicalEditPart)selectedElements.get(i)).getModel()).getTypeID())
+			//						{
+			//							persist = null;
+			//						}
+			//					}
+			//				}
+			//				List selection = new ArrayList();
+			//				if (persist != null)
+			//				{
+			//					for (int i = 0; i < elements.size(); i++)
+			//					{
+			//						if (elements.get(i) instanceof PersistGraphicalEditPart &&
+			//							persist.getTypeID() == ((IPersist)((PersistGraphicalEditPart)elements.get(i)).getModel()).getTypeID())
+			//						{
+			//							if (persist.getTypeID() == IRepository.GRAPHICALCOMPONENTS)
+			//							{
+			//								IPersist currentPersist = (IPersist)((PersistGraphicalEditPart)elements.get(i)).getModel();
+			//								int id1 = ((GraphicalComponent)persist).getOnActionMethodID();
+			//								int id2 = ((GraphicalComponent)currentPersist).getOnActionMethodID();
+			//								if (!((id1 == 0 && id2 == 0) || ((id1 > 0 || id1 == -1) && (id2 > 0 || id2 == -1))))
+			//								{
+			//									continue;
+			//								}
+			//							}
+			//							selection.add(elements.get(i));
+			//						}
+			//					}
+			//					viewer.setSelection(new StructuredSelection(selection));
+			//					return;
+			//				}
+			//			}
 		}
 
 		if (part.getForm().isResponsiveLayout())

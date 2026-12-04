@@ -17,16 +17,13 @@
 package com.servoy.eclipse.ui.preferences;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener;
-import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
-import org.jabsorb.JSONSerializer;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.osgi.service.prefs.BackingStoreException;
@@ -74,8 +71,6 @@ public class DesignerPreferences
 	public static final String CLOSE_EDITORS_ON_EXIT_SETTING = "saveEditorState";
 	public static final String OPEN_FIRST_FORM_DESIGNER_SETTING = "openFirstFormDesigner";
 	public static final String SHOW_COLUMNS_IN_DB_ORDER_SETTING = "showColumnsInDbOrder";
-	public static final String FORM_TOOLS_ON_MAIN_TOOLBAR_SETTING = "formToolsOnMainToolbar";
-	public static final String FORM_COOLBAR_LAYOUT_SETTING = "formCoolBarLayout";
 	public static final String SHOW_SAME_SIZE_SETTING = "showSameSizeFeedback";
 	public static final String SHOW_ANCHORING_SETTING = "showAnchoringFeedback";
 	public static final String PALETTE_CUSTOMIZATION_SETTING = "paletteCustomization";
@@ -124,7 +119,6 @@ public class DesignerPreferences
 	public static final boolean SHOW_LEGACY_SOLUTION_TYPES_DEFAULT = false;
 	public static final boolean SHOW_SAME_SIZE_DEFAULT = true;
 	public static final boolean SHOW_ANCHORING_DEFAULT = true;
-	public static final boolean FORM_TOOLS_ON_MAIN_TOOLBAR_DEFAULT = true;
 	public static final int METRICS_DEFAULT = PX;
 	public static final boolean PAINT_PAGEBREAKS_DEFAULT = false;
 	public static final boolean SHOW_RULERS_DEFAULT = true;
@@ -460,16 +454,6 @@ public class DesignerPreferences
 		setProperty(SHOW_ANCHORING_SETTING, showAnchoring);
 	}
 
-	public boolean getFormToolsOnMainToolbar()
-	{
-		return getProperty(FORM_TOOLS_ON_MAIN_TOOLBAR_SETTING, FORM_TOOLS_ON_MAIN_TOOLBAR_DEFAULT);
-	}
-
-	public void setFormToolsOnMainToolbar(boolean formToolsOnMainToolbar)
-	{
-		setProperty(FORM_TOOLS_ON_MAIN_TOOLBAR_SETTING, formToolsOnMainToolbar);
-	}
-
 	public void setFormEventHandlerNaming(int value)
 	{
 		setProperty(FORM_EVENT_HANDLER_NAMING_SETTING, value);
@@ -560,116 +544,9 @@ public class DesignerPreferences
 		setProperty(ENCAPSULATION_TYPE, encType);
 	}
 
-	public static boolean isCoolbarSetting(String key)
-	{
-		return FORM_COOLBAR_LAYOUT_SETTING.equals(getKeyPostfix(key));
-	}
-
 	public static boolean isPaletteSetting(String key)
 	{
 		return PALETTE_CUSTOMIZATION_SETTING.equals(getKeyPostfix(key));
-	}
-
-	public void saveCoolbarLayout(CoolbarLayout coolbarLayout)
-	{
-		if (coolbarLayout == null)
-		{
-			removeProperty(FORM_COOLBAR_LAYOUT_SETTING);
-		}
-		else
-		{
-			Map<String, Object> map = new HashMap<String, Object>();
-			if (coolbarLayout.itemOrder.length > 0) map.put("itemOrder", coolbarLayout.itemOrder);
-			if (coolbarLayout.wrapIndices.length > 0) map.put("wrapIndices", coolbarLayout.wrapIndices);
-			if (coolbarLayout.hiddenBars.length > 0) map.put("hiddenBars", coolbarLayout.hiddenBars);
-			if (coolbarLayout.ids.length > 0) map.put("ids", coolbarLayout.ids);
-			if (coolbarLayout.sizes.length > 0)
-			{
-				int[] sizesX = new int[coolbarLayout.sizes.length];
-				int[] sizesY = new int[coolbarLayout.sizes.length];
-				for (int i = 0; i < coolbarLayout.sizes.length; i++)
-				{
-					sizesX[i] = coolbarLayout.sizes[i].x;
-					sizesY[i] = coolbarLayout.sizes[i].y;
-				}
-				map.put("sizesX", sizesX);
-				map.put("sizesY", sizesY);
-			}
-
-			JSONSerializer serializer = new JSONSerializer();
-			try
-			{
-				serializer.registerDefaultSerializers();
-				setProperty(FORM_COOLBAR_LAYOUT_SETTING, serializer.toJSON(map));
-			}
-			catch (Exception e)
-			{
-				ServoyLog.logError(e);
-			}
-		}
-		save();
-	}
-
-	public CoolbarLayout getCoolbarLayout()
-	{
-		String property = getProperty(FORM_COOLBAR_LAYOUT_SETTING, null);
-		if (property != null)
-		{
-			JSONSerializer serializer = new JSONSerializer();
-			try
-			{
-				serializer.registerDefaultSerializers();
-				Map map = (Map)serializer.fromJSON(property);
-
-				Integer[] ints = (Integer[])map.get("itemOrder");
-
-				int[] itemOrder = new int[ints == null ? 0 : ints.length];
-				for (int i = 0; i < itemOrder.length; i++)
-				{
-					itemOrder[i] = ints[i].intValue();
-				}
-
-				ints = (Integer[])map.get("wrapIndices");
-				int[] wrapIndices = new int[ints == null ? 0 : ints.length];
-				for (int i = 0; i < wrapIndices.length; i++)
-				{
-					wrapIndices[i] = ints[i].intValue();
-				}
-				Integer[] sizesX = (Integer[])map.get("sizesX");
-				Integer[] sizesY = (Integer[])map.get("sizesY");
-				Point[] sizes = new Point[sizesX == null ? 0 : sizesX.length];
-				for (int i = 0; i < sizesX.length; i++)
-				{
-					sizes[i] = new Point(sizesX[i].intValue(), sizesY[i].intValue());
-				}
-				String[] hiddenBars = (String[])map.get("hiddenBars");
-				String[] ids = (String[])map.get("ids");
-				return new CoolbarLayout(itemOrder, wrapIndices, sizes, hiddenBars == null ? new String[0] : hiddenBars, ids == null ? new String[0] : ids);
-			}
-			catch (Exception e)
-			{
-				ServoyLog.logError(e);
-			}
-		}
-		return null;
-	}
-
-	public static class CoolbarLayout
-	{
-		public final int[] itemOrder;
-		public final int[] wrapIndices;
-		public final Point[] sizes;
-		public final String[] hiddenBars;
-		public final String[] ids;
-
-		public CoolbarLayout(int[] itemOrder, int[] wrapIndices, Point[] sizes, String[] hiddenBars, String[] ids)
-		{
-			this.itemOrder = itemOrder;
-			this.wrapIndices = wrapIndices;
-			this.sizes = sizes;
-			this.hiddenBars = hiddenBars;
-			this.ids = ids;
-		}
 	}
 
 	public PaletteCustomization getPaletteCustomization()

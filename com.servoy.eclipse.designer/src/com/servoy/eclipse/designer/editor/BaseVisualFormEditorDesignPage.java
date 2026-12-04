@@ -16,26 +16,17 @@
  */
 package com.servoy.eclipse.designer.editor;
 
+import java.util.ArrayList;
+import java.util.EventObject;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.draw2d.PositionConstants;
-import org.eclipse.gef.DefaultEditDomain;
-import org.eclipse.gef.palette.PaletteRoot;
-import org.eclipse.gef.ui.actions.ActionRegistry;
-import org.eclipse.gef.ui.actions.DeleteAction;
-import org.eclipse.gef.ui.actions.DirectEditAction;
-import org.eclipse.gef.ui.actions.PrintAction;
-import org.eclipse.gef.ui.actions.RedoAction;
-import org.eclipse.gef.ui.actions.SaveAction;
-import org.eclipse.gef.ui.actions.SelectAllAction;
-import org.eclipse.gef.ui.actions.UndoAction;
-import org.eclipse.gef.ui.parts.GraphicalEditorWithFlyoutPalette;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.IEditorInput;
 import org.eclipse.ui.IEditorSite;
 import org.eclipse.ui.ISelectionListener;
 import org.eclipse.ui.IWorkbenchPage;
@@ -43,63 +34,99 @@ import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.actions.ActionFactory;
+import org.eclipse.ui.part.EditorPart;
 import org.eclipse.ui.views.contentoutline.IContentOutlinePage;
 import org.eclipse.ui.views.properties.IPropertySheetPage;
 import org.eclipse.ui.views.properties.PropertySheetPage;
 
 import com.servoy.eclipse.core.resource.DesignPagetype;
-import com.servoy.eclipse.designer.actions.AlignmentSortPartsAction;
-import com.servoy.eclipse.designer.actions.DistributeAction;
-import com.servoy.eclipse.designer.actions.DistributeRequest;
-import com.servoy.eclipse.designer.actions.ZOrderAction;
-import com.servoy.eclipse.designer.editor.commands.AddAccordionPaneAction;
-import com.servoy.eclipse.designer.editor.commands.AddFieldAction;
-import com.servoy.eclipse.designer.editor.commands.AddMediaAction;
-import com.servoy.eclipse.designer.editor.commands.AddPortalAction;
-import com.servoy.eclipse.designer.editor.commands.AddSplitpaneAction;
-import com.servoy.eclipse.designer.editor.commands.AddTabpanelAction;
-import com.servoy.eclipse.designer.editor.commands.FixedSelectAllAction;
-import com.servoy.eclipse.designer.editor.commands.GroupAction;
-import com.servoy.eclipse.designer.editor.commands.SameHeightAction;
-import com.servoy.eclipse.designer.editor.commands.SameWidthAction;
-import com.servoy.eclipse.designer.editor.commands.SaveAsTemplateAction;
-import com.servoy.eclipse.designer.editor.commands.SetTabSequenceAction;
-import com.servoy.eclipse.designer.editor.commands.SwitchToRfbEditorAction;
-import com.servoy.eclipse.designer.editor.commands.UngroupAction;
+import com.servoy.eclipse.designer.actions.CommandStackAction;
+import com.servoy.eclipse.designer.actions.DesignerActionRegistry;
+import com.servoy.eclipse.designer.actions.IUpdatableAction;
 import com.servoy.eclipse.designer.outline.FormOutlinePage;
 import com.servoy.eclipse.designer.property.UndoablePropertySheetEntry;
 import com.servoy.eclipse.model.util.ServoyLog;
-import com.servoy.eclipse.ui.property.PersistPropertySource;
+import com.servoy.eclipse.ui.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CommandStackListener;
 import com.servoy.eclipse.ui.views.ModifiedPropertySheetPage;
 import com.servoy.j2db.persistence.IPersist;
 
 /**
  * Tab in form editor for designing the form visually.
+ * <p>
+ * It works on the command stack of the form editor and has the actions undo, redo, select all, delete, copy, cut and paste: the selection actions
+ * are updated when the selection changes in the workbench, undo and redo when the command stack changes.
  *
  * @author rgansevles
  */
 
-public abstract class BaseVisualFormEditorDesignPage extends GraphicalEditorWithFlyoutPalette
+public abstract class BaseVisualFormEditorDesignPage extends EditorPart implements CommandStackListener, ISelectionListener
 {
 	protected final BaseVisualFormEditor editorPart;
 	private ISelectionListener selectionChangedHandler;
 	private ISelection currentSelection;
 
+	private final DesignerActionRegistry actionRegistry = new DesignerActionRegistry();
+	private final List<String> selectionActions = new ArrayList<>();
+	private final List<String> stackActions = new ArrayList<>();
 
 	public BaseVisualFormEditorDesignPage(BaseVisualFormEditor editorPart)
 	{
 		this.editorPart = editorPart;
-		DefaultEditDomain editDomain = new DefaultEditDomain(editorPart);
-		editDomain.setCommandStack(editorPart.getCommandStack()); // used shared command stack from editorPart, design page may be recreated
-		setEditDomain(editDomain);
 	}
 
 	public abstract DesignPagetype getDesignPagetype();
 
+	/**
+	 * The command stack of the form editor, shared by the design pages; a design page may be recreated.
+	 */
+	protected CommandStack getCommandStack()
+	{
+		return editorPart.getCommandStack();
+	}
+
+	@Override
+	public void init(IEditorSite site, IEditorInput input) throws PartInitException
+	{
+		setSite(site);
+		setInput(input);
+		getCommandStack().addCommandStackListener(this);
+		getSite().getWorkbenchWindow().getSelectionService().addSelectionListener(this);
+		createActions();
+		updateActions(stackActions);
+	}
+
+	@Override
+	public void dispose()
+	{
+		getCommandStack().removeCommandStackListener(this);
+		getSite().getWorkbenchWindow().getSelectionService().removeSelectionListener(this);
+		actionRegistry.dispose();
+		super.dispose();
+	}
+
 	@Override
 	public void doSave(IProgressMonitor monitor)
 	{
-		getEditDomain().getCommandStack().markSaveLocation();
+		getCommandStack().markSaveLocation();
+	}
+
+	@Override
+	public void doSaveAs()
+	{
+		throw new RuntimeException("doSaveAs must be overridden");
+	}
+
+	@Override
+	public boolean isDirty()
+	{
+		return getCommandStack().isDirty();
+	}
+
+	@Override
+	public boolean isSaveAsAllowed()
+	{
+		return false;
 	}
 
 	/**
@@ -110,10 +137,31 @@ public abstract class BaseVisualFormEditorDesignPage extends GraphicalEditorWith
 		return editorPart;
 	}
 
-	@Override
-	protected void initializeGraphicalViewer()
+	protected DesignerActionRegistry getActionRegistry()
 	{
-		openViewers();
+		return actionRegistry;
+	}
+
+	protected List<String> getSelectionActions()
+	{
+		return selectionActions;
+	}
+
+	@Override
+	public void commandStackChanged(EventObject event)
+	{
+		updateActions(stackActions);
+	}
+
+	protected void updateActions(List<String> actionIds)
+	{
+		for (String id : actionIds)
+		{
+			if (actionRegistry.getAction(id) instanceof IUpdatableAction action)
+			{
+				action.update();
+			}
+		}
 	}
 
 	protected void openViewers()
@@ -159,206 +207,42 @@ public abstract class BaseVisualFormEditorDesignPage extends GraphicalEditorWith
 		site.getPage().showView("org.eclipse.ui.views.PropertySheet", null, IWorkbenchPage.VIEW_VISIBLE);
 	}
 
+	protected abstract IAction createSelectAllAction();
+
+	protected abstract IAction createDeleteAction();
+
 	protected abstract IAction createCopyAction();
 
 	protected abstract IAction createCutAction();
 
 	protected abstract IAction createPasteAction();
 
-	@Override
 	protected void createActions()
 	{
-		ActionRegistry registry = getActionRegistry();
-		IAction action;
+		IAction action = new CommandStackAction.Undo(editorPart);
+		actionRegistry.registerAction(action);
+		stackActions.add(action.getId());
 
-		action = new UndoAction(editorPart)
-		{
-			@Override
-			public void run()
-			{
-				PersistPropertySource.refreshPropertiesView();
-				super.run();
-			}
-		};
-		registry.registerAction(action);
-		getStackActions().add(action.getId());
-		action = new RedoAction(editorPart)
-		{
-			@Override
-			public void run()
-			{
-				PersistPropertySource.refreshPropertiesView();
-				super.run();
-			}
-		};
-		registry.registerAction(action);
-		getStackActions().add(action.getId());
+		action = new CommandStackAction.Redo(editorPart);
+		actionRegistry.registerAction(action);
+		stackActions.add(action.getId());
 
-		action = createSelectAllAction();
-		registry.registerAction(action);
+		actionRegistry.registerAction(createSelectAllAction());
 
-		action = createDeleteAction();
-		if (action != null)
-		{
-			registry.registerAction(action);
-			getSelectionActions().add(action.getId());
-		}
-
-		action = new SaveAction(editorPart);
-		registry.registerAction(action);
-		getPropertyActions().add(action.getId());
-
-		registry.registerAction(new PrintAction(editorPart));
-
-		registry.registerAction(new SwitchToRfbEditorAction(editorPart));
-
-		action = createCopyAction();
-		if (action != null)
-		{
-			registry.registerAction(action);
-			getSelectionActions().add(action.getId());
-		}
-
-		action = createCutAction();
-		if (action != null)
-		{
-			registry.registerAction(action);
-			getSelectionActions().add(action.getId());
-		}
-
-		action = createPasteAction();
-		if (action != null)
-		{
-			registry.registerAction(action);
-			getSelectionActions().add(action.getId());
-		}
-
-		action = new DirectEditAction(editorPart);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.LEFT);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.RIGHT);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.TOP);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.BOTTOM);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.CENTER);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AlignmentSortPartsAction((IWorkbenchPart)getEditorPart(), PositionConstants.MIDDLE);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.HORIZONTAL_SPACING);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.HORIZONTAL_CENTERS);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.HORIZONTAL_PACK);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.VERTICAL_SPACING);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.VERTICAL_CENTERS);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new DistributeAction(getEditorPart(), DistributeRequest.Distribution.VERTICAL_PACK);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new SameWidthAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new SameHeightAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new SetTabSequenceAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new GroupAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new UngroupAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new SaveAsTemplateAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddTabpanelAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddSplitpaneAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddAccordionPaneAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddPortalAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddMediaAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new AddFieldAction(getEditorPart());
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new ZOrderAction(getEditorPart(), ZOrderAction.ID_Z_ORDER_BRING_TO_FRONT);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new ZOrderAction(getEditorPart(), ZOrderAction.ID_Z_ORDER_BRING_TO_FRONT_ONE_STEP);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new ZOrderAction(getEditorPart(), ZOrderAction.ID_Z_ORDER_SEND_TO_BACK);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
-
-		action = new ZOrderAction(getEditorPart(), ZOrderAction.ID_Z_ORDER_SEND_TO_BACK_ONE_STEP);
-		registry.registerAction(action);
-		getSelectionActions().add(action.getId());
+		registerSelectionAction(createDeleteAction());
+		registerSelectionAction(createCopyAction());
+		registerSelectionAction(createCutAction());
+		registerSelectionAction(createPasteAction());
 	}
 
-	/**
-	 * @return
-	 */
-	protected SelectAllAction createSelectAllAction()
+	private void registerSelectionAction(IAction action)
 	{
-		return new FixedSelectAllAction(editorPart);
+		if (action != null)
+		{
+			actionRegistry.registerAction(action);
+			selectionActions.add(action.getId());
+		}
 	}
-
-	protected abstract DeleteAction createDeleteAction();
 
 	@SuppressWarnings("unchecked")
 	@Override
@@ -367,15 +251,23 @@ public abstract class BaseVisualFormEditorDesignPage extends GraphicalEditorWith
 		if (type == IPropertySheetPage.class)
 		{
 			Map<String, IAction> actions = new HashMap<String, IAction>();
-			actions.put(ActionFactory.UNDO.getId(), getActionRegistry().getAction(ActionFactory.UNDO.getId()));
-			actions.put(ActionFactory.REDO.getId(), getActionRegistry().getAction(ActionFactory.REDO.getId()));
+			actions.put(ActionFactory.UNDO.getId(), actionRegistry.getAction(ActionFactory.UNDO.getId()));
+			actions.put(ActionFactory.REDO.getId(), actionRegistry.getAction(ActionFactory.REDO.getId()));
 			PropertySheetPage page = new ModifiedPropertySheetPage(actions);
 			page.setRootEntry(new UndoablePropertySheetEntry(getCommandStack()));
 			return (T)page;
 		}
-		if (type.equals(IContentOutlinePage.class))
+		if (type == IContentOutlinePage.class)
 		{
-			return (T)new FormOutlinePage(editorPart.getForm(), getGraphicalViewer(), getActionRegistry());
+			return (T)new FormOutlinePage(editorPart.getForm(), actionRegistry);
+		}
+		if (type == CommandStack.class)
+		{
+			return (T)getCommandStack();
+		}
+		if (type == DesignerActionRegistry.class)
+		{
+			return (T)actionRegistry;
 		}
 		return super.getAdapter(type);
 	}
@@ -429,11 +321,5 @@ public abstract class BaseVisualFormEditorDesignPage extends GraphicalEditorWith
 				updateActions(getSelectionActions());
 			}
 		};
-	}
-
-	@Override
-	protected PaletteRoot getPaletteRoot()
-	{
-		return null;
 	}
 }

@@ -20,15 +20,14 @@ package com.servoy.eclipse.designer.editor.rfb.actions;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.internal.GEFMessages;
-import org.eclipse.gef.ui.actions.SelectionAction;
 import org.eclipse.ui.ISharedImages;
 import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.actions.ActionFactory;
 
+import com.servoy.eclipse.designer.actions.PartSelectionAction;
 import com.servoy.eclipse.designer.editor.commands.FormElementCopyCommand;
+import com.servoy.eclipse.ui.commands.Command;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.FormElementGroup;
@@ -40,7 +39,7 @@ import com.servoy.j2db.util.Utils;
  * @author rgansevles
  *
  */
-public class CopyAction extends SelectionAction
+public class CopyAction extends PartSelectionAction
 {
 	/**
 	 * Constructs a <code>CopyAction</code> using the specified part.
@@ -57,8 +56,8 @@ public class CopyAction extends SelectionAction
 	protected void init()
 	{
 		super.init();
-		setText(GEFMessages.CopyAction_Label);
-		setToolTipText(GEFMessages.CopyAction_Tooltip);
+		setText("&Copy");
+		setToolTipText("Copy");
 		setId(ActionFactory.COPY.getId());
 		ISharedImages sharedImages = PlatformUI.getWorkbench().getSharedImages();
 		setImageDescriptor(sharedImages.getImageDescriptor(ISharedImages.IMG_TOOL_COPY));

@@ -20,7 +20,6 @@ package com.servoy.eclipse.designer.tests.plainjunit.editor.commands;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,20 +29,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.eclipse.gef.commands.Command;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.designer.editor.ElementAlignmentItem;
 import com.servoy.eclipse.designer.editor.commands.DataFieldRequest;
 import com.servoy.eclipse.designer.editor.commands.RefreshingCommand;
+import com.servoy.eclipse.ui.commands.Command;
 import com.servoy.j2db.persistence.IDataProvider;
 import com.servoy.j2db.util.Pair;
 
 /**
  * Small value and wrapper types of the form editor: {@link RefreshingCommand} runs its command and then the refresher (told whether the command
- * was executed or undone), {@link DataFieldRequest} is the request of the place field wizard as the editor reads it, and
- * {@link ElementAlignmentItem} is one alignment guide, compared by all its values.
+ * was executed or undone), and {@link DataFieldRequest} is the request of the place field wizard as the editor reads it.
  */
 class EditorValueTypesTest
 {
@@ -146,28 +143,5 @@ class EditorValueTypesTest
 			() -> assertSame(second, fromArray.get(1).getLeft()), () -> assertNull(fromArray.get(1).getRight()), () -> assertEquals(-1, plain.getFieldSpacing()),
 			() -> assertNull(plain.getLabelComponent()), () -> assertFalse(plain.isAutomaticI18N()), () -> assertEquals("y", plain.getExtendedData().get("x")),
 			() -> assertNull(new DataFieldRequest("type", (Object[])null, false, false, false, false, false).getDataProvidersConfig()));
-	}
-
-	@Test
-	@DisplayName("alignment guides are equal when all their values are, and show them")
-	void alignmentItem()
-	{
-		ElementAlignmentItem item = new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 10, 90,
-			true);
-		ElementAlignmentItem same = new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 10, 90,
-			true);
-
-		assertAll(() -> assertEquals(item, same), () -> assertEquals(item.hashCode(), same.hashCode()), () -> assertEquals(item, item),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_WEST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 10, 90, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_INDENT, 100, 5, 10, 90, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 101, 5, 10, 90, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 6, 10, 90, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 11, 90, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 10, 91, true)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(ElementAlignmentItem.ALIGN_DIRECTION_EAST, ElementAlignmentItem.ALIGN_TYPE_SIDE, 100, 5, 10, 90, false)),
-			() -> assertNotEquals(item, new ElementAlignmentItem(null, null, 100, 5, 10, 90, true)),
-			() -> assertEquals(new ElementAlignmentItem(null, null, 1, 1, 1, 1, false), new ElementAlignmentItem(null, null, 1, 1, 1, 1, false)),
-			() -> assertNotEquals(item, null), () -> assertNotEquals(item, "east"),
-			() -> assertTrue(item.toString().contains("alignDirection=east") && item.toString().contains("anchor=true"), item.toString()));
 	}
 }

@@ -17,7 +17,7 @@
 package com.servoy.eclipse.designer.property;
 
 import org.eclipse.core.runtime.IAdapterFactory;
-import org.eclipse.gef.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CommandStack;
 import org.eclipse.jface.action.Action;
 import org.eclipse.ui.IActionBars;
 import org.eclipse.ui.actions.ActionFactory;

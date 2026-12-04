@@ -19,7 +19,7 @@ package com.servoy.eclipse.designer.editor;
 
 import java.util.function.Function;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.property.PersistContext;

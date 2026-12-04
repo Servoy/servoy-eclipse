@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.model.util.WebFormComponentChildType;

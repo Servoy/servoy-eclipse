@@ -20,8 +20,8 @@ package com.servoy.eclipse.designer.editor.rfb.actions.handlers;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.swt.widgets.Display;
@@ -30,8 +30,7 @@ import org.json.JSONObject;
 import org.sablo.websocket.IServerService;
 
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.designer.actions.ZOrderAction;
-import com.servoy.eclipse.designer.actions.ZOrderAction.OrderableElement;
+import com.servoy.eclipse.designer.editor.rfb.actions.handlers.ZOrderCalculator.OrderableElement;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
@@ -118,7 +117,7 @@ public class ZOrderCommand extends AbstractEditorAndOutlineActionDelegateHandler
 		}
 		if (selection.size() > 0)
 		{
-			List<OrderableElement> elements = ZOrderAction.calculateNewZOrder(form, selection, methodName);
+			List<OrderableElement> elements = ZOrderCalculator.calculateNewZOrder(form, selection, methodName);
 			CompoundCommand cc = new CompoundCommand();
 			for (OrderableElement element : elements)
 			{

@@ -17,7 +17,7 @@
 
 package com.servoy.eclipse.designer.editor.commands;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.swt.widgets.Display;

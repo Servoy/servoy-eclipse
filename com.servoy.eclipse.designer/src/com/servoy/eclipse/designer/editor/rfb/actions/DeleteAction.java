@@ -20,11 +20,15 @@ package com.servoy.eclipse.designer.editor.rfb.actions;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.gef.commands.Command;
+import org.eclipse.ui.ISharedImages;
 import org.eclipse.ui.IWorkbenchPart;
+import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.actions.ActionFactory;
 
+import com.servoy.eclipse.designer.actions.PartSelectionAction;
 import com.servoy.eclipse.designer.editor.commands.FormElementDeleteCommand;
 import com.servoy.eclipse.designer.util.DesignerUtil;
+import com.servoy.eclipse.ui.commands.Command;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.FormElementGroup;
@@ -36,7 +40,7 @@ import com.servoy.j2db.util.Utils;
  * @author rgansevles
  *
  */
-public class DeleteAction extends org.eclipse.gef.ui.actions.DeleteAction
+public class DeleteAction extends PartSelectionAction
 {
 	/**
 	 * Constructs a <code>DeleteAction</code> using the specified part.
@@ -47,7 +51,20 @@ public class DeleteAction extends org.eclipse.gef.ui.actions.DeleteAction
 	public DeleteAction(IWorkbenchPart part)
 	{
 		super(part);
+		setLazyEnablementCalculation(false);
 		setEnabled(true);
+	}
+
+	@Override
+	protected void init()
+	{
+		super.init();
+		setText("&Delete");
+		setToolTipText("Delete");
+		setId(ActionFactory.DELETE.getId());
+		ISharedImages sharedImages = PlatformUI.getWorkbench().getSharedImages();
+		setImageDescriptor(sharedImages.getImageDescriptor(ISharedImages.IMG_TOOL_DELETE));
+		setDisabledImageDescriptor(sharedImages.getImageDescriptor(ISharedImages.IMG_TOOL_DELETE_DISABLED));
 	}
 
 	/**
@@ -79,8 +96,7 @@ public class DeleteAction extends org.eclipse.gef.ui.actions.DeleteAction
 	 * @param objects The objects to be deleted.
 	 * @return The command to remove the selected objects.
 	 */
-	@Override
-	public Command createDeleteCommand(List objects)
+	public Command createDeleteCommand(List< ? > objects)
 	{
 		if (objects.isEmpty()) return null;
 

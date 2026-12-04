@@ -22,9 +22,6 @@ import java.util.Iterator;
 import java.util.List;
 
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.gef.GraphicalViewer;
-import org.eclipse.gef.commands.CompoundCommand;
-import org.eclipse.gef.ui.actions.ActionRegistry;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
 import org.eclipse.jface.viewers.ContentViewer;
@@ -57,12 +54,14 @@ import org.eclipse.ui.views.contentoutline.ContentOutlinePage;
 
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.UIUtils;
+import com.servoy.eclipse.designer.actions.DesignerActionRegistry;
 import com.servoy.eclipse.designer.editor.rfb.actions.handlers.ChangeParentCommand;
 import com.servoy.eclipse.designer.util.DesignerUtil;
 import com.servoy.eclipse.dnd.FormElementTransfer;
 import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.model.util.WebFormComponentChildType;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import com.servoy.eclipse.ui.labelproviders.DelegatingDecoratingStyledCellLabelProvider;
 import com.servoy.eclipse.ui.labelproviders.FormContextDelegateLabelProvider;
 import com.servoy.eclipse.ui.property.PersistContext;
@@ -97,8 +96,7 @@ public class FormOutlinePage extends ContentOutlinePage implements ISelectionLis
 {
 
 	private final Form form;
-	private final GraphicalViewer viewer;
-	private final ActionRegistry registry;
+	private final DesignerActionRegistry registry;
 	private final static String CONTEXT_MENU_ID = "com.servoy.eclipse.designer.rfb.popup";
 	private volatile boolean refreshing;
 
@@ -106,10 +104,9 @@ public class FormOutlinePage extends ContentOutlinePage implements ISelectionLis
 	private ISupportChilds dropTarget;
 	private IPersist dropTargetComponent;
 
-	public FormOutlinePage(Form form, GraphicalViewer viewer, ActionRegistry registry)
+	public FormOutlinePage(Form form, DesignerActionRegistry registry)
 	{
 		this.form = form;
-		this.viewer = viewer;
 		this.registry = registry;
 	}
 
@@ -349,23 +346,10 @@ public class FormOutlinePage extends ContentOutlinePage implements ISelectionLis
 			defaultExpand();
 		}
 
-		// when the outline view is reparented to another shell, you cannot use the form editor context menu here
-		if (viewer != null)
-		{
-			MenuManager menuManager = viewer.getContextMenu();
-			if (menuManager != null && menuManager.getMenu() != null && !menuManager.getMenu().isDisposed() &&
-				getTreeViewer().getTree().getShell() == menuManager.getMenu().getParent().getShell())
-			{
-				getTreeViewer().getTree().setMenu(menuManager.createContextMenu(getTreeViewer().getTree()));
-			}
-		}
-		else
-		{
-			MenuManager menuManager = new MenuManager();
-			Menu contextMenu = menuManager.createContextMenu(getTreeViewer().getTree());
-			getTreeViewer().getTree().setMenu(contextMenu);
-			getSite().registerContextMenu(CONTEXT_MENU_ID, menuManager, this);
-		}
+		MenuManager menuManager = new MenuManager();
+		Menu contextMenu = menuManager.createContextMenu(getTreeViewer().getTree());
+		getTreeViewer().getTree().setMenu(contextMenu);
+		getSite().registerContextMenu(CONTEXT_MENU_ID, menuManager, this);
 
 		if (UIUtils.isDarkThemeSelected(true))
 		{

@@ -16,7 +16,7 @@
  */
 package com.servoy.eclipse.designer.editor.commands;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 /**
  * Interface for all commands that wrap around another command.

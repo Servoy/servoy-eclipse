@@ -62,7 +62,7 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 	 * @param dataFieldRequest
 	 */
 	public FormPlaceFieldCommand(IApplication application, ISupportChilds parent, Object requestType, Map<Object, Object> extendedData, IPersist formContext,
-		IFieldPositioner fieldPositioner, Point defaultLocation, org.eclipse.draw2d.geometry.Dimension size, IPersist context,
+		IFieldPositioner fieldPositioner, Point defaultLocation, java.awt.Dimension size, IPersist context,
 		IPlaceDataProviderConfiguration config)
 	{
 		super(application, parent, config.getDataProvidersConfig(), requestType, extendedData, fieldPositioner, defaultLocation, size, context);

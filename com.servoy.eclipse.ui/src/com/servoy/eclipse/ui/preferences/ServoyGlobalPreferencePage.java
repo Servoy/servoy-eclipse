@@ -24,8 +24,6 @@ import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.LabelProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.SelectionAdapter;
-import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -55,7 +53,6 @@ import com.servoy.j2db.util.ObjectWrapper;
 public class ServoyGlobalPreferencePage extends PreferencePage implements IWorkbenchPreferencePage
 {
 
-	private Button toolbarsInFormWindowButton;
 	private Button closeEditorOnExitButton;
 	private Button openFirstFormDesignerButton;
 	private Button showColumnsInDbOrderButton;
@@ -92,20 +89,6 @@ public class ServoyGlobalPreferencePage extends PreferencePage implements IWorkb
 		formEditorOptionsContainer.setText("Servoy Design Perspective Options");
 		formEditorOptionsContainer.setLayout(new GridLayout(2, false));
 		formEditorOptionsContainer.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-
-		toolbarsInFormWindowButton = new Button(formEditorOptionsContainer, SWT.CHECK);
-		toolbarsInFormWindowButton.setText("Show Form Editing Toolbars inside Form Editor");
-
-		Button resetToolbarsButton = new Button(formEditorOptionsContainer, SWT.NONE);
-		resetToolbarsButton.addSelectionListener(new SelectionAdapter()
-		{
-			@Override
-			public void widgetSelected(SelectionEvent e)
-			{
-				new DesignerPreferences().saveCoolbarLayout(null);
-			}
-		});
-		resetToolbarsButton.setText("Show all");
 
 		closeEditorOnExitButton = new Button(formEditorOptionsContainer, SWT.CHECK);
 		closeEditorOnExitButton.setText("Close Editors at shutdown");
@@ -204,7 +187,6 @@ public class ServoyGlobalPreferencePage extends PreferencePage implements IWorkb
 	{
 		DesignerPreferences prefs = new DesignerPreferences();
 
-		toolbarsInFormWindowButton.setSelection(prefs.getFormToolsOnMainToolbar());
 		closeEditorOnExitButton.setSelection(prefs.getCloseEditorOnExit());
 		openFirstFormDesignerButton.setSelection(prefs.getOpenFirstFormDesigner());
 		showColumnsInDbOrderButton.setSelection(prefs.getShowColumnsInDbOrder());
@@ -220,7 +202,6 @@ public class ServoyGlobalPreferencePage extends PreferencePage implements IWorkb
 	@Override
 	protected void performDefaults()
 	{
-		toolbarsInFormWindowButton.setSelection(DesignerPreferences.FORM_TOOLS_ON_MAIN_TOOLBAR_DEFAULT);
 		closeEditorOnExitButton.setSelection(DesignerPreferences.CLOSE_EDITORS_ON_EXIT_DEFAULT);
 		PrefUtil.getAPIPreferenceStore().setValue(IWorkbenchPreferenceConstants.CLOSE_EDITORS_ON_EXIT, DesignerPreferences.CLOSE_EDITORS_ON_EXIT_DEFAULT);
 		openFirstFormDesignerButton.setSelection(DesignerPreferences.OPEN_FIRST_FORM_DESIGNER_DEFAULT);
@@ -250,7 +231,6 @@ public class ServoyGlobalPreferencePage extends PreferencePage implements IWorkb
 	{
 		DesignerPreferences prefs = new DesignerPreferences();
 
-		prefs.setFormToolsOnMainToolbar(toolbarsInFormWindowButton.getSelection());
 		prefs.setCloseEditorsOnExit(closeEditorOnExitButton.getSelection());
 		PrefUtil.getAPIPreferenceStore().setValue(IWorkbenchPreferenceConstants.CLOSE_EDITORS_ON_EXIT, closeEditorOnExitButton.getSelection());
 		prefs.setOpenFirstFormDesigner(openFirstFormDesignerButton.getSelection());

@@ -20,8 +20,8 @@ package com.servoy.eclipse.designer.editor.rfb.actions.handlers;
 import java.awt.Dimension;
 import java.util.List;
 
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.property.PersistPropertySource;

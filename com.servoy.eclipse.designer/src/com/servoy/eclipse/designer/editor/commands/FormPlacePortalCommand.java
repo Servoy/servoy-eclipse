@@ -48,7 +48,7 @@ public class FormPlacePortalCommand extends BaseFormPlaceElementCommand
 	 * @param object
 	 */
 	public FormPlacePortalCommand(IApplication application, ISupportFormElements parent, Object object, Object requestType,
-		Map<Object, Object> objectProperties, IFieldPositioner fieldPositioner, Point defaultLocation, org.eclipse.draw2d.geometry.Dimension size,
+		Map<Object, Object> objectProperties, IFieldPositioner fieldPositioner, Point defaultLocation, java.awt.Dimension size,
 		boolean fillText, boolean fillName, boolean placeAsLabels, boolean placeWithLabels, IPersist context)
 	{
 		super(application, parent, object, requestType, objectProperties, fieldPositioner, defaultLocation, size, context);

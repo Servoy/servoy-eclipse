@@ -16,9 +16,9 @@
  */
 package com.servoy.eclipse.designer.property;
 
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CommandStack;
-import org.eclipse.gef.commands.CommandStackListener;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CommandStackListener;
 import org.eclipse.ui.IEditorPart;
 
 import com.servoy.eclipse.ui.EditorActionsRegistry;

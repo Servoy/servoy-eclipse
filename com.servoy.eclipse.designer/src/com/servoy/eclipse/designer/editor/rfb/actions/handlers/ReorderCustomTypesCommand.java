@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.j2db.persistence.AbstractBase;

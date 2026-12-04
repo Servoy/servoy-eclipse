@@ -21,18 +21,17 @@ import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.internal.GEFMessages;
-import org.eclipse.gef.ui.actions.SelectionAction;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.ui.ISharedImages;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.actions.ActionFactory;
 
 import com.servoy.eclipse.core.elements.IFieldPositioner;
+import com.servoy.eclipse.designer.actions.PartSelectionAction;
 import com.servoy.eclipse.designer.actions.PasteCommand;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.designer.editor.commands.SelectionProviderModelsCommandWrapper;
+import com.servoy.eclipse.ui.commands.Command;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
@@ -43,7 +42,7 @@ import com.servoy.j2db.persistence.ISupportChilds;
  * @author rgansevles
  *
  */
-public class PasteAction extends SelectionAction
+public class PasteAction extends PartSelectionAction
 {
 	private final IApplication application;
 	private final ISelectionProvider selectionProvider;
@@ -69,8 +68,8 @@ public class PasteAction extends SelectionAction
 	protected void init()
 	{
 		super.init();
-		setText(GEFMessages.PasteAction_Label);
-		setToolTipText(GEFMessages.PasteAction_Tooltip);
+		setText("&Paste");
+		setToolTipText("Paste");
 		setId(ActionFactory.PASTE.getId());
 		ISharedImages sharedImages = PlatformUI.getWorkbench().getSharedImages();
 		setImageDescriptor(sharedImages.getImageDescriptor(ISharedImages.IMG_TOOL_PASTE));
@@ -98,7 +97,8 @@ public class PasteAction extends SelectionAction
 			}
 		}
 
-		return new SelectionProviderModelsCommandWrapper(selectionProvider, new PasteCommand(application, parent, Collections.emptyMap(), context, fieldPositioner));
+		return new SelectionProviderModelsCommandWrapper(selectionProvider,
+			new PasteCommand(application, parent, Collections.emptyMap(), context, fieldPositioner));
 	}
 
 	@Override

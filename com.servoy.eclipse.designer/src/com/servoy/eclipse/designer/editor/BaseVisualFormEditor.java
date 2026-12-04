@@ -28,11 +28,10 @@ import java.util.Set;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.gef.commands.CommandStack;
-import org.eclipse.gef.commands.CommandStackEvent;
-import org.eclipse.gef.commands.CommandStackEventListener;
-import org.eclipse.gef.commands.CommandStackListener;
-import org.eclipse.gef.ui.actions.ActionRegistry;
+import com.servoy.eclipse.ui.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CommandStackEvent;
+import com.servoy.eclipse.ui.commands.CommandStackEventListener;
+import com.servoy.eclipse.ui.commands.CommandStackListener;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.StructuredSelection;
@@ -68,6 +67,7 @@ import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.resource.DesignPagetype;
 import com.servoy.eclipse.core.resource.PersistEditorInput;
 import com.servoy.eclipse.core.util.UIUtils;
+import com.servoy.eclipse.designer.actions.DesignerActionRegistry;
 import com.servoy.eclipse.designer.editor.rfb.actions.handlers.DeveloperMenuCommand;
 import com.servoy.eclipse.designer.property.UndoablePersistPropertySourceProvider;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -346,7 +346,7 @@ public abstract class BaseVisualFormEditor extends MultiPageEditorPart
 		{
 			result = graphicaleditor.getAdapter(adapter);
 		}
-		if (result == null && adapter.equals(ActionRegistry.class))
+		if (result == null && adapter.equals(DesignerActionRegistry.class))
 		{
 			// dummy return, this prevents a NPE when form editor is opened for form that is not part of the active solution
 			return (T)getDummyActionRegistry();
@@ -354,13 +354,13 @@ public abstract class BaseVisualFormEditor extends MultiPageEditorPart
 		return (T)result;
 	}
 
-	private ActionRegistry dummyActionRegistry;
+	private DesignerActionRegistry dummyActionRegistry;
 
-	protected ActionRegistry getDummyActionRegistry()
+	protected DesignerActionRegistry getDummyActionRegistry()
 	{
 		if (dummyActionRegistry == null)
 		{
-			dummyActionRegistry = new ActionRegistry();
+			dummyActionRegistry = new DesignerActionRegistry();
 		}
 		return dummyActionRegistry;
 	}

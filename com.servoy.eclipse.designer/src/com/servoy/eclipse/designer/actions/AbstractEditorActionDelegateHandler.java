@@ -21,9 +21,8 @@ import java.util.List;
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
-import org.eclipse.gef.EditPart;
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CommandStack;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
@@ -110,7 +109,7 @@ public abstract class AbstractEditorActionDelegateHandler extends AbstractHandle
 
 	/**
 	 * Returns <code>true</code> if the selected objects can be handled. Returns <code>false</code> if there are no objects selected or the selected objects
-	 * are not {@link EditPart}s.
+	 * cannot be handled.
 	 * 
 	 * @return <code>true</code> if the command should be enabled
 	 */

@@ -19,7 +19,7 @@ package com.servoy.eclipse.designer.editor.rfb.actions.handlers;
 
 import java.awt.Point;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 
 import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.IChildWebObject;

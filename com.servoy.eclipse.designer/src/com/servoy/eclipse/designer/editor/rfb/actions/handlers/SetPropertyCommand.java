@@ -42,7 +42,7 @@ public final class SetPropertyCommand extends BaseRestorableCommand
 	/*
 	 * (non-Javadoc)
 	 *
-	 * @see org.eclipse.gef.commands.Command#redo()
+	 * @see com.servoy.eclipse.ui.commands.Command#redo()
 	 */
 	@Override
 	public void redo()

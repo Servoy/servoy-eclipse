@@ -21,7 +21,7 @@ import java.util.List;
 
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 import org.eclipse.jface.viewers.ISelectionProvider;
 
 import com.servoy.eclipse.core.Activator;

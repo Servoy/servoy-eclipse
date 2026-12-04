@@ -8,7 +8,6 @@ import java.awt.Dimension;
 import java.awt.Point;
 import java.util.List;
 
-import org.eclipse.gef.ui.parts.ScrollingGraphicalViewer;
 import org.eclipse.jface.viewers.TreeViewer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.FillLayout;
@@ -111,7 +110,7 @@ public class FormOutlinePagePersistChangesIntegrationTest extends TestUtilitiesC
 	{
 		TestableFormOutlinePage(Form form)
 		{
-			super(form, new ScrollingGraphicalViewer(), null);
+			super(form, null);
 		}
 
 		@Override

@@ -16,7 +16,7 @@
  */
 package com.servoy.eclipse.designer.property;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 import org.eclipse.ui.views.properties.IPropertySource;
 import org.eclipse.ui.views.properties.IPropertySource2;
 
@@ -57,7 +57,7 @@ public class ResetValueCommand extends Command
 	 * 2) the property has a default value<br>
 	 * 3) the value set for that property is not the default
 	 *
-	 * @see org.eclipse.gef.commands.Command#canExecute()
+	 * @see com.servoy.eclipse.ui.commands.Command#canExecute()
 	 */
 	@Override
 	public boolean canExecute()
@@ -74,7 +74,7 @@ public class ResetValueCommand extends Command
 	/**
 	 * Caches the undo value and invokes redo()
 	 *
-	 * @see org.eclipse.gef.commands.Command#execute()
+	 * @see com.servoy.eclipse.ui.commands.Command#execute()
 	 */
 	@Override
 	public void execute()
@@ -102,7 +102,7 @@ public class ResetValueCommand extends Command
 	/**
 	 * Resets the specified property on the specified IPropertySource
 	 *
-	 * @see org.eclipse.gef.commands.Command#redo()
+	 * @see com.servoy.eclipse.ui.commands.Command#redo()
 	 */
 	@Override
 	public void redo()
@@ -136,7 +136,7 @@ public class ResetValueCommand extends Command
 	/**
 	 * Restores the non-default value that was reset.
 	 *
-	 * @see org.eclipse.gef.commands.Command#undo()
+	 * @see com.servoy.eclipse.ui.commands.Command#undo()
 	 */
 	@Override
 	public void undo()

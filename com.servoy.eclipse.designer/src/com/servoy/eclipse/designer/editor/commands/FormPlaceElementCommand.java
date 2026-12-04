@@ -19,7 +19,7 @@ package com.servoy.eclipse.designer.editor.commands;
 import java.beans.BeanInfo;
 import java.util.Map;
 
-import org.eclipse.gef.commands.Command;
+import com.servoy.eclipse.ui.commands.Command;
 import org.eclipse.swt.graphics.Point;
 
 import com.servoy.eclipse.core.elements.ElementFactory;
@@ -54,7 +54,7 @@ public class FormPlaceElementCommand extends BaseFormPlaceElementCommand
 	 * @param
 	 */
 	public FormPlaceElementCommand(IApplication application, ISupportChilds parent, Object object, Object requestType, Map<Object, Object> objectProperties,
-		IFieldPositioner fieldPositioner, Point defaultLocation, org.eclipse.draw2d.geometry.Dimension size, IPersist context)
+		IFieldPositioner fieldPositioner, Point defaultLocation, java.awt.Dimension size, IPersist context)
 	{
 		super(application, parent, object, requestType, objectProperties, fieldPositioner, defaultLocation, size, context);
 	}

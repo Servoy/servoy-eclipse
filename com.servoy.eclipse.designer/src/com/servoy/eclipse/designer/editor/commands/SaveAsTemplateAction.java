@@ -17,15 +17,12 @@
 package com.servoy.eclipse.designer.editor.commands;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.IStatus;
-import org.eclipse.gef.EditPart;
-import org.eclipse.gef.ui.actions.SelectionAction;
 import org.eclipse.jface.dialogs.IInputValidator;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.window.Window;
@@ -37,20 +34,19 @@ import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.elements.ElementFactory;
 import com.servoy.eclipse.core.util.UIUtils;
+import com.servoy.eclipse.designer.actions.PartSelectionAction;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.ngpackages.ILoadedNGPackagesListener;
 import com.servoy.eclipse.model.repository.EclipseRepository;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.j2db.persistence.Form;
-import com.servoy.j2db.persistence.FormElementGroup;
 import com.servoy.j2db.persistence.IFlattenedPersistWrapper;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.IScriptElement;
 import com.servoy.j2db.persistence.ISupportChilds;
-import com.servoy.j2db.persistence.ISupportFormElement;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.StringResource;
@@ -64,7 +60,7 @@ import com.servoy.j2db.util.docvalidator.IdentDocumentValidator;
 /**
  * An action to save some group of elements as template.
  */
-public class SaveAsTemplateAction extends SelectionAction
+public class SaveAsTemplateAction extends PartSelectionAction
 {
 	public SaveAsTemplateAction(IWorkbenchPart part)
 	{
@@ -80,7 +76,7 @@ public class SaveAsTemplateAction extends SelectionAction
 		super.init();
 		setText(DesignerActionFactory.SAVE_AS_TEMPLATE_TEXT);
 		setToolTipText(DesignerActionFactory.SAVE_AS_TEMPLATE_TOOLTIP);
-		setId(DesignerActionFactory.SAVE_AS_TEMPLATE.getId());
+		setId(DesignerActionFactory.SAVE_AS_TEMPLATE_ID);
 		setImageDescriptor(DesignerActionFactory.SAVE_AS_TEMPLATE_IMAGE);
 	}
 
@@ -174,27 +170,7 @@ public class SaveAsTemplateAction extends SelectionAction
 		List<IPersist> persists = new ArrayList<IPersist>();
 		for (Object selected : getSelectedObjects())
 		{
-			if (selected instanceof EditPart)
-			{
-				Object model = ((EditPart)selected).getModel();
-				if (model instanceof Form)
-				{
-					form = (Form)model;
-				}
-				else if (model instanceof FormElementGroup)
-				{
-					Iterator<ISupportFormElement> elements = ((FormElementGroup)model).getElements();
-					while (elements.hasNext())
-					{
-						persists.add(elements.next());
-					}
-				}
-				else if (model instanceof IPersist)
-				{
-					persists.add((IPersist)model);
-				}
-			}
-			else if (selected instanceof PersistContext)
+			if (selected instanceof PersistContext)
 			{
 				IPersist persist = ((PersistContext)selected).getPersist();
 

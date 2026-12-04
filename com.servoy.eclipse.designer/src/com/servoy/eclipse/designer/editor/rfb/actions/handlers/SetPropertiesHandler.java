@@ -22,7 +22,7 @@ import java.awt.Point;
 import java.util.Arrays;
 import java.util.Iterator;
 
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.swt.widgets.Display;
 import org.json.JSONObject;
 import org.sablo.websocket.IServerService;

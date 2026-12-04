@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.jface.viewers.ISelectionProvider;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.swt.widgets.Display;
@@ -30,9 +30,8 @@ import org.json.JSONObject;
 import org.sablo.websocket.IServerService;
 
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.designer.actions.DistributeRequest.Distribution;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
-import com.servoy.eclipse.designer.editor.FormXYLayoutPolicy;
+import com.servoy.eclipse.designer.editor.rfb.actions.handlers.DistributeChildren.Distribution;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
 import com.servoy.j2db.persistence.CSSPositionUtils;
@@ -96,7 +95,7 @@ public class SpacingCentersPack implements IServerService
 						case "horizontal_spacing" :
 							Collections.sort(elements, PositionComparator.XY_BOUNDS_COMPARATOR);
 					}
-					List<Point> deltas = FormXYLayoutPolicy.getDistributeChildrenDeltas(elements, Distribution.valueOf(methodName.toUpperCase()));
+					List<Point> deltas = DistributeChildren.getDeltas(elements, Distribution.valueOf(methodName.toUpperCase()));
 					CompoundCommand cc = new CompoundCommand();
 					for (int i = 0; i < elements.size(); i++)
 					{

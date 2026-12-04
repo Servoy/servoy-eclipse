@@ -31,7 +31,6 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences.PreferenceChangeEvent;
-import org.eclipse.gef.ui.actions.SelectAllAction;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.ISelectionProvider;
@@ -208,7 +207,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 
 		if (type.equals(IContentOutlinePage.class))
 		{
-			adapter = new FormOutlinePage(editorPart.getForm(), null, getActionRegistry());
+			adapter = new FormOutlinePage(editorPart.getForm(), getActionRegistry());
 		}
 
 		return adapter;
@@ -481,7 +480,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 	public abstract void setFocus();
 
 	@Override
-	protected DeleteAction createDeleteAction()
+	protected IAction createDeleteAction()
 	{
 		return new DeleteAction(editorPart);
 	}
@@ -505,7 +504,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 	}
 
 	@Override
-	protected SelectAllAction createSelectAllAction()
+	protected IAction createSelectAllAction()
 	{
 		return new FixedSelectAllAction(editorPart, selectionProvider);
 	}

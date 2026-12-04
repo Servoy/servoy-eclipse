@@ -28,9 +28,9 @@ import java.util.Map.Entry;
 import java.util.Set;
 
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CommandStack;
-import org.eclipse.gef.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IEditorReference;
@@ -116,7 +116,7 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 	protected final Map<Object, Object> objectProperties;
 	protected final Object requestType;
 	protected final IApplication application;
-	protected final org.eclipse.draw2d.geometry.Dimension size;
+	protected final java.awt.Dimension size;
 
 	/**
 	 * Command to add a field.
@@ -128,7 +128,7 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 	 * @param
 	 */
 	public BaseFormPlaceElementCommand(IApplication application, ISupportChilds parent, Object object, Object requestType, Map<Object, Object> objectProperties,
-		IFieldPositioner fieldPositioner, Point defaultLocation, org.eclipse.draw2d.geometry.Dimension size, IPersist context)
+		IFieldPositioner fieldPositioner, Point defaultLocation, java.awt.Dimension size, IPersist context)
 	{
 		this.application = application;
 		this.parent = parent;
@@ -248,7 +248,7 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 	 * @param size
 	 * @param models
 	 */
-	private static void applySizeToModels(org.eclipse.draw2d.geometry.Dimension size, Object[] models)
+	private static void applySizeToModels(java.awt.Dimension size, Object[] models)
 	{
 		Rectangle oldBounds = Utils.getBounds(Arrays.asList(models).iterator());
 		if (size.width == oldBounds.width && size.height == oldBounds.height || oldBounds.width == 0 || oldBounds.height == 0)

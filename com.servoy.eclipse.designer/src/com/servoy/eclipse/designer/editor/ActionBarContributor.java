@@ -16,142 +16,39 @@
  */
 package com.servoy.eclipse.designer.editor;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
-import org.eclipse.draw2d.PositionConstants;
-import org.eclipse.gef.ui.actions.AlignmentRetargetAction;
-import org.eclipse.jface.action.IToolBarManager;
+import org.eclipse.jface.action.IAction;
+import org.eclipse.ui.IActionBars;
+import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.actions.ActionFactory;
-import org.eclipse.ui.actions.ActionFactory.IWorkbenchAction;
-import org.eclipse.ui.actions.RetargetAction;
+import org.eclipse.ui.part.EditorActionBarContributor;
 
-import com.servoy.eclipse.designer.editor.commands.DesignerActionFactory;
-import com.servoy.eclipse.ui.preferences.DesignerPreferences;
+import com.servoy.eclipse.designer.actions.DesignerActionRegistry;
 
 /**
- * ActionBarContributor, builds actions for form designer.
- * Actions are contributed to the toolbar and are declared as global action keys. 
- * 
+ * ActionBarContributor for the form designer: cut, delete, undo, redo, copy, paste and select all of the workbench are handled by the actions of
+ * the active design page.
+ *
  * @author rgansevles
  */
 
-public class ActionBarContributor extends org.eclipse.gef.ui.actions.ActionBarContributor
+public class ActionBarContributor extends EditorActionBarContributor
 {
+	private static final String[] GLOBAL_ACTION_IDS = { ActionFactory.CUT.getId(), ActionFactory.DELETE.getId(), ActionFactory.UNDO.getId(), ActionFactory.REDO
+		.getId(), ActionFactory.COPY.getId(), ActionFactory.PASTE.getId(), ActionFactory.SELECT_ALL.getId() };
+
 	public ActionBarContributor()
 	{
 	}
 
-	List<IWorkbenchAction> myActions = new ArrayList<IWorkbenchAction>();
-	Set<Object> notOnToolbar = new HashSet<Object>();
-
-	/**
-	 * @see org.eclipse.gef.ui.actions.ActionBarContributor#createActions()
-	 */
 	@Override
-	protected void buildActions()
+	public void setActiveEditor(IEditorPart editor)
 	{
-		boolean formToolsInFormWindow = !new DesignerPreferences().getFormToolsOnMainToolbar();
-
-		addMyAction(ActionFactory.CUT.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(ActionFactory.DELETE.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(ActionFactory.UNDO.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(ActionFactory.REDO.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(ActionFactory.COPY.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(ActionFactory.PASTE.create(getPage().getWorkbenchWindow()), false);
-
-		addMyAction(ActionFactory.SELECT_ALL.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(DesignerActionFactory.BRING_TO_FRONT.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SEND_TO_BACK.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.GROUP.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.UNGROUP.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SELECT_FEEDBACK.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SELECT_SNAPMODE.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.LEFT), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.RIGHT), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.TOP), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.BOTTOM), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.CENTER), formToolsInFormWindow);
-		addMyAction(new AlignmentRetargetAction(PositionConstants.MIDDLE), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_HORIZONTAL_SPACING.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_HORIZONTAL_CENTER.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_HORIZONTAL_PACK.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_VERTICAL_SPACING.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_VERTICAL_CENTER.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.DISTRIBUTE_VERTICAL_PACK.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SAME_WIDTH.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SAME_HEIGHT.create(getPage().getWorkbenchWindow()), formToolsInFormWindow);
-		addMyAction(DesignerActionFactory.SET_TAB_SEQUENCE.create(getPage().getWorkbenchWindow()), false);
-		addMyAction(DesignerActionFactory.SAVE_AS_TEMPLATE.create(getPage().getWorkbenchWindow()), false);
-
-		for (IWorkbenchAction action : myActions)
+		DesignerActionRegistry editorRegistry = editor.getAdapter(DesignerActionRegistry.class);
+		IActionBars bars = getActionBars();
+		for (String id : GLOBAL_ACTION_IDS)
 		{
-			if (action instanceof RetargetAction)
-			{
-				addRetargetAction((RetargetAction)action);
-			}
-			else
-			{
-				addAction(action);
-			}
+			IAction handler = editorRegistry != null ? editorRegistry.getAction(id) : null;
+			bars.setGlobalActionHandler(id, handler);
 		}
-	}
-
-	protected void addMyAction(IWorkbenchAction action, boolean onToolBar)
-	{
-		myActions.add(action);
-		if (!onToolBar) notOnToolbar.add(action.getId());
-	}
-
-	/**
-	 * @see org.eclipse.gef.ui.actions.ActionBarContributor#declareGlobalActionKeys()
-	 */
-	@Override
-	protected void declareGlobalActionKeys()
-	{
-		for (IWorkbenchAction action : myActions)
-		{
-			addGlobalActionKey(action.getId());
-		}
-	}
-
-	/**
-	 * @see org.eclipse.ui.part.EditorActionBarContributor#contributeToToolBar(IToolBarManager)
-	 */
-	@Override
-	public void contributeToToolBar(IToolBarManager tbm)
-	{
-		for (IWorkbenchAction action : myActions)
-		{
-			if (!notOnToolbar.contains(action.getId()))
-			{
-				tbm.add(action);
-			}
-		}
-
-
-//		TODO Need to revisit how these actions work.
-//		tbm.add(getAction(ZoomAction.ACTION_ID));
-//		tbm.add(getAction(ZoomInAction.ACTION_ID));
-//		tbm.add(getAction(ZoomOutAction.ACTION_ID));
-
-//		tbm.add(getAction(ShowGridAction.ACTION_ID));
-//		tbm.add(getAction(SnapToGridAction.ACTION_ID));
-//		tbm.add(getAction(GridPropertiesAction.ACTION_ID));
-
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.LEFT_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.CENTER_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.RIGHT_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.TOP_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.MIDDLE_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.BOTTOM_ALIGN)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.MATCH_WIDTH)));
-//		tbm.add(getAction(AlignmentAction.getActionId(AlignmentCommandRequest.MATCH_HEIGHT)));
-
-//		tbm.add(getAction(ShowDistributeBoxAction.ACTION_ID));
-//		tbm.add(getAction(DistributeAction.getActionId(DistributeCommandRequest.HORIZONTAL)));
-//		tbm.add(getAction(DistributeAction.getActionId(DistributeCommandRequest.VERTICAL)));
 	}
 }

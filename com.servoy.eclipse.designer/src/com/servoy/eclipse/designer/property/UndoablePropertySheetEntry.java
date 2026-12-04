@@ -19,11 +19,11 @@ package com.servoy.eclipse.designer.property;
 import java.util.ArrayList;
 import java.util.Collection;
 
-import org.eclipse.gef.commands.Command;
-import org.eclipse.gef.commands.CommandStack;
-import org.eclipse.gef.commands.CommandStackListener;
-import org.eclipse.gef.commands.CompoundCommand;
-import org.eclipse.gef.commands.ForwardUndoCompoundCommand;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CommandStack;
+import com.servoy.eclipse.ui.commands.CommandStackListener;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
+import com.servoy.eclipse.ui.commands.ForwardUndoCompoundCommand;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.ui.views.properties.IPropertyDescriptor;
