@@ -104,6 +104,12 @@ public final class WpmTestAccess
 		InstallWebPackageHandler.environment = new InstallWebPackageHandler.InstallEnvironment();
 	}
 
+	/** selects the given index, without reading it */
+	public static void selectWebPackageIndex(String url)
+	{
+		GetAllInstalledPackages.selectWebPackageIndex(url);
+	}
+
 	/** selects the Servoy default index again, without reading it */
 	public static void resetSelectedWebPackageIndex()
 	{

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.sablo.specification.Package.IPackageReader;
@@ -55,6 +57,7 @@ import org.sablo.specification.WebServiceSpecProvider;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.designer.webpackage.endpoint.GetAllInstalledPackages;
+import com.servoy.eclipse.designer.webpackage.endpoint.WebPackageManagerEndpoint;
 import com.servoy.eclipse.designer.webpackage.endpoint.WpmTestAccess;
 import com.servoy.eclipse.designer.webpackage.tests.plainjunit.utils.PackageIndexServer;
 import com.servoy.eclipse.model.ServoyModelFinder;
@@ -347,5 +350,89 @@ class GetAllInstalledPackagesTest
 		long reads = server.requested().stream().filter("/index-cache"::equals).count();
 		assertAll(() -> assertEquals(1, reads), () -> assertEquals(List.of("grid"), names(first)), () -> assertEquals(List.of("grid"), names(second)),
 			() -> verify(model).addActiveProjectListener(service));
+	}
+
+	private GetAllInstalledPackages serviceFor(WebPackageManagerEndpoint endpoint)
+	{
+		GetAllInstalledPackages service = new GetAllInstalledPackages(endpoint)
+		{
+			@Override
+			protected IDeveloperServoyModel getDeveloperServoyModel()
+			{
+				return model;
+			}
+		};
+		services.add(service);
+		return service;
+	}
+
+	private static List<String> sentMethods(WebPackageManagerEndpoint endpoint)
+	{
+		ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+		verify(endpoint, Mockito.atLeast(0)).send(sent.capture());
+		return sent.getAllValues().stream().map(m -> new JSONObject(m).getString("method")).toList();
+	}
+
+	@Test
+	@DisplayName("with the page open the index is read again in the background; a changed index asks the page to refresh, an unchanged one does not")
+	void refreshWhenIndexChanges() throws Exception
+	{
+		String url = index("/index-refresh", pkg("grid", "Grid", "Web-Component", release("1.0.0", null)));
+		WebPackageManagerEndpoint endpoint = mock(WebPackageManagerEndpoint.class);
+		GetAllInstalledPackages service = serviceFor(endpoint);
+
+		service.setSelectedWebPackageIndex(url);
+		Job.getJobManager().join(null, null);
+		List<String> unchanged = sentMethods(endpoint);
+		index("/index-refresh", pkg("grid", "Grid", "Web-Component", release("1.0.0", null)), pkg("chart", "Chart", "Web-Component", release("1.0.0", null)));
+		JSONArray stillCached = service.setSelectedWebPackageIndex(url);
+		Job.getJobManager().join(null, null);
+		JSONArray reread = service.setSelectedWebPackageIndex(url);
+
+		assertAll(() -> assertEquals(List.of(), unchanged), () -> assertEquals(List.of("grid"), names(stillCached)),
+			() -> assertEquals(List.of(GetAllInstalledPackages.REFRESH_REMOTE_PACKAGES_METHOD), sentMethods(endpoint)),
+			() -> assertEquals(List.of("chart", "grid"), names(reread)));
+	}
+
+	@Test
+	@DisplayName("an index that is empty when it is read again in the background tells the page that there is no content")
+	void contentNotAvailable() throws Exception
+	{
+		String url = index("/index-emptied", pkg("grid", "Grid", "Web-Component", release("1.0.0", null)));
+		WebPackageManagerEndpoint endpoint = mock(WebPackageManagerEndpoint.class);
+		GetAllInstalledPackages service = serviceFor(endpoint);
+		service.setSelectedWebPackageIndex(url);
+		Job.getJobManager().join(null, null);
+		server.serve("/index-emptied", "[]");
+
+		service.setSelectedWebPackageIndex(url);
+		Job.getJobManager().join(null, null);
+
+		assertEquals(List.of(GetAllInstalledPackages.CONTENT_NOT_AVAILABLE_METHOD), sentMethods(endpoint));
+	}
+
+	@Test
+	@DisplayName("the package list of the selected index is also what the page gets when it asks for the installed packages")
+	void executeMethod() throws Exception
+	{
+		String url = index("/index-execute", pkg("grid", "Grid", "Web-Component", release("1.0.0", null)));
+		GetAllInstalledPackages service = service();
+		service.setSelectedWebPackageIndex(url);
+
+		assertAll(() -> assertEquals(List.of("grid"), names(service.executeMethod(new JSONObject()))),
+			() -> assertEquals(List.of("grid"), GetAllInstalledPackages.getRemotePackages().stream().map(p -> p.getString("name")).toList()));
+	}
+
+	@Test
+	@DisplayName("activating the import placeholder solution does not reload the package list")
+	void importPlaceholder() throws Exception
+	{
+		ServoyProject placeholder = solutionProject("import_placeholder", "", null);
+		WebPackageManagerEndpoint endpoint = mock(WebPackageManagerEndpoint.class);
+
+		serviceFor(endpoint).activeProjectChanged(placeholder);
+		Job.getJobManager().join(null, null);
+
+		verify(endpoint, never()).send(Mockito.anyString());
 	}
 }
