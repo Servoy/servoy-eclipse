@@ -37,6 +37,32 @@
 							<goal>test</goal>
 						</goals>
 					</execution>
+					<!-- SVY-21819: the new test rule, next to the old execution. Runs every *Test class outside the old
+					     plainjunit / integrationpde packages (a test in the package of the class it tests), on the host
+					     bundle's compiled classes instead of its signed jar. The old execution above is unchanged. -->
+					<execution>
+						<id>unit-tests</id>
+						<phase>test</phase>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<argLine>@{jacocoArgLine} -ea</argLine>
+							<includes>
+								<include>**/*Test.java</include>
+							</includes>
+							<excludes>
+								<exclude>**/plainjunit/**</exclude>
+								<exclude>**/integrationpde/**</exclude>
+							</excludes>
+							<classpathDependencyExcludes>
+								<classpathDependencyExclude>com.servoy:j2db_documentation</classpathDependencyExclude>
+							</classpathDependencyExcludes>
+							<additionalClasspathElements>
+								<additionalClasspathElement>${project.basedir}/../j2db_documentation/target/classes</additionalClasspathElement>
+							</additionalClasspathElements>
+						</configuration>
+					</execution>
 				</executions>
 				<configuration>
 					<!-- @{jacocoArgLine} is set by jacoco:prepare-agent (parent pom); it instruments
