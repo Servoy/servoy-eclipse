@@ -1,4 +1,4 @@
-package com.servoy.j2db.documentation.tests.plainjunit;
+package com.servoy.build.documentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,8 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.build.documentation.FunctionDocumentation;
-import com.servoy.build.documentation.ParameterDocumentation;
 import com.servoy.j2db.documentation.IFunctionDocumentation;
 
 class FunctionDocumentationTest
