@@ -73,6 +73,18 @@ public class KeyPressedHandler implements IServerService
 		return false;
 	}
 
+	/** whether the chromium browser is used, which handles every key through the key bindings; a seam so that a plain unit test needs no preferences */
+	protected boolean useChromiumBrowser()
+	{
+		return new DesignerPreferences().useChromiumBrowser();
+	}
+
+	/** runs the action later in the UI thread; a seam so that the handler can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
 	/**
 	 * @param methodName
 	 * @param args
@@ -85,7 +97,7 @@ public class KeyPressedHandler implements IServerService
 		boolean isAlt = args.optBoolean("alt");
 		boolean isMeta = args.optBoolean("meta");
 		// if default browser do not handle all actions, eclipse should do that; for chromium handle everything
-		if (new DesignerPreferences().useChromiumBrowser())
+		if (useChromiumBrowser())
 		{
 			IBindingService bindingService = editorPart.getSite().getService(IBindingService.class);
 			int modifier = 0;
@@ -137,7 +149,7 @@ public class KeyPressedHandler implements IServerService
 			switch (keyCode)
 			{
 				case 46 : // delete
-					Display.getDefault().asyncExec(new Runnable()
+					runInUIThread(new Runnable()
 					{
 						public void run()
 						{
@@ -171,7 +183,7 @@ public class KeyPressedHandler implements IServerService
 				case 83 : // s
 					if ((isCtrl && isShift) || (isMeta && isShift)) // ctrl+shift+s (save all)
 					{
-						Display.getDefault().asyncExec(new Runnable()
+						runInUIThread(new Runnable()
 						{
 							public void run()
 							{
@@ -182,7 +194,7 @@ public class KeyPressedHandler implements IServerService
 					}
 					else if (isCtrl || isMeta)
 					{
-						Display.getDefault().asyncExec(new Runnable()
+						runInUIThread(new Runnable()
 						{
 							public void run()
 							{
@@ -196,7 +208,7 @@ public class KeyPressedHandler implements IServerService
 				case 90 : // z
 					if (isCtrl && isShift)
 					{
-						Display.getDefault().asyncExec(new Runnable()
+						runInUIThread(new Runnable()
 						{
 							public void run()
 							{
@@ -206,7 +218,7 @@ public class KeyPressedHandler implements IServerService
 					}
 					break;
 				case 115 : //f4
-					Display.getDefault().asyncExec(new Runnable()
+					runInUIThread(new Runnable()
 					{
 						public void run()
 						{

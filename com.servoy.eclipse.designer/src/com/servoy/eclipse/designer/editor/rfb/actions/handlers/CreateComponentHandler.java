@@ -98,6 +98,76 @@ public class CreateComponentHandler implements IServerService
 		this.selectionProvider = selectionProvider;
 	}
 
+	/** asks the user which component of the specs the menu is for, returns null when cancelled; a seam so that a plain unit test needs no dialog */
+	protected WebObjectSpecification selectMenuSpec(List<WebObjectSpecification> specs)
+	{
+		TreeSelectDialog dialog = new TreeSelectDialog(editorPart.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
+			FlatTreeContentProvider.INSTANCE, new LabelProvider()
+			{
+				@Override
+				public String getText(Object element)
+				{
+					String displayName = ((WebObjectSpecification)element).getDisplayName();
+					if (Utils.stringIsEmpty(displayName))
+					{
+						displayName = ((WebObjectSpecification)element).getName();
+						int index = displayName.indexOf("-");
+						if (index != -1)
+						{
+							displayName = displayName.substring(index + 1);
+						}
+					}
+					return displayName + " [" + ((WebObjectSpecification)element).getPackageName() + "]";
+				}
+			}, null, null, SWT.NONE, "Select JSMenu compatible component", specs.toArray(new WebObjectSpecification[0]),
+			null, false, "SpecDialog", null, false);
+		if (dialog.open() == Window.CANCEL)
+		{
+			return null;
+		}
+		return (WebObjectSpecification)((StructuredSelection)dialog.getSelection()).getFirstElement();
+	}
+
+	/** runs the add container command of the editor for the named kind of element; a seam so that a plain unit test needs no workbench */
+	protected void executeAddContainerCommand(String name)
+	{
+		IHandlerService handlerService = PlatformUI.getWorkbench().getService(IHandlerService.class);
+		Command command = (PlatformUI.getWorkbench().getService(ICommandService.class)).getCommand(AddContainerCommand.COMMAND_ID);
+		ExecutionEvent executionEvent = null;
+		try
+		{
+			if ("*".equals(name) || "component".equals(name))
+			{
+				final Event trigger = new Event();
+				executionEvent = handlerService.createExecutionEvent(command, trigger);
+			}
+			else if ("template".equals(name))
+			{
+
+				Map<String, String> parameters = new HashMap<>();
+				parameters.put("com.servoy.eclipse.designer.editor.rfb.menu.add.template", "*");
+				executionEvent = new ExecutionEvent(command, parameters, new Event(), null);
+			}
+			command.executeWithChecks(executionEvent);
+		}
+		catch (ExecutionException | NotDefinedException | NotEnabledException | NotHandledException e)
+		{
+			Debug.log(e);
+		}
+	}
+
+	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
+	/** the editing solution of the active project; a seam so that a plain unit test avoids the static model lookup */
+	protected FlattenedSolution getActiveEditingFlattenedSolution()
+	{
+		return ServoyModelFinder.getServoyModel().getActiveProject().getEditingFlattenedSolution();
+	}
+
 	public Object executeMethod(String methodName, final JSONObject args)
 	{
 		CreateComponentOptions options = CreateComponentOptions.fromJson(args);
@@ -123,31 +193,11 @@ public class CreateComponentHandler implements IServerService
 					specs.add(webComponentSpec);
 				}
 			}
-			TreeSelectDialog dialog = new TreeSelectDialog(editorPart.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
-				FlatTreeContentProvider.INSTANCE, new LabelProvider()
-				{
-					@Override
-					public String getText(Object element)
-					{
-						String displayName = ((WebObjectSpecification)element).getDisplayName();
-						if (Utils.stringIsEmpty(displayName))
-						{
-							displayName = ((WebObjectSpecification)element).getName();
-							int index = displayName.indexOf("-");
-							if (index != -1)
-							{
-								displayName = displayName.substring(index + 1);
-							}
-						}
-						return displayName + " [" + ((WebObjectSpecification)element).getPackageName() + "]";
-					}
-				}, null, null, SWT.NONE, "Select JSMenu compatible component", specs.toArray(new WebObjectSpecification[0]),
-				null, false, "SpecDialog", null, false);
-			if (dialog.open() == Window.CANCEL)
+			WebObjectSpecification spec = selectMenuSpec(specs);
+			if (spec == null)
 			{
 				return null;
 			}
-			WebObjectSpecification spec = (WebObjectSpecification)((StructuredSelection)dialog.getSelection()).getFirstElement();
 			menuName[0] = options.getName().split("servoymenu-")[1];
 			options.setName(spec.getName());
 			options.setPackageName(spec.getPackageName());
@@ -155,34 +205,11 @@ public class CreateComponentHandler implements IServerService
 		}
 		if (options.getName() != null && ("component".equals(options.getName()) || "template".equals(options.getName()) || "*".equals(options.getName())))
 		{
-			String name = options.getName();
-			IHandlerService handlerService = PlatformUI.getWorkbench().getService(IHandlerService.class);
-			Command command = (PlatformUI.getWorkbench().getService(ICommandService.class)).getCommand(AddContainerCommand.COMMAND_ID);
-			ExecutionEvent executionEvent = null;
-			try
-			{
-				if ("*".equals(name) || "component".equals(name))
-				{
-					final Event trigger = new Event();
-					executionEvent = handlerService.createExecutionEvent(command, trigger);
-				}
-				else if ("template".equals(name))
-				{
-
-					Map<String, String> parameters = new HashMap<>();
-					parameters.put("com.servoy.eclipse.designer.editor.rfb.menu.add.template", "*");
-					executionEvent = new ExecutionEvent(command, parameters, new Event(), null);
-				}
-				command.executeWithChecks(executionEvent);
-			}
-			catch (ExecutionException | NotDefinedException | NotEnabledException | NotHandledException e)
-			{
-				Debug.log(e);
-			}
+			executeAddContainerCommand(options.getName());
 			return null;
 		}
 
-		Display.getDefault().asyncExec(new Runnable()
+		runInUIThread(new Runnable()
 		{
 			public void run()
 			{
@@ -191,7 +218,7 @@ public class CreateComponentHandler implements IServerService
 				if (menuName[0] != null)
 				{
 					WebComponent webComponent = (WebComponent)((PersistContext)newSelection[0].getFirstElement()).getPersist();
-					FlattenedSolution flattenedSolution = ServoyModelFinder.getServoyModel().getActiveProject().getEditingFlattenedSolution();
+					FlattenedSolution flattenedSolution = getActiveEditingFlattenedSolution();
 					Menu menu = flattenedSolution.getMenu(menuName[0]);
 					if (menu != null)
 					{
