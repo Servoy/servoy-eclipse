@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
-package com.servoy.eclipse.cypress.integrationpde;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
-import com.servoy.eclipse.cypress.services.FormSpecGenerator;
 import com.servoy.eclipse.model.nature.ServoyProject;
 
 /**

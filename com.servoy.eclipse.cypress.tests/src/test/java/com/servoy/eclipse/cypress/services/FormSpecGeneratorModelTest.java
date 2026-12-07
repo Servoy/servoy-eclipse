@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,8 +13,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.services.FormSpecGenerator;
-import com.servoy.eclipse.cypress.services.FormSpecModel;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Element;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Kind;
 

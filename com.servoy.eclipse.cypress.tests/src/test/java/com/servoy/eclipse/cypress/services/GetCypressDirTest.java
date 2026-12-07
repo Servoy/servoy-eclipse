@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.eclipse.cypress.services.FormSpecRunner;
 
 class GetCypressDirTest {
 	private FormSpecRunner runner;

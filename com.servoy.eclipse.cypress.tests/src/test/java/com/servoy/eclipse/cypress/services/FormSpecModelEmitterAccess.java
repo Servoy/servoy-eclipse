@@ -1,10 +1,9 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
 
-import com.servoy.eclipse.cypress.services.FormSpecModel;
 
 /**
  * Reflection bridge to the package-private {@code FormSpecModelEmitter}. The tests live in a different package than the emitter, so the

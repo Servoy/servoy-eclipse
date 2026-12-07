@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,7 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.servoy.eclipse.cypress.services.CypressTypeScriptScaffold;
 
 /**
  * SVY-21802: covers {@link CypressTypeScriptScaffold#ensureTypeScriptSupport(Path)}. Acceptance criteria: a clean scripts folder gets a tsconfig.json

@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,7 +20,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.eclipse.cypress.services.FormSpecModel;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Effect;
 import com.servoy.eclipse.cypress.services.FormSpecModel.EffectKind;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Element;
@@ -35,7 +34,7 @@ class FormSpecModelEmitterTest
 	private static final String OVERLAY = "    cy.get('.svy-error, .error-overlay').should('not.exist');";
 	private static final String FOOTER = "});\n";
 	private static final String OFF_FORM_PREFIX = "    // OFF-FORM (not asserted): ";
-	private static final String OUTER = "com.servoy.eclipse.cypress.plainjunit.services.FormSpecModelEmitterTest";
+	private static final String OUTER = "com.servoy.eclipse.cypress.services.FormSpecModelEmitterTest";
 
 	// ------------------------------------------------------------ helpers
 

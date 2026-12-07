@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -8,7 +8,6 @@ import java.lang.reflect.Method;
 
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.services.FormSpecRunner;
 
 public class FormSpecRunnerShutdownTest {
 	@Test

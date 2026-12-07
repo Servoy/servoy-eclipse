@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
-package com.servoy.eclipse.cypress.integrationpde;
+package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.servoy.eclipse.core.tests.integration.utils.DialogExpectation;
 import com.servoy.eclipse.core.tests.integration.utils.DialogGuardRule;
 import com.servoy.eclipse.core.tests.integration.utils.TestDialogInterceptor;
-import com.servoy.eclipse.cypress.actions.RunCypressFormTestHandler;
 
 /**
  * Integration tests for {@link RunCypressFormTestHandler} paths that need a real SWT {@link Display}.

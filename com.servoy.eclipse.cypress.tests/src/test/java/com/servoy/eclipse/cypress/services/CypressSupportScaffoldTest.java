@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.servoy.eclipse.cypress.services.CypressSupportScaffold;
 
 /**
  * SVY-21619: covers {@link CypressSupportScaffold#ensureMeasurementSupport(Path)} and the generated command JS. Acceptance criteria:

@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.servoy.eclipse.cypress.Activator;
-import com.servoy.eclipse.cypress.services.CypressToolchain;
 import com.servoy.eclipse.cypress.services.CypressToolchain.NodeTools;
 
 /**

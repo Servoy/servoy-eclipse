@@ -1,4 +1,4 @@
-package com.servoy.eclipse.cypress.plainjunit.services;
+package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +12,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.servoy.eclipse.cypress.services.CypressSupportScaffold;
 
 /**
  * SVY-21802: covers {@link CypressSupportScaffold#ensureTypeDeclarations(Path)}: the ambient declarations of login, measureAtViewport and
