@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.resourceprovider.plainjunit;
+package com.servoy.eclipse.ngclient.startup.resourceprovider;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -48,7 +48,6 @@ import org.sablo.specification.WebServiceSpecProvider;
 import org.sablo.websocket.IWebsocketSessionFactory;
 import org.sablo.websocket.WebsocketSessionManager;
 
-import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 import com.servoy.j2db.server.ngclient.DefaultComponentPropertiesProvider;
 import com.servoy.j2db.server.ngclient.WebsocketSessionFactory;
 import com.servoy.j2db.server.ngclient.less.LessCompiler;

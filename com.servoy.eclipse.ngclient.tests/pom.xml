@@ -13,7 +13,8 @@
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
-			<!-- plainjunit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime -->
+			<!-- Unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime: every *Test class
+			     of the module, in the package of the class it tests (SVY-21819). -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
@@ -28,7 +29,7 @@
 				<executions>
 					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
 					<execution>
-						<id>plainjunit-tests</id>
+						<id>unit-tests</id>
 						<phase>test</phase>
 						<goals>
 							<goal>test</goal>
@@ -41,10 +42,21 @@
 					     Late @{...} evaluation is required: a ${jacocoArgLine} reference is resolved when the
 					     pom is loaded, before prepare-agent runs, so the fork got the empty default and no
 					     jacoco.exec was ever written. -->
-					<argLine>@{jacocoArgLine}</argLine>
+					<argLine>@{jacocoArgLine} -ea</argLine>
 					<includes>
-						<include>**/plainjunit/**/*.java</include>
+						<include>**/*Test.java</include>
 					</includes>
+					<!-- Test against the host bundle's compiled classes, not its signed jar: a test class in a production
+					     package is unsigned, and the JVM refuses to mix it with the signed classes of that package
+					     ("signer information does not match"). Tycho adds the host as com.servoy:... in a reactor build and
+					     as p2.eclipse.plugin:... when this module is built on its own: exclude both. -->
+					<classpathDependencyExcludes>
+						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.ngclient</classpathDependencyExclude>
+						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.ngclient</classpathDependencyExclude>
+					</classpathDependencyExcludes>
+					<additionalClasspathElements>
+						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.ngclient/target/classes</additionalClasspathElement>
+					</additionalClasspathElements>
 				</configuration>
 			</plugin>
 			<!-- tycho-surefire always starts an OSGi runtime; it is only used by the integration profile -->

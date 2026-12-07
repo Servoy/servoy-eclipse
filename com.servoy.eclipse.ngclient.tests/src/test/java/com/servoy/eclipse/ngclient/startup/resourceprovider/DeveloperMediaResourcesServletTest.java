@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.resourceprovider.plainjunit;
+package com.servoy.eclipse.ngclient.startup.resourceprovider;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
-import com.servoy.eclipse.ngclient.startup.resourceprovider.DeveloperMediaResourcesServlet;
 import com.servoy.j2db.IApplication;
 import com.servoy.j2db.IDebugClientHandler;
 import com.servoy.j2db.IDebugNGClient;

@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.resourceprovider.plainjunit;
+package com.servoy.eclipse.ngclient.startup.resourceprovider;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,8 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.osgi.framework.Bundle;
 
-import com.servoy.eclipse.ngclient.startup.resourceprovider.ComponentResourcesExporter;
-import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 
 class ComponentResourcesExporterTest
 {

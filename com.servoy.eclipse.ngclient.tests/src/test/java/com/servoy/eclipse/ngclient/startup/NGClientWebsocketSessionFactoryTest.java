@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.plainjunit;
+package com.servoy.eclipse.ngclient.startup;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.sablo.websocket.IWebsocketSessionFactory;
 
-import com.servoy.eclipse.ngclient.startup.NGClientWebsocketSessionFactory;
 import com.servoy.eclipse.ngclient.startup.NGClientWebsocketSessionFactory.ClientKind;
 import com.servoy.j2db.server.ngclient.NGClientWebsocketSession;
 
