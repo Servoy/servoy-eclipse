@@ -71,8 +71,8 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 		this.config = config;
 	}
 
-	@Override
-	protected IPersist[] placeElements(Point location) throws RepositoryException
+	/** asks the active form editor, if there is one, to render the ghosts again; a seam so that a plain unit test needs no workbench */
+	protected void renderGhosts()
 	{
 		if (PlatformUI.getWorkbench().getActiveWorkbenchWindow() != null && PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage() != null &&
 			PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor() instanceof BaseVisualFormEditor)
@@ -80,6 +80,19 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 			BaseVisualFormEditor editor = (BaseVisualFormEditor)PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor();
 			editor.setRenderGhosts(true);
 		}
+	}
+
+	/** puts the relation of the fields on the portal; a seam so that a plain unit test needs no property source */
+	protected void setPortalRelation(ISupportChilds portal, String relationName)
+	{
+		PersistPropertySource.createPersistPropertySource(portal, formContext, false).setPersistPropertyValue(
+			StaticContentSpecLoader.PROPERTY_RELATIONNAME.getPropertyName(), relationName);
+	}
+
+	@Override
+	protected IPersist[] placeElements(Point location) throws RepositoryException
+	{
+		renderGhosts();
 		if (parent instanceof ISupportFormElements)
 		{
 			List<Pair<IDataProvider, Object>> lst = null;
@@ -122,8 +135,7 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 				if (same && relationName != null)
 				{
 					// don't set the relation name directly, use PersistPropertySource in case the portal is from a superform.
-					PersistPropertySource.createPersistPropertySource(parent, formContext, false).setPersistPropertyValue(
-						StaticContentSpecLoader.PROPERTY_RELATIONNAME.getPropertyName(), relationName);
+					setPortalRelation(parent, relationName);
 				}
 			}
 			return elements;
