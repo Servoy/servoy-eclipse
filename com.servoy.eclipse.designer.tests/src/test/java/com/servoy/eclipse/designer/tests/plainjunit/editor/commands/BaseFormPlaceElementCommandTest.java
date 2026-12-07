@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -214,5 +215,78 @@ class BaseFormPlaceElementCommandTest
 			() -> assertSame(button, BaseFormPlaceElementCommand.findDeletedPersist(new Object[] { compound }, button.getUUID())),
 			() -> assertNull(BaseFormPlaceElementCommand.findDeletedPersist(new Object[] { delete }, UUID.randomUUID())),
 			() -> assertNull(BaseFormPlaceElementCommand.findDeletedPersist(new Object[0], button.getUUID())));
+	}
+
+	private FormPlaceElementCommand placeUndoable(Object object, Object requestType, Point location, List<IPersist> deleted)
+	{
+		return new FormPlaceElementCommand(null, form, object, requestType, null, null, location, null, form)
+		{
+			@Override
+			protected void deleteObject(IPersist persist) throws com.servoy.j2db.persistence.RepositoryException
+			{
+				deleted.add(persist);
+			}
+		};
+	}
+
+	@Test
+	@DisplayName("undo deletes the placed elements, tells the model, and the command can no longer be undone")
+	void undoDeletesPlacedElements()
+	{
+		List<IPersist> deleted = new java.util.ArrayList<>();
+		FormPlaceElementCommand command = placeUndoable("Name:", VisualFormEditor.REQ_PLACE_LABEL, new Point(1, 2), deleted);
+		command.execute();
+		Object placed = command.getModels()[0];
+
+		command.undo();
+
+		assertAll(() -> assertEquals(List.of(placed), deleted), () -> assertFalse(command.canUndo()), () -> assertNull(command.getModels()));
+		verify(model, org.mockito.Mockito.times(2)).firePersistsChanged(anyBoolean(), any());
+	}
+
+	@Test
+	@DisplayName("a dragged script method becomes a button that runs the method")
+	void pasteScriptMethodAsButton() throws Exception
+	{
+		com.servoy.j2db.persistence.ScriptMethod method = form.createNewScriptMethod(VALIDATOR, "doIt");
+		PersistDragData dragged = new PersistDragData("sol", method.getUUID(), IRepository.METHODS, 0, 0, 0);
+		FormPlaceElementCommand command = place(new Object[] { dragged }, "paste", new Point(5, 6), null);
+
+		command.execute();
+
+		GraphicalComponent button = (GraphicalComponent)command.getModels()[0];
+		assertAll(() -> assertEquals("place method button", command.getLabel()), () -> assertEquals("doIt", button.getText()),
+			() -> assertEquals(method.getUUID().toString(), button.getOnActionMethodID()), () -> assertEquals(new java.awt.Point(5, 6), button.getLocation()));
+	}
+
+	@Test
+	@DisplayName("several pasted components keep their distance to each other and the top left one goes to the drop location")
+	void pasteSeveralKeepsRelativePositions() throws Exception
+	{
+		WebComponent second = form.createNewWebComponent("b2", DesignerTestSolution.BUTTON);
+		second.setLocation(new java.awt.Point(50, 90));
+		second.setSize(new Dimension(80, 20));
+		Object[] dragged = { new PersistDragData("sol", button.getUUID(), IRepository.ELEMENTS, 80, 20, 0),
+			new PersistDragData("sol", second.getUUID(), IRepository.ELEMENTS, 80, 20, 0) };
+		FormPlaceElementCommand command = place(dragged, "paste", new Point(100, 200), null);
+
+		command.execute();
+
+		WebComponent first = (WebComponent)command.getModels()[0];
+		WebComponent copy = (WebComponent)command.getModels()[1];
+		assertAll(() -> assertEquals(2, command.getModels().length), () -> assertEquals(new java.awt.Point(100, 200), first.getLocation()),
+			() -> assertEquals(new java.awt.Point(130, 260), copy.getLocation()));
+	}
+
+	@Test
+	@DisplayName("a dragged template that is not found places nothing")
+	void templateNotFound()
+	{
+		PersistDragData dragged = new PersistDragData("sol", UUID.randomUUID(), IRepository.TEMPLATES, 0, 0, 0);
+		FormPlaceElementCommand command = place(new Object[] { dragged }, "paste", new Point(0, 0), null);
+
+		command.execute();
+
+		assertAll(() -> assertEquals(0, command.getModels() == null ? 0 : command.getModels().length), () -> assertFalse(command.canUndo()));
 	}
 }

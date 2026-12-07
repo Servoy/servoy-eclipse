@@ -791,6 +791,12 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 		return null;
 	}
 
+	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
+	protected void deleteObject(IPersist persist) throws RepositoryException
+	{
+		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
+	}
+
 	@Override
 	public boolean canUndo()
 	{
@@ -821,7 +827,7 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 		{
 			for (IPersist del : toDelete)
 			{
-				((IDeveloperRepository)del.getRootObject().getRepository()).deleteObject(del);
+				deleteObject(del);
 			}
 			ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, toDelete);
 		}
