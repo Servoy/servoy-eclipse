@@ -80,8 +80,14 @@ public class FormOutlineContentProvider implements ITreeContentProvider
 	public FormOutlineContentProvider(Form form)
 	{
 		this.form = form;
+		displayType = readDisplayType();
+	}
+
+	/** reads whether the outline shows the elements grouped by type from the preferences; protected so that a plain unit test needs no Eclipse platform */
+	protected boolean readDisplayType()
+	{
 		IEclipsePreferences preferences = new InstanceScope().getNode("com.servoy.eclipse.designer");
-		displayType = preferences.getBoolean("OutlineViewMode", false);
+		return preferences.getBoolean("OutlineViewMode", false);
 	}
 
 	public Object[] getChildren(Object parentElement)
@@ -166,7 +172,8 @@ public class FormOutlineContentProvider implements ITreeContentProvider
 		return null;
 	}
 
-	private boolean isHideInheritedElements()
+	/** whether the active form editor hides the inherited elements; protected so that a plain unit test needs no workbench */
+	protected boolean isHideInheritedElements()
 	{
 		if (DesignerUtil.getActiveEditor() != null && DesignerUtil.getActiveEditor().getGraphicaleditor() != null)
 		{

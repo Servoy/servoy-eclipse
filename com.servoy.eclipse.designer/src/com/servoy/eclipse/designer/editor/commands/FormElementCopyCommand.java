@@ -118,6 +118,15 @@ public class FormElementCopyCommand extends Command
 			}
 		}
 
+		setClipboard(dragDatas, sb == null ? null : sb.toString());
+	}
+
+	/**
+	 * Puts the drag data of the elements and their text on the clipboard; nothing is put when there is neither. A seam so that a plain unit test
+	 * needs no display and no clipboard.
+	 */
+	protected void setClipboard(List<IDragData> dragDatas, String text)
+	{
 		List<Object> data = new ArrayList<Object>();
 		List<Transfer> transfers = new ArrayList<Transfer>();
 
@@ -127,9 +136,9 @@ public class FormElementCopyCommand extends Command
 			transfers.add(FormElementTransfer.getInstance());
 		}
 
-		if (sb != null)
+		if (text != null)
 		{
-			data.add(sb.toString());
+			data.add(text);
 			transfers.add(TextTransfer.getInstance());
 		}
 
