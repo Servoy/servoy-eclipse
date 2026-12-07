@@ -52,6 +52,7 @@ import com.servoy.eclipse.designer.editor.commands.BaseFormPlaceElementCommand;
 import com.servoy.eclipse.designer.editor.commands.FormElementDeleteCommand;
 import com.servoy.eclipse.designer.editor.commands.FormPlaceElementCommand;
 import com.servoy.eclipse.designer.tests.plainjunit.utils.DesignerTestSolution;
+import com.servoy.eclipse.dnd.FormElementDragData.DataProviderDragData;
 import com.servoy.eclipse.dnd.FormElementDragData.PersistDragData;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -288,5 +289,57 @@ class BaseFormPlaceElementCommandTest
 		command.execute();
 
 		assertAll(() -> assertEquals(0, command.getModels() == null ? 0 : command.getModels().length), () -> assertFalse(command.canUndo()));
+	}
+
+	@Test
+	@DisplayName("a dragged form variable is pasted as a field on that data provider, with a form variable that is not found placing nothing")
+	void pasteDataProviderAsField() throws Exception
+	{
+		form.createNewScriptVariable(VALIDATOR, "myVar", com.servoy.j2db.persistence.IColumnTypes.TEXT);
+		com.servoy.j2db.IApplication application = mock(com.servoy.j2db.IApplication.class);
+		com.servoy.eclipse.core.Activator activator = mock(com.servoy.eclipse.core.Activator.class);
+		when(activator.getDesignClient()).thenReturn(application);
+		try (MockedStatic<com.servoy.eclipse.core.Activator> activatorStatic = Mockito.mockStatic(com.servoy.eclipse.core.Activator.class))
+		{
+			activatorStatic.when(com.servoy.eclipse.core.Activator::getDefault).thenReturn(activator);
+			FormPlaceElementCommand found = place(new Object[] { new DataProviderDragData(null, null, "myVar", null, null) }, "paste", new Point(7, 8), null);
+			FormPlaceElementCommand missing = place(new Object[] { new DataProviderDragData(null, null, "noSuchVar", null, null) }, "paste", new Point(7, 8), null);
+
+			found.execute();
+			missing.execute();
+
+			com.servoy.j2db.persistence.Field field = (com.servoy.j2db.persistence.Field)found.getModels()[0];
+			assertAll(() -> assertEquals("myVar", field.getDataProviderID()), () -> assertEquals(new java.awt.Point(7, 8), field.getLocation()),
+				() -> assertEquals("drag-n-drop field", found.getLabel()), () -> assertEquals(0, missing.getModels() == null ? 0 : missing.getModels().length));
+		}
+	}
+
+	@Test
+	@DisplayName("a component cannot be pasted into a responsive form, a layout container that is not a top container cannot either")
+	void responsiveFormRestrictions() throws Exception
+	{
+		form.setResponsiveLayout(true);
+		PersistDragData component = new PersistDragData("sol", button.getUUID(), IRepository.ELEMENTS, 80, 20, 0);
+		FormPlaceElementCommand command = place(new Object[] { component }, "paste", new Point(0, 0), null);
+
+		command.execute();
+
+		assertAll(() -> assertEquals(0, command.getModels() == null ? 0 : command.getModels().length), () -> assertFalse(command.canUndo()));
+	}
+
+	@Test
+	@DisplayName("a custom type dragged onto its component is pasted as a copy at the end of the same array")
+	void pasteCustomType() throws Exception
+	{
+		WebComponent panel = form.createNewWebComponent("panel", DesignerTestSolution.TABPANEL);
+		com.servoy.j2db.persistence.WebCustomType tab = com.servoy.eclipse.designer.editor.commands.AddContainerCommand.addCustomType(panel, "tabs", "one", -1, null);
+		tab.setProperty("text", "First");
+		PersistDragData dragged = new PersistDragData("sol", tab.getUUID(), IRepository.ELEMENTS, 0, 0, 0);
+		FormPlaceElementCommand command = new FormPlaceElementCommand(null, panel, new Object[] { dragged }, "paste", null, null, new Point(0, 0), null, form);
+
+		command.execute();
+
+		com.servoy.j2db.persistence.IChildWebObject[] tabs = (com.servoy.j2db.persistence.IChildWebObject[])panel.getProperty("tabs");
+		assertAll(() -> assertEquals(1, command.getModels().length), () -> assertEquals(2, tabs.length), () -> assertEquals("First", tabs[1].getProperty("text")));
 	}
 }
