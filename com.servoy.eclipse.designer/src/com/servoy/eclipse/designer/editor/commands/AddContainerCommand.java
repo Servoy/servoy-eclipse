@@ -438,7 +438,11 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return null;
 	}
 
-	private LayoutContainer addLayoutComponent(PersistContext parentPersist, String specName, String packageName, JSONObject configJson, int index)
+	/**
+	 * Adds a layout container of the given spec to the (override of the) parent and applies the config: attributes, a spec name and children (layouts
+	 * and components). Public and static so that it can be tested without an editor; it does not use the state of the command.
+	 */
+	public static LayoutContainer addLayoutComponent(PersistContext parentPersist, String specName, String packageName, JSONObject configJson, int index)
 	{
 		LayoutContainer container;
 		try
