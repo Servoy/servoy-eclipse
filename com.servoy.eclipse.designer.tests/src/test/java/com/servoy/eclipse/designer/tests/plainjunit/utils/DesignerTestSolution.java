@@ -192,7 +192,8 @@ public final class DesignerTestSolution
 
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
 		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
-		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n";
+		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n" + "\n" + "Name: row/row.spec\n" +
+		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n";
 
 	/**
 	 * the table of bootstrapcomponents, trimmed: two properties the designer shows in its "autoshow" wizard (columns and the foundset) and a
@@ -205,6 +206,17 @@ public final class DesignerTestSolution
 		"    \"columns\": { \"type\": \"column[]\", \"droppable\": true, \"tags\": { \"wizard\": \"autoshow\" } },\n" +
 		"    \"foundset\": { \"type\": \"foundset\", \"tags\": { \"wizard\": \"autoshow\" } },\n" + "    \"visible\": \"visible\"\n" + "  },\n" +
 		"  \"handlers\": {},\n" + "  \"api\": {},\n" + "  \"types\": { \"column\": { \"headerText\": \"tagstring\" } }\n" + "}";
+
+	/** the package name the in memory reader gives to the test specs, and the names of the two layout specs in it */
+	public static final String PACKAGE = "inmem";
+	public static final String ROW = "row";
+	public static final String COLUMN = "column";
+
+	private static final String ROW_SPEC = "{\n" + "  \"name\": \"row\",\n" + "  \"displayName\": \"Row\",\n" + "  \"topContainer\": true,\n" +
+		"  \"contains\": [\"column\"],\n" + "  \"model\": {}\n" + "}";
+
+	private static final String COLUMN_SPEC = "{\n" + "  \"name\": \"column\",\n" + "  \"displayName\": \"Column\",\n" + "  \"contains\": [\"row\", \"*\"],\n" +
+		"  \"model\": {}\n" + "}";
 
 	/** a list with exactly one property the designer shows in its "autoshow" wizard */
 	public static final String LIST = "test-list";
@@ -253,6 +265,8 @@ public final class DesignerTestSolution
 		files.put("button/button.spec", BUTTON_SPEC);
 		files.put("table/table.spec", TABLE_SPEC);
 		files.put("list/list.spec", LIST_SPEC);
+		files.put("row/row.spec", ROW_SPEC);
+		files.put("column/column.spec", COLUMN_SPEC);
 		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
 	}
 
