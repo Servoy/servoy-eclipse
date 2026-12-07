@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
-package com.servoy.eclipse.jsunit.tests.plainjunit.runner;
+package com.servoy.eclipse.jsunit.runner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,7 +35,6 @@ import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.jsunit.runner.JSUnitCoverageWriter;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IRootObject;
