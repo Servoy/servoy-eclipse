@@ -57,10 +57,28 @@ public class DuplicateGhostsHandler implements IServerService
 		this.selectionProvider = selectionProvider;
 	}
 
+	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
+	/** tells the developer model that the persists changed; a seam so that a plain unit test avoids the static model lookup */
+	protected void firePersistsChanged(List<IPersist> persists)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, persists);
+	}
+
+	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
+	protected void deleteObject(IPersist persist) throws RepositoryException
+	{
+		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
+	}
+
 	@Override
 	public Object executeMethod(String methodName, final JSONObject args)
 	{
-		Display.getDefault().asyncExec(() -> {
+		runInUIThread(() -> {
 			editorPart.getCommandStack().execute(new BaseRestorableCommand("duplicateGhosts")
 			{
 				private final List<IPersist> createdPersists = new ArrayList<>();
@@ -117,7 +135,7 @@ public class DuplicateGhostsHandler implements IServerService
 						{
 							List<IPersist> changed = new ArrayList<>(createdPersists);
 							changed.add(parentPersist);
-							ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, changed);
+							firePersistsChanged(changed);
 
 							selectionProvider.setSelection(new StructuredSelection(
 								createdPersists.stream()
@@ -138,11 +156,11 @@ public class DuplicateGhostsHandler implements IServerService
 					{
 						for (IPersist persist : createdPersists)
 						{
-							((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
+							deleteObject(persist);
 						}
 						if (!createdPersists.isEmpty())
 						{
-							ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, createdPersists);
+							firePersistsChanged(createdPersists);
 						}
 					}
 					catch (RepositoryException e)
