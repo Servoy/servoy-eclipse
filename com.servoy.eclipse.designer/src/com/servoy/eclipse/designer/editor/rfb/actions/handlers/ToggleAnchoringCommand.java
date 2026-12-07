@@ -66,12 +66,17 @@ public class ToggleAnchoringCommand extends AbstractEditorAndOutlineActionDelega
 				{
 					anchoring = anchoring + anchorConstant;
 				}
-				cc.add(new SetPropertyCommand("anchor", PersistPropertySource.createPersistPropertySource(comp, false),
-					StaticContentSpecLoader.PROPERTY_ANCHORS.getPropertyName(), Integer.valueOf(anchoring)));
+				cc.add(createSetPropertyCommand("anchor", comp, StaticContentSpecLoader.PROPERTY_ANCHORS.getPropertyName(), Integer.valueOf(anchoring)));
 			}
 			return cc;
 		}
 		return super.createCommand();
+	}
+
+	/** creates the command that sets a property of the component; a seam so that a plain unit test needs no property source */
+	protected Command createSetPropertyCommand(String label, BaseComponent comp, String propertyName, Object value)
+	{
+		return new SetPropertyCommand(label, PersistPropertySource.createPersistPropertySource(comp, false), propertyName, value);
 	}
 
 	public static class ToggleAnchoringTop extends ToggleAnchoringCommand

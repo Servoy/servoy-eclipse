@@ -69,14 +69,19 @@ public class SameSizeCommand extends AbstractEditorAndOutlineActionDelegateHandl
 				else
 				{
 					Dimension oldSize = comp.getSize();
-					cc.add(new SetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(comp, false),
-						StaticContentSpecLoader.PROPERTY_SIZE.getPropertyName(),
+					cc.add(createSetPropertyCommand("resize", comp, StaticContentSpecLoader.PROPERTY_SIZE.getPropertyName(),
 						new Dimension(sameWidth ? size.width : oldSize.width, sameWidth ? oldSize.height : size.height)));
 				}
 			}
 			return cc;
 		}
 		return super.createCommand();
+	}
+
+	/** creates the command that sets a property of the component; a seam so that a plain unit test needs no property source */
+	protected Command createSetPropertyCommand(String label, BaseComponent comp, String propertyName, Object value)
+	{
+		return new SetPropertyCommand(label, PersistPropertySource.createPersistPropertySource(comp, false), propertyName, value);
 	}
 
 	public static class Width extends SameSizeCommand
