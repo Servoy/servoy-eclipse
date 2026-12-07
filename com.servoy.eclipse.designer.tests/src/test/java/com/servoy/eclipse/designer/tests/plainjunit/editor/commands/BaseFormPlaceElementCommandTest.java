@@ -1,4 +1,4 @@
-/*
+﻿/*
  This file belongs to the Servoy development and deployment environment, Copyright (C) 1997-2026 Servoy BV
 
  This program is free software; you can redistribute it and/or modify it under
@@ -81,6 +81,7 @@ class BaseFormPlaceElementCommandTest
 	private Solution solution;
 	private Form form;
 	private WebComponent button;
+	private com.servoy.j2db.FlattenedSolution editingSolution;
 
 	@BeforeAll
 	static void loadSpecs()
@@ -103,11 +104,13 @@ class BaseFormPlaceElementCommandTest
 		button.setLocation(new java.awt.Point(20, 30));
 		button.setSize(new Dimension(80, 20));
 		ServoyProject project = mock(ServoyProject.class);
-		when(project.getEditingFlattenedSolution()).thenReturn(DesignerTestSolution.flattened(solution));
+		editingSolution = DesignerTestSolution.flattened(solution);
+		when(project.getEditingFlattenedSolution()).thenReturn(editingSolution);
 		when(project.getEditingSolution()).thenReturn(solution);
 		model = mock(IDeveloperServoyModel.class);
 		when(model.getServoyProject("sol")).thenReturn(project);
 		when(model.getNameValidator()).thenReturn(VALIDATOR);
+		when(model.getEditingFlattenedSolution(any(IPersist.class))).thenReturn(editingSolution);
 		finderStatic = Mockito.mockStatic(ServoyModelFinder.class);
 		finderStatic.when(ServoyModelFinder::getServoyModel).thenReturn(model);
 		ServoyModelManager.setModelForTests(model);
@@ -341,5 +344,50 @@ class BaseFormPlaceElementCommandTest
 
 		com.servoy.j2db.persistence.IChildWebObject[] tabs = (com.servoy.j2db.persistence.IChildWebObject[])panel.getProperty("tabs");
 		assertAll(() -> assertEquals(1, command.getModels().length), () -> assertEquals(2, tabs.length), () -> assertEquals("First", tabs[1].getProperty("text")));
+	}
+
+	@Test
+	@DisplayName("a web component, a button, a rectangle shape and a bean are placed on the form by their request type")
+	void placesByRequestType()
+	{
+		FormPlaceElementCommand component = place(DesignerTestSolution.BUTTON, VisualFormEditor.REQ_PLACE_COMPONENT, new Point(10, 20), null);
+		FormPlaceElementCommand shape = place(null, VisualFormEditor.REQ_PLACE_RECT_SHAPE, new Point(30, 40), null);
+		FormPlaceElementCommand bean = place("com.example.MyBean", VisualFormEditor.REQ_PLACE_BEAN, new Point(50, 60), null);
+		FormPlaceElementCommand plainButton = place("Press", VisualFormEditor.REQ_PLACE_BUTTON,
+			new Point(70, 80), null);
+
+		component.execute();
+		shape.execute();
+		bean.execute();
+		plainButton.execute();
+
+		WebComponent created = (WebComponent)component.getModels()[0];
+		com.servoy.j2db.persistence.Bean createdBean = (com.servoy.j2db.persistence.Bean)bean.getModels()[0];
+		GraphicalComponent buttonModel = (GraphicalComponent)plainButton.getModels()[0];
+		assertAll(() -> assertEquals(DesignerTestSolution.BUTTON, created.getTypeName()), () -> assertEquals("place component", component.getLabel()),
+			() -> assertEquals("place shape", shape.getLabel()), () -> assertEquals(1, shape.getModels().length),
+			() -> assertEquals("com.example.MyBean", createdBean.getBeanClassName()), () -> assertEquals("place bean", bean.getLabel()),
+			() -> assertEquals("Press", buttonModel.getText()), () -> assertEquals("place button", plainButton.getLabel()));
+	}
+
+	@Test
+	@DisplayName("a tab panel is placed with a tab for each form that is dropped on the form")
+	void placesTabPanel() throws Exception
+	{
+		Form shown = solution.createNewForm(VALIDATOR, null, "shown", null, false, new Dimension(100, 100));
+		FormPlaceElementCommand command = place(new Object[] { new com.servoy.eclipse.core.elements.ElementFactory.RelatedForm(null, shown) },
+			VisualFormEditor.REQ_PLACE_TAB, new Point(10, 10), null);
+
+		command.execute();
+
+		com.servoy.j2db.persistence.TabPanel panel = form.getTabPanels().next();
+		int tabCount = 0;
+		for (java.util.Iterator<IPersist> tabs = panel.getTabs(); tabs.hasNext(); tabs.next())
+		{
+			tabCount++;
+		}
+		final int tabsFound = tabCount;
+		assertAll(() -> assertEquals("place tabpanel", command.getLabel()), () -> assertEquals("tabs", panel.getName()), () -> assertEquals(1, tabsFound),
+			() -> assertEquals(new java.awt.Point(10, 10), panel.getLocation()));
 	}
 }
