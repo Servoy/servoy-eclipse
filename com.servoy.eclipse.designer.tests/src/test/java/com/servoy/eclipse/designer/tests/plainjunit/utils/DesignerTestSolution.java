@@ -24,10 +24,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 
+import org.mockito.Mockito;
 import org.sablo.InMemPackageReader;
 import org.sablo.specification.Package.IPackageReader;
 import org.sablo.specification.WebComponentSpecProvider;
+import org.sablo.specification.WebServiceSpecProvider;
 
+import com.servoy.j2db.AbstractActiveSolutionHandler;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.AbstractRepository;
 import com.servoy.j2db.persistence.ChangeHandler;
@@ -40,7 +43,10 @@ import com.servoy.j2db.persistence.RootObjectMetaData;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
 import com.servoy.j2db.server.ngclient.DefaultComponentPropertiesProvider;
+import com.servoy.j2db.server.ngclient.FormElementHelper;
 import com.servoy.j2db.server.ngclient.property.types.Types;
+import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.UUID;
 
 /**
@@ -151,6 +157,39 @@ public final class DesignerTestSolution
 		};
 	}
 
+	/** a flattened solution over the solution alone, loaded the way a client loads its main solution (the ngclient form generation needs that) */
+	public static FlattenedSolution flattenedLikeClient(Solution solution) throws RemoteException, RepositoryException
+	{
+		FlattenedSolution flattened = new FlattenedSolution();
+		flattened.setSolution(solution.getSolutionMetaData(), false, true, new AbstractActiveSolutionHandler(null)
+		{
+			@Override
+			public IRepository getRepository()
+			{
+				return solution.getRepository();
+			}
+		});
+		return flattened;
+	}
+
+	/**
+	 * An application server whose local repository holds the solution: the ngclient form generation loads its own shared flattened solution from
+	 * there. Pair with {@link #uninstallApplicationServer()}.
+	 */
+	public static void installApplicationServer(Solution solution)
+	{
+		IApplicationServerSingleton server = Mockito.mock(IApplicationServerSingleton.class);
+		Mockito.when(server.getLocalRepository()).thenReturn(solution.getRepository());
+		ApplicationServerRegistry.destroy();
+		ApplicationServerRegistry.setApplicationServerSingleton(server);
+	}
+
+	public static void uninstallApplicationServer()
+	{
+		FormElementHelper.INSTANCE.reload();
+		ApplicationServerRegistry.destroy();
+	}
+
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
 		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
 		"Name: table/table.spec\n" + "Web-Component: True\n";
@@ -188,6 +227,15 @@ public final class DesignerTestSolution
 		"    \"visible\": \"visible\"\n" + "  },\n" + "  \"handlers\": { \"onActionMethodID\": { \"parameters\": [{ \"name\": \"event\", \"type\": \"JSEvent\" }] } },\n" +
 		"  \"api\": {}\n" + "}";
 
+	private static final String SERVICES_MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test services\n" + "Bundle-SymbolicName: testservices\n" + "\n" +
+		"Name: typesRegistry/typesRegistry.spec\n" + "Web-Service: True\n";
+
+	/** the types registry service of sablo, trimmed: the designer session sends the client side types of its components to it */
+	private static final String TYPES_REGISTRY_SPEC = "{\n" + "  \"name\": \"$typesRegistry\",\n" + "  \"displayName\": \"Types registry\",\n" + "  \"version\": 1,\n" +
+		"  \"definition\": \"sablo/js/types_registry.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {},\n" + "  \"api\": {\n" +
+		"    \"addComponentClientSideSpecs\": { \"parameters\": [{ \"name\": \"componentSpecificationsFromServer\", \"type\": \"object\" }] },\n" +
+		"    \"setServiceClientSideSpecs\": { \"parameters\": [{ \"name\": \"serviceSpecificationsFromServer\", \"type\": \"object\" }] }\n" + "  }\n" + "}";
+
 	/** loads the test component specs into the real spec provider; pair with {@link #unloadComponentSpecs()} */
 	public static void loadComponentSpecs()
 	{
@@ -197,6 +245,19 @@ public final class DesignerTestSolution
 		files.put("button/button.spec", BUTTON_SPEC);
 		files.put("table/table.spec", TABLE_SPEC);
 		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
+	}
+
+	/** loads the types registry service into the real service spec provider; pair with {@link #unloadServiceSpecs()} */
+	public static void loadServiceSpecs()
+	{
+		Map<String, String> files = new HashMap<>();
+		files.put("typesRegistry/typesRegistry.spec", TYPES_REGISTRY_SPEC);
+		WebServiceSpecProvider.init(new IPackageReader[] { new InMemPackageReader(SERVICES_MANIFEST, files) });
+	}
+
+	public static void unloadServiceSpecs()
+	{
+		WebServiceSpecProvider.disposeInstance();
 	}
 
 	public static void unloadComponentSpecs()

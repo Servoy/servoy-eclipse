@@ -61,10 +61,28 @@ public class MoveInResponsiveLayoutHandler implements IServerService
 		this.editorPart = editorPart;
 	}
 
+	/** runs the change later in the UI thread; a seam so that the change can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
+	/** tells the developer model that the persists changed, so the form designer refreshes them; a seam so that a plain unit test avoids the static model lookup */
+	protected void firePersistsChanged(java.util.List<IPersist> persists)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, persists);
+	}
+
+	/** creates the command that moves the persist; a seam for plain unit tests */
+	protected ChangeParentCommand createChangeParentCommand(IPersist persist, ISupportFormElements parent, IPersist rightSibling)
+	{
+		return new ChangeParentCommand(persist, parent, rightSibling, editorPart.getForm(), false);
+	}
+
 	@Override
 	public Object executeMethod(String methodName, final JSONObject args) throws Exception
 	{
-		Display.getDefault().asyncExec(new Runnable()
+		runInUIThread(new Runnable()
 		{
 			public void run()
 			{
@@ -113,7 +131,7 @@ public class MoveInResponsiveLayoutHandler implements IServerService
 										(PersistHelper.isOverrideElement(persist) || persist.getAncestor(IRepository.FORMS) != editorPart.getForm()))
 									{
 										// do not allow changing the parent for inherited elements, fire it as changed so that it gets refreshed in form designer
-										ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, Arrays.asList(persist));
+										firePersistsChanged(Arrays.asList(persist));
 										continue;
 									}
 								}
@@ -150,7 +168,7 @@ public class MoveInResponsiveLayoutHandler implements IServerService
 										}
 									}
 								}
-								cc.add(new ChangeParentCommand(persist, parent, rightSiblingPersist, editorPart.getForm(), false));
+								cc.add(createChangeParentCommand(persist, parent, rightSiblingPersist));
 							}
 						}
 					}

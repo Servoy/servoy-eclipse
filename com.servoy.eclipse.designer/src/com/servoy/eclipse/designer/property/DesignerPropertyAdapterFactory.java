@@ -33,6 +33,7 @@ import org.sablo.specification.WebLayoutSpecification;
 import org.sablo.specification.WebObjectFunctionDefinition;
 import org.sablo.specification.WebObjectSpecification;
 
+import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -82,6 +83,12 @@ import com.servoy.j2db.util.PersistHelper;
 public class DesignerPropertyAdapterFactory implements IAdapterFactory
 {
 	private static Class[] ADAPTERS = new Class[] { IPropertySource.class, IPersist.class, IResource.class, FormElementGroup.class, Openable.class };
+
+	/** the developer model the adapters look the projects up in; a seam so that a plain unit test does not start the real model */
+	protected IDeveloperServoyModel getServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
+	}
 
 	public Class[] getAdapterList()
 	{
@@ -175,7 +182,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 
 		if (persist != null)
 		{
-			ServoyProject servoyProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(persist.getRootObject().getName());
+			ServoyProject servoyProject = getServoyModel().getServoyProject(persist.getRootObject().getName());
 			if (servoyProject == null)
 			{
 				ServoyLog.logError("Cannot find Servoy project for persist " + persist, null);
@@ -199,7 +206,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 				ServoyProject parentProject = servoyProject;
 				if (!servoyProject.getSolution().getName().equals(context.getRootObject().getName()))
 				{
-					parentProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(context.getRootObject().getName());
+					parentProject = getServoyModel().getServoyProject(context.getRootObject().getName());
 				}
 				if (parentProject == null)
 				{
@@ -361,14 +368,14 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 		return null;
 	}
 
-	private static FormElementGroup getEditingFormElementGroup(FormElementGroup group)
+	private FormElementGroup getEditingFormElementGroup(FormElementGroup group)
 	{
 		if (group == null)
 		{
 			return null;
 		}
 
-		ServoyProject servoyProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(group.getParent().getRootObject().getName());
+		ServoyProject servoyProject = getServoyModel().getServoyProject(group.getParent().getRootObject().getName());
 		if (servoyProject == null)
 		{
 			ServoyLog.logError("Cannot find Servoy project for persist " + group.getParent(), null);
@@ -379,7 +386,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 			AbstractRepository.searchPersist(servoyProject.getEditingSolution(), group.getParent()));
 	}
 
-	private static <T extends IPersist> T getEditingPersist(T persist)
+	private <T extends IPersist> T getEditingPersist(T persist)
 	{
 		if (persist == null)
 		{
@@ -388,7 +395,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 
 		if (persist instanceof WebCustomType) return persist;
 		if (persist instanceof WebFormComponentChildType) return persist;
-		ServoyProject servoyProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(persist.getRootObject().getName());
+		ServoyProject servoyProject = getServoyModel().getServoyProject(persist.getRootObject().getName());
 		if (servoyProject == null)
 		{
 			ServoyLog.logError("Cannot find Servoy project for persist " + persist, null);

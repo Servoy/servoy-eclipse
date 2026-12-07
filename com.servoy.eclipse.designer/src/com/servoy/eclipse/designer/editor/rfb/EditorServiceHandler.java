@@ -672,7 +672,7 @@ public class EditorServiceHandler implements IServerService
 	 * selection is empty, has more than one element, or its single element is not a {@link PersistContext} (e.g. the
 	 * {@link com.servoy.j2db.persistence.Form} itself). Package-visible for unit testing.
 	 */
-	static PersistContext getSinglePersistContextSelection(ISelectionProvider selectionProvider)
+	public static PersistContext getSinglePersistContextSelection(ISelectionProvider selectionProvider)
 	{
 		if (selectionProvider != null && selectionProvider.getSelection() instanceof IStructuredSelection structuredSelection &&
 			structuredSelection.size() == 1 && structuredSelection.getFirstElement() instanceof PersistContext persistContext)
@@ -686,7 +686,7 @@ public class EditorServiceHandler implements IServerService
 	 * Walks up the parent chain of the given persist and returns the first enclosing {@link LayoutContainer}, or
 	 * <code>null</code> when none is found. Package-visible for unit testing.
 	 */
-	static LayoutContainer findLayoutContainer(IPersist persist)
+	public static LayoutContainer findLayoutContainer(IPersist persist)
 	{
 		IPersist currentPersist = persist;
 		while (currentPersist != null && !(currentPersist instanceof LayoutContainer))
@@ -694,6 +694,12 @@ public class EditorServiceHandler implements IServerService
 			currentPersist = currentPersist.getParent();
 		}
 		return currentPersist instanceof LayoutContainer ? (LayoutContainer)currentPersist : null;
+	}
+
+	/** runs the call in the UI thread and returns its result; a seam so that the dispatching can be tested without a display */
+	protected Object runInUI(Callable<Object> callable) throws Exception
+	{
+		return UIUtils.runInUI(callable);
 	}
 
 	@Override
@@ -716,7 +722,7 @@ public class EditorServiceHandler implements IServerService
 		}
 		try
 		{
-			return UIUtils.runInUI(new Callable<Object>()
+			return runInUI(new Callable<Object>()
 			{
 				@Override
 				public Object call() throws Exception

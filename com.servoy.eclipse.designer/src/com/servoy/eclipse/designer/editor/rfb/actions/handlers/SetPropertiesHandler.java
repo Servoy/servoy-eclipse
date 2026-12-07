@@ -62,13 +62,25 @@ public class SetPropertiesHandler implements IServerService
 		this.editorPart = editorPart;
 	}
 
+	/** creates the command that sets one property; a seam so that a plain unit test can avoid the static model lookup of the notifications */
+	protected SetPropertyCommand createSetPropertyCommand(String label, PersistPropertySource source, String propertyName, Object value)
+	{
+		return new SetPropertyCommand(label, source, propertyName, value);
+	}
+
+	/** runs the change later in the UI thread; a seam so that the commands can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
 	/**
 	 * @param methodName
 	 * @param args
 	 */
 	public Object executeMethod(String methodName, final JSONObject args)
 	{
-		Display.getDefault().asyncExec(new Runnable()
+		runInUIThread(new Runnable()
 		{
 			public void run()
 			{
@@ -93,7 +105,7 @@ public class SetPropertiesHandler implements IServerService
 								String propertyName = (String)it.next();
 								if (!Arrays.asList("x", "y", "width", "height", "move").contains(propertyName))
 								{
-									cc.add(new SetPropertyCommand("propertyName", PersistPropertySource.createPersistPropertySource(context, false),
+									cc.add(createSetPropertyCommand("propertyName", PersistPropertySource.createPersistPropertySource(context, false),
 										propertyName, properties.opt(propertyName)));
 								}
 							}
@@ -120,7 +132,7 @@ public class SetPropertiesHandler implements IServerService
 										properties.optInt("width", oldSize.width),
 										properties.optInt("height", oldSize.height), properties.optBoolean("move", false));
 								}
-								cc.add(new SetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
+								cc.add(createSetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
 									StaticContentSpecLoader.PROPERTY_CSS_POSITION.getPropertyName(),
 									newPosition));
 							}
@@ -136,7 +148,7 @@ public class SetPropertiesHandler implements IServerService
 									}
 									else
 									{
-										cc.add(new SetPropertyCommand("move", PersistPropertySource.createPersistPropertySource(context, false),
+										cc.add(createSetPropertyCommand("move", PersistPropertySource.createPersistPropertySource(context, false),
 											StaticContentSpecLoader.PROPERTY_LOCATION.getPropertyName(),
 											new Point(properties.optInt("x"), properties.optInt("y"))));
 									}
@@ -144,7 +156,7 @@ public class SetPropertiesHandler implements IServerService
 								}
 								if (properties.has("width") && properties.has("height"))
 								{
-									cc.add(new SetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
+									cc.add(createSetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
 										StaticContentSpecLoader.PROPERTY_SIZE.getPropertyName(),
 										new Dimension(properties.optInt("width"), properties.optInt("height"))));
 								}
@@ -155,12 +167,12 @@ public class SetPropertiesHandler implements IServerService
 							JSONObject properties = args.optJSONObject(persistIdentifierAsString);
 							if (properties.has("y"))
 							{
-								cc.add(new SetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
+								cc.add(createSetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
 									StaticContentSpecLoader.PROPERTY_HEIGHT.getPropertyName(), new Integer(properties.optInt("y"))));
 							}
 							if (properties.has("x"))
 							{
-								cc.add(new SetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
+								cc.add(createSetPropertyCommand("resize", PersistPropertySource.createPersistPropertySource(context, false),
 									StaticContentSpecLoader.PROPERTY_WIDTH.getPropertyName(), new Integer(properties.optInt("x"))));
 							}
 						}
@@ -169,7 +181,7 @@ public class SetPropertiesHandler implements IServerService
 							JSONObject properties = args.optJSONObject(persistIdentifierAsString);
 							if (properties.has("width"))
 							{
-								cc.add(new SetPropertyCommand("formwidth", PersistPropertySource.createPersistPropertySource(context, false),
+								cc.add(createSetPropertyCommand("formwidth", PersistPropertySource.createPersistPropertySource(context, false),
 									StaticContentSpecLoader.PROPERTY_WIDTH.getPropertyName(), new Integer(properties.optInt("width"))));
 							}
 						}

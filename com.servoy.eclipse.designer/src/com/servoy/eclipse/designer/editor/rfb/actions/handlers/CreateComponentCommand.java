@@ -144,7 +144,7 @@ public class CreateComponentCommand extends BaseRestorableCommand
 			if (newPersist != null)
 			{
 				changedPersists.addAll(asList(newPersist));
-				ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, changedPersists);
+				firePersistsChanged(changedPersists);
 				if (newSelection != null && !args.isKeepOldSelection())
 				{
 					newSelection[0] = new StructuredSelection(
@@ -186,8 +186,26 @@ public class CreateComponentCommand extends BaseRestorableCommand
 		}
 	}
 
-	static IPersist[] createComponent(Form form, CreateComponentOptions args, List<IPersist> extraChangedPersists)
+	/**
+	 * Tells the developer model that the persists changed. A plain unit test overrides this instead of the static lookup, which would start the real
+	 * ServoyModel.
+	 */
+	protected void firePersistsChanged(List<IPersist> changes)
+	{
+		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, changes);
+	}
+
+	public static IPersist[] createComponent(Form form, CreateComponentOptions args, List<IPersist> extraChangedPersists)
 		throws JSONException, RepositoryException
+	{
+		return createComponent(form, args, extraChangedPersists, () -> ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator());
+	}
+
+	/**
+	 * @param nameValidator the validator for the names of cloned elements, asked only when an element is cloned
+	 */
+	public static IPersist[] createComponent(Form form, CreateComponentOptions args, List<IPersist> extraChangedPersists,
+		java.util.function.Supplier<IValidateName> nameValidator) throws JSONException, RepositoryException
 	{
 		if (args.getType() != null)
 		{
@@ -659,7 +677,7 @@ public class CreateComponentCommand extends BaseRestorableCommand
 				IPersist persist = PersistFinder.INSTANCE.searchForPersist(form, args.getUuid());
 				if (persist instanceof AbstractBase)
 				{
-					IValidateName validator = ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator();
+					IValidateName validator = nameValidator.get();
 					ISupportChilds parent = dropTarget instanceof ISupportChilds ? (ISupportChilds)dropTarget : persist.getParent();
 					IPersist newPersist = ((AbstractBase)persist).cloneObj(parent, true, validator, true, true, true);
 					Point p = getLocationAndShiftSiblings(form, parent, args, extraChangedPersists);
@@ -921,7 +939,7 @@ public class CreateComponentCommand extends BaseRestorableCommand
 					((IDeveloperRepository)iPersist.getRootObject().getRepository()).deleteObject(iPersist);
 				}
 
-				ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, asList(newPersist));
+				firePersistsChanged(asList(newPersist));
 
 				if (form.getExtendsID() != null && newPersist.length > 1)
 				{

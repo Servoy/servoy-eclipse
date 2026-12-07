@@ -14,7 +14,7 @@ import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ISupportBounds;
 
-public final class SetPropertyCommand extends BaseRestorableCommand
+public class SetPropertyCommand extends BaseRestorableCommand
 {
 	private final Object value;
 	private final PersistPropertySource source;
@@ -25,7 +25,7 @@ public final class SetPropertyCommand extends BaseRestorableCommand
 	 * @param newLocation
 	 * @param persist
 	 */
-	SetPropertyCommand(String label, PersistPropertySource source, String propertyName, Object value)
+	public SetPropertyCommand(String label, PersistPropertySource source, String propertyName, Object value)
 	{
 		super(label);
 		this.source = source;

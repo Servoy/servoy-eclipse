@@ -56,9 +56,21 @@ public class OpenContainedFormHandler implements IServerService
 
 	private final BaseVisualFormEditor editorPart;
 
+	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
+	protected void runInUIThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
+
+	/** opens the design editor of the form, returns whether it opened; a seam so that the handler can be tested without a workbench */
+	protected boolean openForm(Form form)
+	{
+		return EditorUtil.openFormDesignEditor(form) != null;
+	}
+
 	public Object executeMethod(String methodName, final JSONObject args)
 	{
-		Display.getDefault().asyncExec(new Runnable()
+		runInUIThread(new Runnable()
 		{
 
 
@@ -139,7 +151,7 @@ public class OpenContainedFormHandler implements IServerService
 					if (persistByUUID instanceof Form) toOpen = (Form)persistByUUID;
 					if (toOpen != null)
 					{
-						return EditorUtil.openFormDesignEditor(toOpen) != null;
+						return openForm(toOpen);
 					}
 				}
 				return false;

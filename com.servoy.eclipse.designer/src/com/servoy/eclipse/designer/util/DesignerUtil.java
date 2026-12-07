@@ -395,7 +395,7 @@ public class DesignerUtil
 		String packageName = pack.getPackageName();
 		if (excludedChildren == null || excludedChildren.isEmpty())
 		{
-			if (!specAllowedChildren.isEmpty())
+			if (specAllowedChildren != null && !specAllowedChildren.isEmpty())
 			{
 				if (specAllowedChildren.contains("*"))//we allow all components and all layouts
 				{
