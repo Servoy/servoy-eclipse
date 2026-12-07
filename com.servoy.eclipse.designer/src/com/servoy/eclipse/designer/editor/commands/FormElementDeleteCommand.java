@@ -254,12 +254,9 @@ public class FormElementDeleteCommand extends Command
 				String name = child instanceof ISupportName ? ((ISupportName)child).getName() : "";
 				if (name == null) name = child.toString();
 
-				ConfirmDeleteDialog dialog = new ConfirmDeleteDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(),
-					"Delete the overridden element '" + name + "' from the following subforms:", overriding);
-				dialog.setBlockOnOpen(true);
-				if (dialog.open() == Window.OK)
+				if (confirmDeleteOverriding(name, overriding))
 				{
-					Set<IPersist> distinctChildren = dialog.overridingPersists.stream().collect(Collectors.toSet());
+					Set<IPersist> distinctChildren = overriding.stream().collect(Collectors.toSet());
 					confirmedChildren.addAll(distinctChildren);
 					confirmedChildrenIndexes.addAll(overriding.stream().filter(distinctChildren::contains)
 						.map(p -> p instanceof IChildWebObject ? ((IChildWebObject)p).getIndex() : Integer.valueOf(-1)).collect(Collectors.toList()));
@@ -274,17 +271,13 @@ public class FormElementDeleteCommand extends Command
 					continue;
 				}
 			}
-			boolean hasSecurityInfo = ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager().hasSecurityInfo(child);
+			boolean hasSecurityInfo = getServoyModel().getUserManager().hasSecurityInfo(child);
 			if (hasSecurityInfo)
 			{
 				String name = child instanceof ISupportName ? ((ISupportName)child).getName() : "";
 				if (name == null) name = child.toString();
 
-				MessageDialog dialog = new MessageDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(),
-					"Element has security info", null,
-					"The element '" + name + "' has security info defined. Do you want to proceed with the deletion (security info will be lost)?",
-					MessageDialog.QUESTION, new String[] { "Yes", "No" }, 1);
-				if (dialog.open() != Window.OK)
+				if (!confirmDeleteWithSecurityInfo(name))
 				{
 					continue;
 				}
@@ -316,7 +309,7 @@ public class FormElementDeleteCommand extends Command
 			parents[i] = children[i].getParent();
 			try
 			{
-				((IDeveloperRepository)children[i].getRootObject().getRepository()).deleteObject(children[i]);
+				deleteObject(children[i]);
 			}
 			catch (RepositoryException e)
 			{
@@ -324,12 +317,11 @@ public class FormElementDeleteCommand extends Command
 			}
 		}
 
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, Arrays.asList(children));
-		PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor().getSite().getSelectionProvider()
-			.setSelection(StructuredSelection.EMPTY);
+		getServoyModel().firePersistsChanged(false, Arrays.asList(children));
+		clearSelection();
 		try
 		{
-			ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject().saveEditingSolutionNodes(
+			getServoyModel().getActiveProject().saveEditingSolutionNodes(
 				subforms.toArray(new IPersist[subforms.size()]), false);
 		}
 		catch (RepositoryException e)
@@ -345,14 +337,57 @@ public class FormElementDeleteCommand extends Command
 		{
 			try
 			{
-				((IDeveloperRepository)parents[i].getRootObject().getRepository()).undeleteObject(parents[i], children[i], childIndexes[i]);
+				undeleteObject(parents[i], children[i], childIndexes[i]);
 			}
 			catch (RepositoryException e)
 			{
 				ServoyLog.logError("Could not restore element", e);
 			}
 		}
-		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, Arrays.asList(children));
+		getServoyModel().firePersistsChanged(false, Arrays.asList(children));
+	}
+
+	/** deletes the persist from its parent in the repository; a seam so that a plain unit test needs no developer repository */
+	protected void deleteObject(IPersist persist) throws RepositoryException
+	{
+		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
+	}
+
+	/** puts a deleted persist back in its parent at the index; a seam so that a plain unit test needs no developer repository */
+	protected void undeleteObject(ISupportChilds parent, IPersist persist, int index) throws RepositoryException
+	{
+		((IDeveloperRepository)parent.getRootObject().getRepository()).undeleteObject(parent, persist, index);
+	}
+
+	/** the developer model; a seam so that a plain unit test does not start the real model */
+	protected IDeveloperServoyModel getServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
+	}
+
+	/** asks whether an element that subforms override must be deleted from those subforms too; a seam so that a plain unit test needs no dialog */
+	protected boolean confirmDeleteOverriding(String name, List<IPersist> overriding)
+	{
+		ConfirmDeleteDialog dialog = new ConfirmDeleteDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(),
+			"Delete the overridden element '" + name + "' from the following subforms:", overriding);
+		dialog.setBlockOnOpen(true);
+		return dialog.open() == Window.OK;
+	}
+
+	/** asks whether an element with security info must be deleted anyway; a seam so that a plain unit test needs no dialog */
+	protected boolean confirmDeleteWithSecurityInfo(String name)
+	{
+		MessageDialog dialog = new MessageDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(), "Element has security info", null,
+			"The element '" + name + "' has security info defined. Do you want to proceed with the deletion (security info will be lost)?",
+			MessageDialog.QUESTION, new String[] { "Yes", "No" }, 1);
+		return dialog.open() == Window.OK;
+	}
+
+	/** empties the selection of the active editor after the delete; a seam so that a plain unit test needs no workbench */
+	protected void clearSelection()
+	{
+		PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor().getSite().getSelectionProvider()
+			.setSelection(StructuredSelection.EMPTY);
 	}
 
 	public IPersist[] getPersists()
@@ -360,11 +395,11 @@ public class FormElementDeleteCommand extends Command
 		return children;
 	}
 
-	private static List<IPersist> getOverridingPersists(IPersist persist)
+	private List<IPersist> getOverridingPersists(IPersist persist)
 	{
 		List<IPersist> overriding = new ArrayList<IPersist>();
 
-		List<Form> inheriting = getAllSubforms(ServoyModelManager.getServoyModelManager().getServoyModel(), (Form)persist.getAncestor(IRepository.FORMS));
+		List<Form> inheriting = getAllSubforms(getServoyModel(), (Form)persist.getAncestor(IRepository.FORMS));
 		Collections.sort(inheriting, NameComparator.INSTANCE);
 		for (Form child : inheriting)
 		{
