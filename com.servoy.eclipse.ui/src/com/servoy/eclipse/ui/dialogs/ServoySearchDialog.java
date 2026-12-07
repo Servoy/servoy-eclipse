@@ -70,6 +70,7 @@ import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.IServer;
+import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.ISupportName;
 import com.servoy.j2db.persistence.ISupportScope;
 import com.servoy.j2db.persistence.ITable;
@@ -816,6 +817,9 @@ public class ServoySearchDialog extends FilteredItemsSelectionDialog
 				for (String tableName : tableNames)
 				{
 					if (progressMonitor.isCanceled()) return;
+					// hidden partitions are not offered (they are listed under their partitioned table); partitions that were shown are
+					if (server instanceof IServerInternal && ((IServerInternal)server).isTableMarkedAsPartition(tableName) &&
+						((IServerInternal)server).isTableMarkedAsHiddenInDeveloper(tableName)) continue;
 					contentProvider.add(new Table(DataSourceUtils.createDBTableDataSource(serverName, tableName)), itemsFilter);
 					if (showTableColumnsAction.isChecked())
 					{

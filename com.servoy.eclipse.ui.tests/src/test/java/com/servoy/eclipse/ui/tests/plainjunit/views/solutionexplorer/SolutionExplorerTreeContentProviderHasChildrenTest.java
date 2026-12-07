@@ -12,6 +12,7 @@ import com.servoy.eclipse.ui.node.SimpleUserNode;
 import com.servoy.eclipse.ui.node.UserNode;
 import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.eclipse.ui.views.solutionexplorer.PlatformSimpleUserNode;
+import com.servoy.eclipse.ui.views.solutionexplorer.SolutionExplorerTreeContentProvider;
 
 /**
  * SVY-21272: Regression test for ClassCastException in hasChildren().
@@ -20,24 +21,25 @@ import com.servoy.eclipse.ui.views.solutionexplorer.PlatformSimpleUserNode;
  * outside the instanceof guard, causing a ClassCastException when parent was a
  * plain SimpleUserNode (e.g., a RETURNTYPEPLACEHOLDER).
  *
- * This test replicates the exact condition logic from
- * SolutionExplorerTreeContentProvider.hasChildren() lines 1993-1996 to verify
- * the fix works correctly.
+ * This test calls the production decision for datasource nodes
+ * (SolutionExplorerTreeContentProvider#hasChildrenOfDatasourceNode, used by hasChildren()),
+ * including the PARTITION nodes of partitioned tables, to verify the fix works correctly.
  */
 class SolutionExplorerTreeContentProviderHasChildrenTest {
 
 	/**
-	 * Replicates the FIXED logic from
-	 * SolutionExplorerTreeContentProvider.hasChildren() at lines 1993-1996 (after
-	 * the PlatformSimpleUserNode branch).
+	 * Mirrors SolutionExplorerTreeContentProvider.hasChildren() for the part after the
+	 * PlatformSimpleUserNode branch. The datasource node decision (TABLE, PARTITION, INMEMORY_DATASOURCE, VIEW_FOUNDSET)
+	 * is NOT copied: it is done by the production method
+	 * SolutionExplorerTreeContentProvider#hasChildrenOfDatasourceNode, that hasChildren() delegates to.
 	 */
 	private static boolean hasChildrenLogic(Object parent) {
 		if (parent instanceof PlatformSimpleUserNode) {
 			return false; // simplified; real logic is complex but irrelevant here
-		} else if (parent instanceof UserNode && (((UserNode) parent).getType() == UserNodeType.TABLE
-				|| ((UserNode) parent).getType() == UserNodeType.INMEMORY_DATASOURCE
-				|| ((UserNode) parent).getType() == UserNodeType.VIEW_FOUNDSET))
-			return false;
+		} else if (parent instanceof UserNode) {
+			Boolean datasourceNodeHasChildren = SolutionExplorerTreeContentProvider.hasChildrenOfDatasourceNode(parent);
+			if (datasourceNodeHasChildren != null) return datasourceNodeHasChildren.booleanValue();
+		}
 		return true;
 	}
 
@@ -115,9 +117,40 @@ class SolutionExplorerTreeContentProviderHasChildrenTest {
 	class UserNodeTests {
 
 		@Test
-		@DisplayName("TABLE UserNode returns false")
+		@DisplayName("TABLE UserNode without partitions returns false")
 		void tableUserNodeReturnsFalse() {
 			UserNode node = new UserNode("table", UserNodeType.TABLE);
+			assertFalse(hasChildrenLogic(node));
+		}
+
+		@Test
+		@DisplayName("TABLE UserNode with partition children (a partitioned table) returns true")
+		void partitionedTableUserNodeReturnsTrue() {
+			UserNode node = new UserNode("partitioned_table", UserNodeType.TABLE);
+			node.children = new SimpleUserNode[] { new UserNode("partition_1", UserNodeType.PARTITION) };
+			assertTrue(hasChildrenLogic(node));
+		}
+
+		@Test
+		@DisplayName("PARTITION UserNode without sub partitions returns false")
+		void partitionUserNodeReturnsFalse() {
+			UserNode node = new UserNode("partition", UserNodeType.PARTITION);
+			assertFalse(hasChildrenLogic(node));
+		}
+
+		@Test
+		@DisplayName("PARTITION UserNode with sub partitions (a partitioned partition) returns true")
+		void partitionedPartitionUserNodeReturnsTrue() {
+			UserNode node = new UserNode("partition", UserNodeType.PARTITION);
+			node.children = new SimpleUserNode[] { new UserNode("sub_partition", UserNodeType.PARTITION) };
+			assertTrue(hasChildrenLogic(node));
+		}
+
+		@Test
+		@DisplayName("PARTITION UserNode with an empty children array returns false")
+		void partitionUserNodeWithEmptyChildrenReturnsFalse() {
+			UserNode node = new UserNode("partition", UserNodeType.PARTITION);
+			node.children = new SimpleUserNode[0];
 			assertFalse(hasChildrenLogic(node));
 		}
 

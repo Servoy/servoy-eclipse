@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IMarker;
@@ -83,7 +84,6 @@ import org.eclipse.jface.util.PropertyChangeEvent;
 import org.eclipse.jface.viewers.AbstractTreeViewer;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.eclipse.jface.viewers.DecorationContext;
-import org.eclipse.jface.viewers.DecorationOverlayIcon;
 import org.eclipse.jface.viewers.DoubleClickEvent;
 import org.eclipse.jface.viewers.IContentProvider;
 import org.eclipse.jface.viewers.IDecoration;
@@ -220,6 +220,7 @@ import com.servoy.eclipse.ui.util.FilterDelayJob;
 import com.servoy.eclipse.ui.util.FilteredEntity;
 import com.servoy.eclipse.ui.util.IDeprecationProvider;
 import com.servoy.eclipse.ui.util.MediaNode;
+import com.servoy.eclipse.ui.util.ScalingDecorationOverlayIcon;
 import com.servoy.eclipse.ui.views.solutionexplorer.actions.*;
 import com.servoy.eclipse.ui.wizards.ExportSolutionWizard;
 import com.servoy.eclipse.ui.wizards.IExportSolutionWizardProvider;
@@ -3420,6 +3421,8 @@ public class SolutionExplorerView extends ViewPart
 		newActionInTreeSecondary.registerAction(UserNodeType.FORM, openNewSubFormWizardAction);
 
 		newActionInTreeSecondary.registerAction(UserNodeType.SOLUTION, newForm);
+		// partitions are listed under their partitioned table and, when they are not hidden, directly under the server; the action itself disables the shortcut for hidden partitions
+		newActionInTreeSecondary.registerAction(UserNodeType.PARTITION, newForm);
 		newActionInTreeSecondary.registerAction(UserNodeType.FORMS, AddWorkingSetAction.INSTANCE);
 		newActionInTreeSecondary.registerAction(UserNodeType.COMPONENT_FORMS, AddWorkingSetAction.INSTANCE);
 
@@ -3467,6 +3470,7 @@ public class SolutionExplorerView extends ViewPart
 		newActionInListPrimary.registerAction(UserNodeType.VIEW_FOUNDSETS, newViewFS);
 
 		newActionInListSecondary.registerAction(UserNodeType.TABLE, newForm);
+		newActionInListSecondary.registerAction(UserNodeType.PARTITION, newForm);
 		newActionInListSecondary.registerAction(UserNodeType.INMEMORY_DATASOURCE, newForm);
 		newActionInListSecondary.registerAction(UserNodeType.VIEW, newForm);
 
@@ -3489,6 +3493,7 @@ public class SolutionExplorerView extends ViewPart
 			}
 		});
 		openAction.registerAction(UserNodeType.TABLE, openTable);
+		openAction.registerAction(UserNodeType.PARTITION, openTable);
 		openAction.registerAction(UserNodeType.INMEMORY_DATASOURCE, openTable);
 		openAction.registerAction(UserNodeType.VIEW_FOUNDSET, openTable);
 		openAction.registerAction(UserNodeType.VIEW, openTable);
@@ -3567,6 +3572,7 @@ public class SolutionExplorerView extends ViewPart
 			}
 		});
 		openActionInTree.registerAction(UserNodeType.TABLE, openTableInTree);
+		openActionInTree.registerAction(UserNodeType.PARTITION, openTableInTree);
 		openActionInTree.registerAction(UserNodeType.INMEMORY_DATASOURCE, openTableInTree);
 		openActionInTree.registerAction(UserNodeType.VIEW_FOUNDSET, openTableInTree);
 		openActionInTree.registerAction(UserNodeType.VIEW, openTableInTree);
@@ -3852,6 +3858,12 @@ public class SolutionExplorerView extends ViewPart
 				else if ((!expandable || ctrlPressed) && openActionInTree.isEnabled())
 				{
 					// execute open option
+					openActionInTree.run();
+				}
+				else if ((doubleClickedItem.getType() == UserNodeType.PARTITION || doubleClickedItem.getType() == UserNodeType.TABLE) &&
+					openActionInTree.isEnabled())
+				{
+					// some we just always open on double click, even if they have nested items (like partitioned tables or partitioned partition tables)
 					openActionInTree.run();
 				}
 				else if (doubleClickedItem.getType() == UserNodeType.MENU && doubleClickedItem.getRealObject() instanceof IPersist menu)
@@ -4516,18 +4528,33 @@ public class SolutionExplorerView extends ViewPart
 					resultImage = Activator.getDefault().loadImageFromBundle(name);
 					if (resultImage == null)
 					{
-						resultImage = (imageDescriptor != null ? new DecorationOverlayIcon(image, imageDescriptor, IDecoration.BOTTOM_LEFT).createImage()
-							: image);
-						if (isDeprecated)
-						{
-							resultImage = new DecorationOverlayIcon(resultImage, DLTKPluginImages.DESC_OVR_DEPRECATED, IDecoration.UNDERLAY).createImage();
-						}
-						if (isConstructor)
-						{
-							resultImage = new DecorationOverlayIcon(resultImage, DLTKPluginImages.DESC_OVR_CONSTRUCTOR, IDecoration.TOP_RIGHT).createImage();
-						}
+						ImageDescriptor imageDescriptorFinal = imageDescriptor;
+						boolean isDeprecatedFinal = isDeprecated;
+						boolean isConstructorFinal = isConstructor;
 
-						Activator.getDefault().putImageInCache(name, resultImage);
+						final Supplier<Image> decoratedImageCreator = () -> {
+							Image img = image;
+							if (imageDescriptorFinal != null)
+							{
+								img = new ScalingDecorationOverlayIcon(img, imageDescriptorFinal, IDecoration.BOTTOM_LEFT).createImage();
+							}
+							if (isDeprecatedFinal)
+							{
+								Image decorated = new ScalingDecorationOverlayIcon(img, DLTKPluginImages.DESC_OVR_DEPRECATED, IDecoration.UNDERLAY).createImage();
+								if (img != image) img.dispose();
+								img = decorated;
+							}
+							if (isConstructorFinal)
+							{
+								Image decorated = new ScalingDecorationOverlayIcon(img, DLTKPluginImages.DESC_OVR_CONSTRUCTOR, IDecoration.TOP_RIGHT).createImage();
+								if (img != image) img.dispose();
+								img = decorated;
+							}
+							// the cache owns (and disposes) what the supplier returns, so never return the shared base image itself
+							return img != image ? img : new Image(image.getDevice(), image, SWT.IMAGE_COPY);
+						};
+
+						resultImage = Activator.getDefault().loadImageFromBundleOrGenerateCachedImg(name, decoratedImageCreator);
 					}
 				}
 			}

@@ -139,7 +139,8 @@ public class SynchronizeTableDataAction extends Action implements ISelectionChan
 	{
 		try
 		{
-			List<String> tableNames = server.getTableNames(true);
+			// partitions use the .dbi file of their partitioned table (processed itself); do not load their columns
+			List<String> tableNames = server.getTableNames(true, false, false);
 			monitor.beginTask("Checking for metadata tables", tableNames.size());
 			for (String tableName : tableNames)
 			{

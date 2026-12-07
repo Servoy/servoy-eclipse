@@ -19,6 +19,7 @@ package com.servoy.eclipse.model.builder;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -290,6 +291,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	public static final String ELEMENT_EXTENDS_DELETED_ELEMENT_TYPE = _PREFIX + ".elementExtendsDeletedElement";
 	public static final String LINGERING_TABLE_FILES_TYPE = _PREFIX + ".lingeringTableFiles";
 	public static final String DUPLICATE_MEM_TABLE_TYPE = _PREFIX + ".duplicateMemTable";
+	public static final String OBSOLETE_PARTITION_DBI_TYPE = _PREFIX + ".obsoletePartitionDbi";
 	public static final String SUPERFORM_PROBLEM_TYPE = _PREFIX + ".superformProblem";
 	public static final String MISSING_SPEC = _PREFIX + ".missingSpec";
 	public static final String MISSING_PROJECT_REFERENCE = _PREFIX + ".missingProjectReference";
@@ -387,6 +389,8 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	public static final Pair<String, ProblemSeverity> INVALID_TABLE_NO_PRIMARY_KEY = new Pair<String, ProblemSeverity>("InvalidTableNoPrimaryKey",
 		ProblemSeverity.ERROR);
 	public static final Pair<String, ProblemSeverity> DUPLICATE_MEM_TABLE = new Pair<String, ProblemSeverity>("DuplicateMemTable", ProblemSeverity.ERROR);
+	public static final Pair<String, ProblemSeverity> OBSOLETE_PARTITION_DBI = new Pair<String, ProblemSeverity>("ObsoletePartitionDbi",
+		ProblemSeverity.WARNING);
 
 	// column problems
 	public final static Pair<String, ProblemSeverity> COLUMN_UUID_FLAG_NOT_SET = new Pair<String, ProblemSeverity>("ColumnUUIDFlagNotSet",
@@ -2673,6 +2677,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 					{
 						deleteMarkers(referenced, COLUMN_MARKER_TYPE);
 						deleteMarkers(referenced, INVALID_TABLE_NO_PRIMARY_KEY_TYPE);
+						deleteMarkers(referenced, OBSOLETE_PARTITION_DBI_TYPE);
 						if (!hasDeletedMarkers)
 						{
 							deleteMarkers(referenced, DEPRECATED_SCRIPT_ELEMENT_USAGE);
@@ -2701,7 +2706,10 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 				IServerInternal server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, true, true);
 				if (server != null) // server may have become invalid in the mean time
 				{
-					List<String> tableNames = server.getTableAndViewNames(true);
+					checkObsoletePartitionDbiFiles(server);
+					// partitions (also the shown ones) share the .dbi and the columns of their root partitioned table, which is checked itself;
+					// checking them too would only add duplicate markers on the .dbi of the root
+					List<String> tableNames = server.getTableAndViewNames(true, false, false);
 					for (String tableName : tableNames)
 					{
 						if (server.isTableLoaded(tableName) && !server.isTableMarkedAsHiddenInDeveloper(tableName))
@@ -3012,6 +3020,61 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 			{
 				ServoyLog.logError(ex);
 			}
+		}
+	}
+
+	/**
+	 * Partitions of a PostgreSQL partitioned table do not have a .dbi file of their own anymore, the .dbi file of the (root) partitioned table is used for all of them.
+	 * Adds a warning marker for each partition that still has a (now obsolete) <partition>.dbi file.
+	 */
+	private void checkObsoletePartitionDbiFiles(IServerInternal server)
+	{
+		DataModelManager dmm = getServoyModel().getDataModelManager();
+		if (dmm == null) return;
+		try
+		{
+			Set<String> visited = new HashSet<String>();
+			// hidden tables are also needed here, because the partitioned table or its partitions can be hidden in developer
+			for (String tableName : server.getTableAndViewNames(true, false))
+			{
+				if (server instanceof IServer && ((IServer)server).isTablePartitioned(tableName) && !server.isTableMarkedAsPartition(tableName))
+				{
+					checkObsoletePartitionDbiFiles(server, dmm, tableName, visited);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			ServoyLog.logError(ex);
+		}
+	}
+
+	private void checkObsoletePartitionDbiFiles(IServerInternal server, DataModelManager dmm, String tableName, Set<String> visited)
+		throws RepositoryException, RemoteException
+	{
+		if (!(server instanceof IServer)) return;
+		for (String partitionName : ((IServer)server).getPartitionNames(tableName))
+		{
+			if (!visited.add(partitionName)) continue; // protect against cycles
+			IFile legacyDbi = dmm.getRawDBIFile(server.getName(), partitionName);
+			if (legacyDbi != null && legacyDbi.exists())
+			{
+				ServoyMarker mk = MarkerMessages.ObsoletePartitionDbiFile.fill(partitionName, DataModelManager.getRootPartitionedTableName(server, partitionName));
+				IMarker marker = addMarker(legacyDbi, mk.getType(), mk.getText(), -1, OBSOLETE_PARTITION_DBI, IMarker.PRIORITY_NORMAL, null, null);
+				if (marker != null)
+				{
+					try
+					{
+						marker.setAttribute("serverName", server.getName());
+						marker.setAttribute("tableName", partitionName);
+					}
+					catch (CoreException e)
+					{
+						ServoyLog.logError(e);
+					}
+				}
+			}
+			checkObsoletePartitionDbiFiles(server, dmm, partitionName, visited);
 		}
 	}
 

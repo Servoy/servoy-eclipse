@@ -74,7 +74,8 @@ public class FlagTenantColumnAction extends Action implements ISelectionChangedL
 				try
 				{
 					final IServerInternal s = (IServerInternal)node.getRealObject();
-					List<String> tableNames = s.getTableNames(true);
+					// partitions have no .dbi file of their own: the one of their partitioned table is written (that table is processed itself)
+					List<String> tableNames = s.getTableNames(true, false, false);
 					for (String tableName : tableNames)
 					{
 						boolean changed = false;

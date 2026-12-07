@@ -3190,7 +3190,12 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 					try
 					{
 						IServerInternal server = (IServerInternal)s;
-						if (server.hasTable(tableName))
+						if (server.isTableMarkedAsPartition(tableName))
+						{
+							// a (legacy) .dbi file of a partition is not used anymore, the one of the root partitioned table is; do not initialize the partition for it
+							tableOrServerAreNotFound = false;
+						}
+						else if (server.hasTable(tableName))
 						{
 							tableOrServerAreNotFound = false;
 							if (!dataModelManager.isWritingMarkerFreeDBIFile(file) &&
@@ -3199,6 +3204,9 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 								ITable table = server.getTable(tableName);
 								columnInfoChanged = true;
 								dataModelManager.loadAllColumnInfo(table);
+
+								// the partitions of a partitioned table use this .dbi file as well
+								dataModelManager.reloadPartitionsColumnInfo(table);
 							}
 						}
 					}

@@ -18,9 +18,11 @@
 package com.servoy.eclipse.ui.editors.table;
 
 import java.io.IOException;
+import java.rmi.RemoteException;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.osgi.util.NLS;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
@@ -30,20 +32,25 @@ import org.eclipse.swt.layout.FormData;
 import org.eclipse.swt.layout.FormLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Label;
 
 import com.servoy.base.persistence.IBaseColumn;
 import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.model.ServoyModelFinder;
+import com.servoy.eclipse.model.repository.DataModelManager;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.model.util.WorkspaceFileAccess;
+import com.servoy.eclipse.ui.Messages;
 import com.servoy.eclipse.ui.editors.TableEditor;
 import com.servoy.j2db.dataprocessing.MetaDataUtils;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.IColumnTypes;
+import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.persistence.Table;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 
 /**
@@ -57,6 +64,7 @@ public class PropertiesComposite extends Composite
 	private final Button btnMetadataTable;
 	private final ITable table;
 	private final Button createMetaDataColumnsButton;
+	private final Label partitionInfoLabel;
 
 	/**
 	 * @param parent
@@ -108,6 +116,12 @@ public class PropertiesComposite extends Composite
 		fd_button.left = new FormAttachment(0, 37);
 		createMetaDataColumnsButton.setLayoutData(fd_button);
 		createMetaDataColumnsButton.setText("add metadata date columns");
+
+		partitionInfoLabel = new Label(this, SWT.NONE);
+		FormData fd_partitionInfo = new FormData();
+		fd_partitionInfo.top = new FormAttachment(createMetaDataColumnsButton, 12);
+		fd_partitionInfo.left = new FormAttachment(0, 10);
+		partitionInfoLabel.setLayoutData(fd_partitionInfo);
 		createMetaDataColumnsButton.addSelectionListener(new SelectionAdapter()
 		{
 			@Override
@@ -134,6 +148,34 @@ public class PropertiesComposite extends Composite
 		refresh();
 	}
 
+	private void refreshPartitionInfo()
+	{
+		String info = "";
+		try
+		{
+			IServerInternal server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(table.getServerName());
+			if (server != null)
+			{
+				if (table.isPartition())
+				{
+					info = NLS.bind(Messages.PropertiesComposite_partition, table.getPartitionParentName());
+				}
+				else if (table.isPartitioned())
+				{
+					info = NLS.bind(Messages.PropertiesComposite_partitionedTable,
+						Integer.valueOf(((IServer)server).getPartitionNames(table.getName()).size()));
+				}
+			}
+		}
+		catch (RepositoryException | RemoteException e)
+		{
+			ServoyLog.logError(e);
+		}
+		partitionInfoLabel.setText(info);
+		partitionInfoLabel.setVisible(info.length() > 0);
+		partitionInfoLabel.getParent().layout(true);
+	}
+
 	public void refresh()
 	{
 		if (MetaDataUtils.canBeMarkedAsMetaData(table))
@@ -144,11 +186,11 @@ public class PropertiesComposite extends Composite
 		else
 		{
 			btnMetadataTable.setText("Metadata table (Table can't be a metadata table because it must have a UUID primary key, a " +
-				MetaDataUtils.METADATA_MODIFICATION_COLUMN + " and a " + MetaDataUtils.METADATA_DELETION_COLUMN + " date column)");
+				MetaDataUtils.METADATA_MODIFICATION_COLUMN + ", a " + MetaDataUtils.METADATA_DELETION_COLUMN + " date column and it must not be a partition)");
 			btnMetadataTable.setEnabled(false);
 		}
-		btnMetadataTable.getParent().layout(true);
 		btnHiddenInDeveloper.setSelection(table.isMarkedAsHiddenInDeveloper());
+		refreshPartitionInfo();
 		btnMetadataTable.setSelection(table.isMarkedAsMetaData());
 
 		boolean canMakeMetaDataColumns = true;
@@ -221,6 +263,22 @@ public class PropertiesComposite extends Composite
 		if (server != null)
 		{
 			server.setTableMarkedAsHiddenInDeveloper(table, btnHiddenInDeveloper.getSelection());
+			if (table.isPartition() && table instanceof Table)
+			{
+				// a partition does not have a .dbi file of its own; this updates the visiblePartitions of the .dbi file of its partitioned table
+				DataModelManager dmm = ServoyModelFinder.getServoyModel().getDataModelManager();
+				if (dmm != null)
+				{
+					try
+					{
+						dmm.updateHiddenInDeveloperState((Table)table);
+					}
+					catch (RepositoryException e)
+					{
+						ServoyLog.logError(e);
+					}
+				}
+			}
 		}
 		else
 		{

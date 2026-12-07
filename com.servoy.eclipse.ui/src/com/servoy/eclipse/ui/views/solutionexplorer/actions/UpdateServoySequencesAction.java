@@ -137,7 +137,8 @@ public class UpdateServoySequencesAction extends Action implements ISelectionCha
 			{
 				try
 				{
-					outer : for (String tableName : server.getTableAndViewNames(true))
+					// partitions use the sequences of their partitioned table
+					outer : for (String tableName : server.getTableAndViewNames(true, false, false))
 					{
 						// Do not use uninitialized tables, it may block the UI
 						ITable table = server.isTableLoaded(tableName) ? server.getTable(tableName) : null;
@@ -184,7 +185,8 @@ public class UpdateServoySequencesAction extends Action implements ISelectionCha
 						List<String> tables = null;
 						try
 						{
-							tables = server.getTableAndViewNames(true);
+							// partitions use the sequences of their partitioned table
+							tables = server.getTableAndViewNames(true, false, false);
 						}
 						catch (Exception e)
 						{

@@ -24,6 +24,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -70,8 +71,67 @@ public class TableDefinitionUtils
 	{
 		final Map<String, List<String>> neededServersTables = new HashMap<String, List<String>>();
 		neededServersTables.put(server.getName(), new ArrayList<String>());
-		// just retrieve all tables from this server
-		return getTableDefinitionsFromDBI(neededServersTables, true, true);
+		// just retrieve all tables from this server; this is used by the DBITableLoader while the table list of this very server is being loaded, so the (partition) mapping,
+		// that could try to load that same table list again (endless recursion), must not run here: all the .dbi files are returned anyway and partitions do not have one
+		return getTableDefinitionsFromDBI(neededServersTables, true, true, false);
+	}
+
+	/**
+	 * Partitions do not have a .dbi file of their own, the .dbi file of their root partitioned table is used. This maps the given table names to the
+	 * names of the tables that own the .dbi files (de-duplicated, order preserved). A null list is returned as is.
+	 * <p>
+	 * This is meant for export-like operations, so it may load the table list of the server (to have the live partition info) when that is not loaded yet.
+	 * When the server is not reachable (database down) there is no live partition info, and this falls back to what is stored in the workspace:
+	 * a solution that builds cleanly only references partitions that are shown in developer, and those are listed in the 'visiblePartitions' of the .dbi file
+	 * of their root partitioned table. So a needed table that is listed there is mapped to the root table that lists it
+	 * (a leftover legacy <partition>.dbi file is obsolete, so it does not matter whether it exists).
+	 * The (visible partition -> root) lookup is built once per call, by reading the .dbi files of the server, and only when it is needed: when there is no live partition info,
+	 * or when the live info does not resolve a name as a partition and that name has no .dbi file of its own (a server whose table list comes from the .dbi files, see the DBITableLoader,
+	 * never flags partitions).
+	 * <p>
+	 * An empty list is returned (as a new empty list) without touching the server: there is nothing to map, so there is no reason to load the table list or to connect.
+	 * <p>
+	 * Limitation of the fallback: a table that is neither a normal table with a .dbi file nor a shown partition (for example a solution that references a partition
+	 * that is hidden in developer, which the builder already flags) cannot be mapped offline; it is left unchanged, so the caller reports the missing .dbi file as before.
+	 * When the live info resolves a name as a partition it always wins, and a name that has a .dbi file of its own is never looked up in the 'visiblePartitions'.
+	 */
+	public static List<String> mapToRootPartitionedTables(DataModelManager dmm, String serverName, List<String> tableNames)
+	{
+		if (dmm == null || tableNames == null) return tableNames;
+		if (tableNames.isEmpty()) return new ArrayList<>();
+		boolean partitionInfoAvailable = dmm.tryLoadPartitionInfo(serverName);
+		Map<String, String> visiblePartitionRoots = null;
+		Set<String> rootNames = new LinkedHashSet<>();
+		for (String tableName : tableNames)
+		{
+			String rootName;
+			if (partitionInfoAvailable)
+			{
+				rootName = dmm.getRootPartitionedTableName(serverName, tableName);
+				if (rootName != null && rootName.equals(tableName) && !hasOwnDbiFile(dmm, serverName, tableName))
+				{
+					// not resolved as a partition by the live info, and no .dbi file of its own: the live info may not know about partitions (table list loaded from .dbi files)
+					if (visiblePartitionRoots == null) visiblePartitionRoots = dmm.getVisiblePartitionRoots(serverName);
+					String root = visiblePartitionRoots.get(tableName);
+					if (root != null) rootName = root;
+				}
+			}
+			else
+			{
+				// a normal table is never listed in the visiblePartitions of another table; a leftover (legacy) <partition>.dbi file must not win over the root
+				if (visiblePartitionRoots == null) visiblePartitionRoots = dmm.getVisiblePartitionRoots(serverName);
+				String root = tableName == null ? null : visiblePartitionRoots.get(tableName);
+				rootName = root != null ? root : tableName;
+			}
+			rootNames.add(rootName);
+		}
+		return new ArrayList<>(rootNames);
+	}
+
+	private static boolean hasOwnDbiFile(DataModelManager dmm, String serverName, String tableName)
+	{
+		IFile file = dmm.getRawDBIFile(serverName, tableName);
+		return file != null && file.exists();
 	}
 
 	public static TableDef loadTableDef(IFile file) throws IOException, CoreException
@@ -93,7 +153,7 @@ public class TableDefinitionUtils
 	}
 
 	private static Pair<ITableDefinitionsAndSecurityBasedOnWorkspaceFiles, IMetadataDefManager> getTableDefinitionsFromDBI(
-		Map<String, List<String>> neededServersTables, boolean exportAllTablesFromReferencedServers, boolean exportMetaData)
+		Map<String, List<String>> neededServersTables, boolean exportAllTablesFromReferencedServers, boolean exportMetaData, boolean mapToRootPartitions)
 		throws CoreException, JSONException, IOException
 	{
 		DataModelManager dmm = ServoyModelFinder.getServoyModel().getDataModelManager();
@@ -104,7 +164,8 @@ public class TableDefinitionUtils
 		for (Entry<String, List<String>> neededServersTableEntry : neededServersTables.entrySet())
 		{
 			final String serverName = neededServersTableEntry.getKey();
-			final List<String> tables = neededServersTableEntry.getValue();
+			final List<String> tables = mapToRootPartitions ? mapToRootPartitionedTables(dmm, serverName, neededServersTableEntry.getValue())
+				: neededServersTableEntry.getValue();
 			final List<IFile> dbiz = getServerTableinfo(serverName, DataModelManager.COLUMN_INFO_FILE_EXTENSION, tables, exportAllTablesFromReferencedServers);
 
 			// minimum requirement for dbi files based export: all needed dbi files must be found
@@ -208,7 +269,7 @@ public class TableDefinitionUtils
 	{
 		// A. get only the needed servers (and tables)
 		final Map<String, List<String>> neededServersTables = getNeededServerTables(activeSolution, exportReferencedModules, exportI18NData);
-		return getTableDefinitionsFromDBI(neededServersTables, exportAllTablesFromReferencedServers, exportMetaData);
+		return getTableDefinitionsFromDBI(neededServersTables, exportAllTablesFromReferencedServers, exportMetaData, true);
 	}
 
 	public static List<IFile> getServerTableinfo(String serverName, String fileExtension, List<String> tablesNeeded, boolean exportAll)

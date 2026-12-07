@@ -16,23 +16,27 @@
  */
 package com.servoy.eclipse.model.repository;
 
-import static com.servoy.j2db.util.DatabaseUtils.deserializeServerInfo;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
+import java.rmi.RemoteException;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringTokenizer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
@@ -166,6 +170,7 @@ public class DataModelManager implements IServerInfoManager
 			@Override
 			public void tableInitialized(Table t)
 			{
+				if (t.isPartition()) return; // the partitioned parent table (and its .dbi file) already reports this for the shared columns
 				for (Column column : t.getColumns())
 				{
 					if (column.getColumnInfo() != null && column.getSequenceType() == ColumnInfo.UUID_GENERATOR &&
@@ -230,12 +235,15 @@ public class DataModelManager implements IServerInfoManager
 	public void loadAllColumnInfo(final ITable t) throws RepositoryException
 	{
 		if (t == null || !t.getExistInDB()) return;
+		IServerInternal s = (IServerInternal)sm.getServer(t.getServerName());
+		// partitions do not have a .dbi file of their own, they use the one of the root partitioned table
+		String rootName = getRootPartitionedTableName(s, t.getName());
+		boolean partition = !rootName.equals(t.getName());
 		removeErrorMarker(t.getServerName(), t.getName());
 		for (Column element : t.getColumns())
 		{
 			element.removeColumnInfo();
 		}
-		IServerInternal s = (IServerInternal)sm.getServer(t.getServerName());
 		String serverName = t.getServerName();
 		if (s != null)
 		{
@@ -245,7 +253,7 @@ public class DataModelManager implements IServerInfoManager
 				serverName = parentServerName;
 			}
 		}
-		IFile file = getDBIFile(serverName, t.getName());
+		IFile file = getRawDBIFile(serverName, rootName);
 		if (file != null && file.exists())
 		{
 			InputStream is = null;
@@ -255,25 +263,28 @@ public class DataModelManager implements IServerInfoManager
 				String json_table = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
 				if (s != null && s.getConfig().isEnabled() && s.isValid() && json_table != null)
 				{
-					deserializeTable(s, t, json_table);
+					deserializeTable(s, t, json_table, rootName, partition);
 				}
 			}
 			catch (JSONException e)
 			{
 				// maybe the .dbi file content is corrupt... add an error marker
-				addTableDeserializeErrorMarker(t.getServerName(), t.getName(), e.getMessage());
+				removeErrorMarker(t.getServerName(), rootName);
+				addTableDeserializeErrorMarker(t.getServerName(), rootName, e.getMessage());
 				throw new RepositoryException(e);
 			}
 			catch (CoreException e)
 			{
 				// maybe the .dbi file content is corrupt... add an error marker
-				addTableDeserializeErrorMarker(t.getServerName(), t.getName(), e.getMessage());
+				removeErrorMarker(t.getServerName(), rootName);
+				addTableDeserializeErrorMarker(t.getServerName(), rootName, e.getMessage());
 				throw new RepositoryException(e);
 			}
 			catch (RepositoryException e)
 			{
 				// maybe the .dbi file content is corrupt... add an error marker
-				addTableDeserializeErrorMarker(t.getServerName(), t.getName(), e.getMessage());
+				removeErrorMarker(t.getServerName(), rootName);
+				addTableDeserializeErrorMarker(t.getServerName(), rootName, e.getMessage());
 				throw e;
 			}
 			finally
@@ -294,21 +305,261 @@ public class DataModelManager implements IServerInfoManager
 				if (s != null && s.getConfig() != null && s.getConfig().getDataModelCloneFrom() != null && s.getConfig().getDataModelCloneFrom().length() != 0)
 					clonedServerWithoutTableDbiInDeveloper = true;
 			}
-			if (!clonedServerWithoutTableDbiInDeveloper)
+			if (!clonedServerWithoutTableDbiInDeveloper && !partition)
 			{
 				addMissingDBIMarker(t.getServerName(), t.getName(), false);
 			}
+
 			for (Column c : t.getColumns())
 			{
-				createNewColumnInfo(c, t.getPKColumnTypeRowIdentCount() == 1);//was missing - create automatic sequences if missing
+				createNewColumnInfo(c, !partition && t.getPKColumnTypeRowIdentCount() == 1);//was missing - create automatic sequences if missing
 			}
 		}
+	}
+
+	/**
+	 * Reloads the column info of the already loaded partitions (recursively) of the given partitioned table. Needed when the .dbi file of the root partitioned table changed,
+	 * because that file is shared by all its partitions.
+	 */
+	public void reloadPartitionsColumnInfo(ITable root) throws RepositoryException
+	{
+		if (root == null || !root.isPartitioned()) return;
+		IServer server = sm.getServer(root.getServerName());
+		if (!(server instanceof IServerInternal)) return;
+		IServerInternal s = (IServerInternal)server;
+		try
+		{
+			for (String partitionName : ((IServer)s).getPartitionNames(root.getName()))
+			{
+				// one failing partition must not prevent the other ones from being reloaded
+				try
+				{
+					if (s.isTableLoaded(partitionName))
+					{
+						ITable partition = s.getTable(partitionName);
+						loadAllColumnInfo(partition);
+						reloadPartitionsColumnInfo(partition);
+					}
+					else
+					{
+						// not initialized: do not read its columns from the database, only refresh the hidden flag from the .dbi of the root
+						ITable partition = s.getTableUninitialized(partitionName);
+						if (partition != null)
+						{
+							s.setTableMarkedAsHiddenInDeveloper(partition, getTableMetainfo(s, partitionName).hiddenInDeveloper);
+							reloadPartitionsColumnInfo(partition);
+						}
+					}
+				}
+				catch (RepositoryException | RuntimeException e)
+				{
+					ServoyLog.logError("Cannot reload the column info of partition '" + partitionName + "' of table '" + root.getName() + "'", e);
+				}
+			}
+		}
+		catch (RemoteException e)
+		{
+			throw new RepositoryException(e);
+		}
+	}
+
+	/**
+	 * Resolves the root partitioned table of the given table: follows the partition parents until a table that is not a partition is reached.
+	 * Returns the given table name if it is not a partition, if a parent cannot be found, or if the parent chain contains a cycle.
+	 *
+	 * @param tableName the table to start from.
+	 * @param parentOf returns the direct partition parent of a table, or null if the table is not a partition (or its parent cannot be found).
+	 */
+	public static String resolveRootPartitionedTableName(String tableName, UnaryOperator<String> parentOf)
+	{
+		if (tableName == null) return null;
+		Set<String> visited = new HashSet<String>();
+		visited.add(tableName);
+		String current = tableName;
+		while (true)
+		{
+			String parent = parentOf.apply(current);
+			if (parent == null) return current;
+			if (!visited.add(parent)) return tableName; // cycle, treat as a normal table
+			current = parent;
+		}
+	}
+
+	/**
+	 * Returns the name of the root partitioned table of the given table (this is the table that owns the .dbi file); the given name if it is not a partition.
+	 */
+	public static String getRootPartitionedTableName(IServerInternal server, String tableName)
+	{
+		if (!(server instanceof IServer)) return tableName;
+		return getRootPartitionedTableName((IServer)server, tableName);
+	}
+
+	/**
+	 * Same as {@link #getRootPartitionedTableName(IServerInternal, String)}.
+	 * <p>
+	 * This never loads anything: partition info is used only when the server is an {@link IServerInternal} whose table list is already loaded
+	 * ({@link IServerInternal#isTableListLoaded()}); otherwise (not loaded yet, being reloaded, database unreachable, unknown server type) the plain
+	 * table name is returned. In many places only the .dbi file matters (no real Server/Table connection needed) and {@link #getDBIFile(String, String)}
+	 * has many callers (builder, resource change handlers, quick fixes, exporters) that may hold workspace locks, so it must never trigger a database
+	 * connection or a table list load. Note that a lookup on a loaded server still goes through the server's loadingLock, so it can wait for a table
+	 * list load/reload that is just finishing on another thread (that part only reads the .dbi files, it does not connect to the database).
+	 * The table list is flagged as loaded before the column info provider (this class) is asked for the flags of the tables, so partition
+	 * resolution does work while the server is applying the .dbi info during its (re)load.
+	 */
+	public static String getRootPartitionedTableName(IServer server, String tableName)
+	{
+		if (server == null || tableName == null) return tableName;
+		if (!(server instanceof IServerInternal) || !((IServerInternal)server).isTableListLoaded()) return tableName;
+		IServerInternal serverInternal = (IServerInternal)server;
+		return resolveRootPartitionedTableName(tableName, name -> {
+			try
+			{
+				if (!serverInternal.isTableMarkedAsPartition(name)) return null;
+				return server.getPartitionParentName(name);
+			}
+			catch (RepositoryException | RemoteException e)
+			{
+				ServoyLog.logError(e);
+				return null;
+			}
+		});
+	}
+
+	public String getRootPartitionedTableName(String serverName, String tableName)
+	{
+		if (serverName == null || tableName == null) return tableName;
+		IServer server = sm.getServer(serverName);
+		return getRootPartitionedTableName(server, tableName);
+	}
+
+	/**
+	 * Tries to make live partition info available for the given server, by loading its table list if that is not done yet (and the server is enabled and valid).
+	 * <b>This can connect to the database</b>, so it must only be used by explicit, long running operations (like export), never by the code that resolves .dbi files.
+	 *
+	 * @return true if live partition info is available afterwards (the table list of the server is loaded, so {@link #getRootPartitionedTableName(String, String)}
+	 *         resolves partitions), false if the server is not reachable (or disabled, invalid, unknown).
+	 */
+	public boolean tryLoadPartitionInfo(String serverName)
+	{
+		if (serverName == null) return false;
+		IServer server = sm.getServer(serverName);
+		if (!(server instanceof IServerInternal)) return false;
+		IServerInternal serverInternal = (IServerInternal)server;
+		if (!serverInternal.isTableListLoaded() && serverInternal.getConfig() != null && serverInternal.getConfig().isEnabled() && serverInternal.isValid())
+		{
+			try
+			{
+				serverInternal.getTableAndViewNames(true); // loads the table list if needed; a failing load flags the server as invalid, it does not throw
+			}
+			catch (RepositoryException | RuntimeException e)
+			{
+				ServoyLog.logError(e);
+			}
+		}
+		return serverInternal.isTableListLoaded();
+	}
+
+	/**
+	 * Reads the .dbi files of the given server and returns for each partition that is listed in the 'visiblePartitions' of a root partitioned table the name of
+	 * that root table. This is the only partition info that is available without a live server: the partitions that the user showed in developer. All the .dbi files
+	 * of the server are read, so call it once per server (and operation) and reuse the result. Never returns null; unreadable files are logged and skipped.
+	 */
+	public Map<String, String> getVisiblePartitionRoots(String serverName)
+	{
+		Map<String, String> result = new HashMap<String, String>();
+		IFolder folder = serverName == null ? null : getServerInformationFolder(serverName);
+		if (folder == null || !folder.exists()) return result;
+		IResource[] members;
+		try
+		{
+			members = folder.members();
+		}
+		catch (CoreException e)
+		{
+			ServoyLog.logError(e);
+			return result;
+		}
+		for (IResource member : members)
+		{
+			if (!(member instanceof IFile) || !COLUMN_INFO_FILE_EXTENSION.equalsIgnoreCase(member.getFileExtension())) continue;
+			IFile file = (IFile)member;
+			if (!file.exists()) continue;
+			try (InputStream is = file.getContents(true))
+			{
+				String json = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
+				if (json == null) continue;
+				TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json);
+				if (tableInfo.name == null || tableInfo.visiblePartitions == null) continue;
+				for (String partitionName : tableInfo.visiblePartitions)
+				{
+					result.putIfAbsent(partitionName, tableInfo.name);
+				}
+			}
+			catch (IOException | CoreException | RuntimeException e)
+			{
+				// RuntimeException includes the JSONException of a malformed file
+				ServoyLog.logError("Cannot read visible partitions from " + file.getName(), e);
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Collects the names of all (direct and nested) partitions of the given table that are not hidden in developer, sorted by name.
+	 *
+	 * @param partitionsOf returns the direct partitions of a table.
+	 * @param isHidden tells if a partition is hidden in developer.
+	 */
+	public static List<String> collectVisiblePartitions(String tableName, Function<String, List<String>> partitionsOf, Predicate<String> isHidden)
+	{
+		List<String> result = new ArrayList<String>();
+		Set<String> visited = new HashSet<String>();
+		visited.add(tableName);
+		collectVisiblePartitions(tableName, partitionsOf, isHidden, result, visited);
+		Collections.sort(result);
+		return result;
+	}
+
+	private static void collectVisiblePartitions(String tableName, Function<String, List<String>> partitionsOf, Predicate<String> isHidden, List<String> result,
+		Set<String> visited)
+	{
+		List<String> partitions = partitionsOf.apply(tableName);
+		if (partitions == null) return;
+		for (String partitionName : partitions)
+		{
+			if (!visited.add(partitionName)) continue;
+			if (!isHidden.test(partitionName)) result.add(partitionName);
+			collectVisiblePartitions(partitionName, partitionsOf, isHidden, result, visited);
+		}
+	}
+
+	private List<String> getVisiblePartitions(ITable t)
+	{
+		if (!t.isPartitioned()) return Collections.emptyList();
+		IServer server = sm.getServer(t.getServerName());
+		if (!(server instanceof IServerInternal)) return Collections.emptyList();
+		IServerInternal serverInternal = (IServerInternal)server;
+		return collectVisiblePartitions(t.getName(), name -> {
+			try
+			{
+				return server.getPartitionNames(name);
+			}
+			catch (RepositoryException | RemoteException e)
+			{
+				ServoyLog.logError(e);
+				return Collections.emptyList();
+			}
+		}, serverInternal::isTableMarkedAsHiddenInDeveloper);
 	}
 
 	public TableMetaInfo getTableMetainfo(IServerInternal server, String tableName)
 	{
 		if (server == null || tableName == null || !server.getConfig().isEnabled() || !server.isValid()) return TableMetaInfo.DEFAULT; // this should never happen
-		IFile file = getDBIFile(server.getConfig().getDataModelCloneFrom() != null ? server.getConfig().getDataModelCloneFrom() : server.getName(), tableName);
+		// partitions use the .dbi file of their root partitioned table
+		String rootName = getRootPartitionedTableName(server, tableName);
+		boolean partition = !rootName.equals(tableName);
+		IFile file = getRawDBIFile(server.getConfig().getDataModelCloneFrom() != null ? server.getConfig().getDataModelCloneFrom() : server.getName(),
+			rootName);
 		if (file != null && file.exists())
 		{
 			InputStream is = null;
@@ -320,8 +571,13 @@ public class DataModelManager implements IServerInfoManager
 				if (json_table != null)
 				{
 					TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json_table);
-					if (tableName.equals(tableInfo.name))
+					if (rootName.equals(tableInfo.name))
 					{
+						if (partition)
+						{
+							// a partition is shown in developer only when the user opted in, through the visiblePartitions of the root partitioned table
+							return new TableMetaInfo(!tableInfo.visiblePartitions.contains(tableName), false); // a partition is never meta data, even if its root is
+						}
 						return new TableMetaInfo(tableInfo.hiddenInDeveloper, Boolean.TRUE.equals(tableInfo.isMetaData));
 					}
 				}
@@ -341,8 +597,8 @@ public class DataModelManager implements IServerInfoManager
 				// maybe the .dbi file content is corrupt... add an error marker
 				if (errMsg != null)
 				{
-					removeErrorMarker(server.getName(), tableName);
-					addTableDeserializeErrorMarker(server.getName(), tableName, errMsg);
+					removeErrorMarker(server.getName(), rootName);
+					addTableDeserializeErrorMarker(server.getName(), rootName, errMsg);
 				}
 				if (is != null)
 				{
@@ -352,13 +608,15 @@ public class DataModelManager implements IServerInfoManager
 			}
 		}
 
-		return TableMetaInfo.DEFAULT; // file does not exist, is empty or something unexpected happened
+		// file does not exist, is empty or something unexpected happened; a partition is hidden unless the user opted in
+		return partition ? new TableMetaInfo(true, false) : TableMetaInfo.DEFAULT;
 	}
 
 	// delete file
 	public void removeAllColumnInfo(ITable t) throws RepositoryException
 	{
 		if (t == null) return;
+		if (t.isPartition()) return; // partitions do not have a .dbi file of their own
 		IFile file = getDBIFile(t.getServerName(), t.getName());
 		if (file.exists())
 		{
@@ -434,6 +692,7 @@ public class DataModelManager implements IServerInfoManager
 	private void updateAllColumnInfoImpl(final ITable t, boolean checkForMarkers) throws RepositoryException
 	{
 		if (t == null || !writeDBIFiles) return;
+		if (t.isPartition()) return; // partitions do not have a .dbi file of their own, the one of the root partitioned table is used
 
 		// do not write dbi files of clones, just load content from parent server
 		IServerInternal server = (IServerInternal)sm.getServer(t.getServerName());
@@ -498,7 +757,7 @@ public class DataModelManager implements IServerInfoManager
 						writingMarkerFreeDBIFile = null;
 					}
 
-					file.setContents(source, true, false, null);
+					file.setContents(source, true, true, null);
 				}
 				else
 				{
@@ -571,7 +830,7 @@ public class DataModelManager implements IServerInfoManager
 			try (InputStream is = dbiFile.getContents(true))
 			{
 				String json = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
-				return deserializeServerInfo(serverName, json).serverSettings;
+				return DatabaseUtils.deserializeServerInfo(serverName, json).serverSettings;
 			}
 			catch (Exception e)
 			{
@@ -604,6 +863,11 @@ public class DataModelManager implements IServerInfoManager
 	public void updateHiddenInDeveloperState(Table t) throws RepositoryException
 	{
 		if (t == null || !t.getExistInDB()) return;
+		if (t.isPartition())
+		{
+			updateHiddenInDeveloperStateForPartitions(Collections.singletonList(t));
+			return;
+		}
 		InputStream is = null;
 		try
 		{
@@ -621,6 +885,7 @@ public class DataModelManager implements IServerInfoManager
 						t.acquireReadLock();
 						TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json_table);
 						tableInfo.hiddenInDeveloper = t.isMarkedAsHiddenInDeveloper();
+						if (t.isPartitioned()) tableInfo.visiblePartitions = new ArrayList<String>(getVisiblePartitions(t));
 						tObj = serializeTableInfo(tableInfo);
 					}
 					finally
@@ -628,7 +893,7 @@ public class DataModelManager implements IServerInfoManager
 						t.releaseReadLock();
 					}
 					InputStream source = new ByteArrayInputStream(tObj.getBytes("UTF8"));
-					file.setContents(source, true, false, null);
+					file.setContents(source, true, true, null);
 				}
 			}
 			else
@@ -674,6 +939,123 @@ public class DataModelManager implements IServerInfoManager
 				Utils.closeInputStream(is);
 				is = null;
 			}
+		}
+	}
+
+	/**
+	 * A partition does not have a .dbi file of its own; the fact that the user chose to show it in developer is stored in the visiblePartitions of the
+	 * .dbi file of its root partitioned table. This updates that list (creating the .dbi file of the root if it does not exist yet).
+	 */
+	public void updateHiddenInDeveloperStateForPartitions(Collection< ? extends ITable> partitions) throws RepositoryException
+	{
+		// a root partitioned table .dbi is written only once, no matter how many of its partitions were changed
+		Set<Pair<String, String>> roots = new LinkedHashSet<Pair<String, String>>();
+		for (ITable partition : partitions)
+		{
+			if (partition == null || !partition.isPartition() || !partition.getExistInDB()) continue;
+			IServerInternal s = (IServerInternal)sm.getServer(partition.getServerName());
+			if (s == null) continue;
+			String rootName = getRootPartitionedTableName(s, partition.getName());
+			if (!rootName.equals(partition.getName())) roots.add(new Pair<String, String>(partition.getServerName(), rootName));
+		}
+		for (Pair<String, String> root : roots)
+		{
+			updateVisiblePartitions(root.getLeft(), root.getRight());
+		}
+	}
+
+	/**
+	 * A partition does not have a .dbi file of its own; the fact that the user chose to show it in developer is stored in the visiblePartitions of the
+	 * .dbi file of its root partitioned table. This recomputes that list from the current in-memory state of the partitions and writes it (creating the
+	 * .dbi file of the root if it does not exist yet).
+	 */
+	private void updateVisiblePartitions(String serverName, String rootName) throws RepositoryException
+	{
+		if (!writeDBIFiles) return;
+		IServerInternal s = (IServerInternal)sm.getServer(serverName);
+		if (s == null || !s.getConfig().isEnabled() || !s.isValid()) return;
+		if (s.getConfig().getDataModelCloneFrom() != null) return; // do not write dbi files of clones
+
+		InputStream is = null;
+		try
+		{
+			IFile file = getRawDBIFile(serverName, rootName);
+			if (file == null) return;
+			if (file.exists())
+			{
+				ITable root = s.getTableUninitialized(rootName); // no need to read the columns of the root from the database
+				if (root == null) return;
+				is = file.getContents(true);
+				String json_table = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
+				if (json_table == null) return;
+				TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json_table);
+				tableInfo.visiblePartitions = new ArrayList<String>(getVisiblePartitions(root));
+				String out = serializeTableInfo(tableInfo);
+				// do not let the resource change event revert the in-memory state of the partitions we just changed
+				writingMarkerFreeDBIFile = file;
+				try
+				{
+					file.setContents(new ByteArrayInputStream(out.getBytes("UTF8")), true, true, null);
+				}
+				finally
+				{
+					writingMarkerFreeDBIFile = null;
+				}
+			}
+			else
+			{
+				// nothing to store (and so no file to create) when no partition is visible
+				ITable uninitializedRoot = s.getTableUninitialized(rootName);
+				if (uninitializedRoot == null || getVisiblePartitions(uninitializedRoot).isEmpty()) return;
+				ITable root = s.getTable(rootName);
+				if (root == null) return;
+				String out;
+				try
+				{
+					root.acquireReadLock();
+					out = serializeTable(root);
+				}
+				finally
+				{
+					root.releaseReadLock();
+				}
+				// do not inhibit reload of the (new) dbi file, because we could have error markers saying that the file does not exist - and they need to be cleared
+				ResourcesUtils.createFileAndParentContainers(file, new ByteArrayInputStream(out.getBytes("UTF8")), true);
+			}
+		}
+		catch (JSONException | CoreException e)
+		{
+			addTableDeserializeErrorMarker(serverName, rootName, e.getMessage());
+			throw new RepositoryException(e);
+		}
+		catch (UnsupportedEncodingException e)
+		{
+			throw new RepositoryException(e);
+		}
+		finally
+		{
+			Utils.closeInputStream(is);
+		}
+	}
+
+	/**
+	 * Returns the visiblePartitions that are currently stored in the .dbi file of the given table (empty if there is no such file or it cannot be read).
+	 */
+	private List<String> readStoredVisiblePartitions(ITable t)
+	{
+		IFile file = getDBIFile(t.getServerName(), t.getName());
+		if (file == null || !file.exists()) return Collections.emptyList();
+		try (InputStream is = file.getContents(true))
+		{
+			String json_table = Utils.getTXTFileContent(is, Charset.forName("UTF8"));
+			if (json_table == null) return Collections.emptyList();
+			TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json_table);
+			return tableInfo.visiblePartitions != null ? tableInfo.visiblePartitions : Collections.emptyList();
+		}
+		catch (Exception e)
+		{
+			// corrupt or unreadable file, nothing to preserve
+			return Collections.emptyList();
 		}
 	}
 
@@ -737,13 +1119,16 @@ public class DataModelManager implements IServerInfoManager
 		return file.equals(writingMarkerFreeDBIFile);
 	}
 
-	private void deserializeTable(IServerInternal s, ITable t, String json_table) throws RepositoryException, JSONException
+	private void deserializeTable(IServerInternal s, ITable t, String json_table, String tableNameInDBI, boolean partition)
+		throws RepositoryException, JSONException
 	{
+		// "tableNameInDBI" can be the root partitioned table in case "t" is a partition of that (there is
+		// only one .dbi stored/used for all partitions of a partitioned table); otherwise it's just the normal table name
 		int existingColumnInfo = 0;
 		TableDef tableInfo = DatabaseUtils.deserializeTableInfo(json_table);
-		if (!t.getName().equals(tableInfo.name))
+		if (!tableNameInDBI.equals(tableInfo.name))
 		{
-			throw new RepositoryException("Table name does not match dbi file name for " + t.getName());
+			throw new RepositoryException("Table name does not match dbi file name for " + tableNameInDBI);
 		}
 
 		List<IColumn> changedColumns = null;
@@ -762,7 +1147,7 @@ public class DataModelManager implements IServerInfoManager
 					DatabaseUtils.updateColumnInfo(c, cid);
 					changedColumns.add(c);
 				}
-				addDifferenceMarkersIfNecessary(c, cid, t, cname);
+				if (!partition) addDifferenceMarkersIfNecessary(c, cid, t, cname);
 			}
 		}
 
@@ -776,16 +1161,17 @@ public class DataModelManager implements IServerInfoManager
 					ColumnInfoDef cid = tableInfo.columnInfoDefSet.get(j);
 					if (c.getName().equals(Ident.RESERVED_NAME_PREFIX + cid.name))
 					{
-						addDifferenceMarker(new TableDifference(t, c.getName(), TableDifference.COLUMN_MISSING_FROM_DBI_FILE, null, null, true));
+						if (!partition)
+							addDifferenceMarker(new TableDifference(t, c.getName(), TableDifference.COLUMN_MISSING_FROM_DBI_FILE, null, null, true));
 						colExists = true;
 					}
 				}
-				if (!colExists)
+				if (!colExists && !partition)
 				{
 					addDifferenceMarker(new TableDifference(t, c.getName(), TableDifference.COLUMN_MISSING_FROM_DBI_FILE, null, null));
 				}
 				// only create servoy sequences when this was a new table and there is only 1 pk column
-				createNewColumnInfo(c, existingColumnInfo == 0 && t.getPKColumnTypeRowIdentCount() == 1);//was missing - create automatic sequences if missing
+				createNewColumnInfo(c, !partition && existingColumnInfo == 0 && t.getPKColumnTypeRowIdentCount() == 1);//was missing - create automatic sequences if missing
 			}
 		}
 
@@ -794,9 +1180,9 @@ public class DataModelManager implements IServerInfoManager
 			t.setTableInvalidInDeveloperBecauseNoPk(true);
 			//s.setTableMarkedAsHiddenInDeveloper(t.getName(), true);
 		}
-		else s.setTableMarkedAsHiddenInDeveloper(t, tableInfo.hiddenInDeveloper);
+		else s.setTableMarkedAsHiddenInDeveloper(t, partition ? !tableInfo.visiblePartitions.contains(t.getName()) : tableInfo.hiddenInDeveloper);
 
-		t.setMarkedAsMetaData(Boolean.TRUE.equals(tableInfo.isMetaData));
+		t.setMarkedAsMetaData(!partition && Boolean.TRUE.equals(tableInfo.isMetaData)); // a partition does not inherit meta data from its root
 
 		// let table editors and so on now that a columns are loaded
 		if (changedColumns != null)
@@ -841,6 +1227,11 @@ public class DataModelManager implements IServerInfoManager
 		tableInfo.hiddenInDeveloper = t.isMarkedAsHiddenInDeveloper();
 		tableInfo.isMetaData = t.isMarkedAsMetaData();
 		tableInfo.tableType = t.getTableType();
+		// keep the partitions the user chose to show in developer, they are stored in the .dbi of the partitioned table
+		// when the table is not (currently) flagged as partitioned (for example because the partition detection failed once) keep what is already stored,
+		// otherwise a rewrite of the .dbi would permanently drop the opt-ins
+		tableInfo.visiblePartitions = new ArrayList<String>(
+			t.isPartitioned() || t instanceof AbstractMemTable ? getVisiblePartitions(t) : readStoredVisiblePartitions(t));
 
 		List<String> colNames = new ArrayList<String>();
 		Collection<Column> col = t.getColumns();
@@ -941,6 +1332,10 @@ public class DataModelManager implements IServerInfoManager
 		tobj.put(TableDef.PROP_TABLE_TYPE, tableInfo.tableType);
 		if (tableInfo.hiddenInDeveloper) tobj.put(TableDef.HIDDEN_IN_DEVELOPER, true);
 		if (Boolean.TRUE.equals(tableInfo.isMetaData)) tobj.put(TableDef.IS_META_DATA, true);
+		if (tableInfo.visiblePartitions != null && !tableInfo.visiblePartitions.isEmpty())
+		{
+			tobj.put(TableDef.VISIBLE_PARTITIONS, new JSONArray(tableInfo.visiblePartitions));
+		}
 
 		JSONArray carray = new ServoyJSONArray();
 		for (ColumnInfoDef cid : tableInfo.columnInfoDefSet)
@@ -1041,7 +1436,19 @@ public class DataModelManager implements IServerInfoManager
 		return getDBIFile(stn[0], stn[1]);
 	}
 
+	/**
+	 * Returns the .dbi file of the given table. Partitions do not have a .dbi file of their own: for a partition the .dbi file
+	 * of its root partitioned table is returned.
+	 */
 	public IFile getDBIFile(String serverName, String tableName)
+	{
+		return getRawDBIFile(serverName, getRootPartitionedTableName(serverName, tableName));
+	}
+
+	/**
+	 * Returns the .dbi file named after the given table, without resolving partitions to their root partitioned table.
+	 */
+	public IFile getRawDBIFile(String serverName, String tableName)
 	{
 		if (resourceProject == null)
 		{
@@ -1293,7 +1700,7 @@ public class DataModelManager implements IServerInfoManager
 				}
 			}
 
-			// we have an active solution with a resources project but with invalid security info; add problem marker
+			// we have an active solution with a resources project but with invalid dbi info; add problem marker
 			ServoyMarker mk = MarkerMessages.DBIBadDBInfo.fill(message);
 			ServoyBuilder.addMarker(file, mk.getType(), mk.getText(), charNo, ServoyBuilder.DBI_BAD_INFO, IMarker.PRIORITY_NORMAL, "JSON file");
 		}
@@ -1828,6 +2235,7 @@ public class DataModelManager implements IServerInfoManager
 		try
 		{
 			IFile file = getDBIFile(c.getTable().getServerName(), c.getTable().getName());
+			String dbiTableName = getRootPartitionedTableName(c.getTable().getServerName(), c.getTable().getName());
 			if (file.exists())
 			{
 				InputStream is = file.getContents(true);
@@ -1844,9 +2252,9 @@ public class DataModelManager implements IServerInfoManager
 				if (dbiFileContent != null)
 				{
 					TableDef tableInfo = DatabaseUtils.deserializeTableInfo(dbiFileContent);
-					if (!c.getTable().getName().equals(tableInfo.name))
+					if (!dbiTableName.equals(tableInfo.name))
 					{
-						throw new RepositoryException("Table name does not match dbi file name for " + c.getTable().getName());
+						throw new RepositoryException("Table name does not match dbi file name for " + dbiTableName);
 					}
 					ColumnInfoDef cid = null;
 					for (int i = tableInfo.columnInfoDefSet.size() - 1; i >= 0; i--)
@@ -1921,6 +2329,8 @@ public class DataModelManager implements IServerInfoManager
 					for (String tableName : server.getTableAndViewNames(true))
 					{
 						if (!tableNames.contains(tableName)) continue;
+						// partitions use the .dbi file of their root partitioned table, they do not need one of their own
+						if (!getRootPartitionedTableName(server, tableName).equals(tableName)) continue;
 						if (serverInformationFolder != null &&
 							!serverInformationFolder.getFile(tableName + DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT).exists())
 						{

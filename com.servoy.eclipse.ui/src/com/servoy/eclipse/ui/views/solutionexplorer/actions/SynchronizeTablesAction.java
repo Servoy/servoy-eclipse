@@ -79,6 +79,12 @@ public class SynchronizeTablesAction extends OpenWizardAction implements ISelect
 				{
 					state = true;
 				}
+				// partitions do not have a .dbi file of their own, so synchronizing is never possible for a selection that contains one
+				Iterator<SimpleUserNode> partitionCheck = sel.iterator();
+				while (partitionCheck.hasNext() && state)
+				{
+					if (partitionCheck.next().getType() == UserNodeType.PARTITION) state = false;
+				}
 				if (state)
 				{
 					selection = sel;

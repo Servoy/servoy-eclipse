@@ -573,6 +573,10 @@
       </markerResolutionGenerator>    
       <markerResolutionGenerator
             class="com.servoy.eclipse.core.quickfix.ServoyQuickFixGenerator"
+            markerType="com.servoy.eclipse.core.obsoletePartitionDbi">
+      </markerResolutionGenerator>
+      <markerResolutionGenerator
+            class="com.servoy.eclipse.core.quickfix.ServoyQuickFixGenerator"
             markerType="com.servoy.eclipse.core.missingProjectReference">
       </markerResolutionGenerator>     
    </extension>

@@ -74,7 +74,6 @@ import org.eclipse.dltk.javascript.ast.VariableStatement;
 import org.eclipse.dltk.javascript.ast.v4.LetStatement;
 import org.eclipse.dltk.javascript.parser.JavaScriptParserUtil;
 import org.eclipse.dltk.javascript.ui.scriptdoc.JavaDoc2HTMLTextReader;
-import org.eclipse.jface.viewers.DecorationOverlayIcon;
 import org.eclipse.jface.viewers.IDecoration;
 import org.eclipse.jface.viewers.IStructuredContentProvider;
 import org.eclipse.jface.viewers.Viewer;
@@ -131,6 +130,7 @@ import com.servoy.eclipse.ui.scripting.CalculationModeHandler;
 import com.servoy.eclipse.ui.util.EditorUtil;
 import com.servoy.eclipse.ui.util.ElementUtil;
 import com.servoy.eclipse.ui.util.MediaNode;
+import com.servoy.eclipse.ui.util.ScalingDecorationOverlayIcon;
 import com.servoy.j2db.BasicFormController.JSForm;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.FormManager.HistoryProvider;
@@ -747,7 +747,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 				lm = getJSMethods(JSViewDataSource.class, IExecutingEnviroment.TOPLEVEL_DATASOURCES + prefix, null, UserNodeType.FOUNDSET_MANAGER_ITEM, null,
 					null);
 			}
-			else if (type == UserNodeType.TABLE)
+			else if (type == UserNodeType.TABLE || type == UserNodeType.PARTITION)
 			{
 				String prefix = '.' + DataSourceUtilsBase.DB_DATASOURCE_SCHEME + '.' + ((TableWrapper)un.getRealObject()).getServerName() + '.' +
 					((TableWrapper)un.getRealObject()).getTableName();
@@ -1265,20 +1265,38 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 		{
 			try
 			{
+				// getTableNames includes the partitions: hidden partitions are only added as (grayed out) children of their partitioned table node;
+				// partitions that are not hidden are listed here as well, as PARTITION nodes (so delete/copy/synchronize are never enabled for them),
+				// and they are also children of their partitioned table
 				List<String> tableNames = server.getTableNames(true);
 				Collections.sort(tableNames);
 
 				List<String> hiddenTables = null;
 				List<String> invalidBecauseNoPK = null;
 				List<String> metadataTables = null;
+				Set<String> partitionedTables = new HashSet<>();
+				Set<String> partitionTables = new HashSet<>();
 				for (String tableName : tableNames)
 				{
 					int nodeFlags = determineFlags(server, tableName);
+					// The table may not have been initialized yet (i.e. loaded columns).
+					// Do not get the table object here because that may cause loading all columns of all tables from
+					// developer rendering developer unresponsive for a long time.
+					String dataSource = server.getTableDatasource(tableName);
+					boolean partitioned = isPartitioned(server, tableName);
+					boolean partition = server.isTableMarkedAsPartition(tableName);
+					if (partitioned) partitionedTables.add(tableName);
+					if (partition) partitionTables.add(tableName);
 
 					if ((nodeFlags & SimpleUserNode.FLAG_HIDDEN) != 0)
 					{
-						if (hiddenTables == null) hiddenTables = new ArrayList<String>();
-						hiddenTables.add(tableName);
+						// show only normal 'hidden' tables here; we don't show partitions in the main list if they are hidden; that would
+						// be messy as there could be hundreds of partitions & they will appear anyway as children of their parent partitioned table
+						if (!partition)
+						{
+							if (hiddenTables == null) hiddenTables = new ArrayList<String>();
+							hiddenTables.add(tableName);
+						}
 					}
 					else if ((nodeFlags & SimpleUserNode.FLAG_METADATA) != 0)
 					{
@@ -1292,13 +1310,16 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 					}
 					else
 					{
-						// The table may not have been initialized yet (i.e. loaded columns).
-						// Do not get the table object here because that may cause loading all columns of all tables from
-						// developer rendering developer unresponsive for a long time.
-						String dataSource = server.getTableDatasource(tableName);
-						UserNode node = new UserNode(tableName, type, new DataSourceFeedback(dataSource), DataSourceWrapperFactory.getWrapper(dataSource),
-							uiActivator.loadImageFromBundle("table.png"));
+						Image image = createTableImage(partitioned, partition);
+
+						// a partition that is shown must never be handled like a table (delete, copy, synchronize), so it gets its own node type
+						UserNode node = new UserNode(tableName, partition ? UserNodeType.PARTITION : type,
+							new DataSourceFeedback(dataSource, false, partitioned, partition), DataSourceWrapperFactory.getWrapper(dataSource), image);
 						node.setClientSupport(ClientSupport.All);
+						if (partitioned)
+						{
+							addPartitionNodes(server, tableName, node, new HashSet<String>());
+						}
 						dlm.add(node);
 					}
 				}
@@ -1308,19 +1329,23 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 					{
 						String dataSource = server.getTableDatasource(name);
 
-						Image image = uiActivator.loadImageFromBundle("metadata_table.png");
-						if (image == null)
+						Image image = applyDecoratorAndCache("table.png", "layout_decorator.png", IDecoration.TOP_LEFT, "metadata_table.png");
+						if (partitionedTables.contains(name))
 						{
-							//we don't have a metadata icon, for now we add some decorator over the existing table icon
-							image = uiActivator.loadImageFromBundle("table.png");
-							image = new DecorationOverlayIcon(image,
-								com.servoy.eclipse.ui.Activator.loadDefaultImageDescriptorFromBundle("layout_decorator.png"),
-								IDecoration.TOP_LEFT).createImage();
-							uiActivator.putImageInCache("metadata_table.png", image);
+							if (partitionTables.contains(name)) image = applyDecoratorAndCache(
+								applyDecoratorAndCache(image, "partitioned_table_dec.svg", IDecoration.BOTTOM_LEFT, "partitioned_md_table_bl.png"),
+								"partition_table_dec.svg", IDecoration.TOP_RIGHT, "partitioned_md_partition_table_right.png");
+							else image = applyDecoratorAndCache(image, "partitioned_table_dec.svg", IDecoration.TOP_RIGHT, "partitioned_md_table.png");
 						}
-						UserNode node = new UserNode(name, type, new DataSourceFeedback(dataSource, true), DataSourceWrapperFactory.getWrapper(dataSource),
+						else if (partitionTables.contains(name))
+							image = applyDecoratorAndCache(image, "partition_table_dec.svg", IDecoration.TOP_RIGHT, "partition_md_table.png");
+
+						UserNode node = new UserNode(name, partitionTables.contains(name) ? UserNodeType.PARTITION : type,
+							new DataSourceFeedback(dataSource, true, partitionedTables.contains(name), partitionTables.contains(name)),
+							DataSourceWrapperFactory.getWrapper(dataSource),
 							image);
 						node.setFlags(SimpleUserNode.FLAG_METADATA);
+						if (partitionedTables.contains(name)) addPartitionNodes(server, name, node, new HashSet<String>());
 						dlm.add(node);
 					}
 				}
@@ -1335,6 +1360,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 						node.setFlags(SimpleUserNode.FLAG_HIDDEN);
 						node.setAppearenceFlags(SimpleUserNode.TEXT_GRAYED_OUT);
 						node.setToolTipText(Messages.SolutionExplorerListContentProvider_hidden);
+						if (partitionedTables.contains(name)) addPartitionNodes(server, name, node, new HashSet<String>());
 						dlm.add(node);
 					}
 				}
@@ -1347,11 +1373,24 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 						String dataSource = server.getTableDatasource(name);
 						if (dataSource != null)
 						{
-							UserNode node = new UserNode(name, type, DataSourceWrapperFactory.getWrapper(dataSource),
-								uiActivator.loadImageFromBundle("table.png"));
+							boolean partitioned = partitionedTables.contains(name);
+							boolean partition = partitionTables.contains(name);
+							Image image = createTableImage(partitioned, partition);
+							UserNode node;
+							if (partitioned || partition)
+							{
+								node = new UserNode(name, partition ? UserNodeType.PARTITION : type,
+									new DataSourceFeedback(dataSource, false, partitioned, partition), DataSourceWrapperFactory.getWrapper(dataSource), image);
+								node.setToolTipText(Messages.SolutionExplorerListContentProvider_hiddenBecauseNoPK + " " + node.getToolTipText());
+							}
+							else
+							{
+								node = new UserNode(name, type, DataSourceWrapperFactory.getWrapper(dataSource), image);
+								node.setToolTipText(Messages.SolutionExplorerListContentProvider_hiddenBecauseNoPK);
+							}
 							//node.setAppearenceFlags(SimpleUserNode.TEXT_GRAYED_OUT);
 							node.setFlags(SimpleUserNode.FLAG_NO_PK);
-							node.setToolTipText(Messages.SolutionExplorerListContentProvider_hiddenBecauseNoPK);
+							if (partitioned) addPartitionNodes(server, name, node, new HashSet<String>());
 							dlm.add(node);
 						}
 					}
@@ -1363,6 +1402,104 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			}
 		}
 		return dlm.toArray(new SimpleUserNode[dlm.size()]);
+	}
+
+	private static Image createTableImage(boolean partitioned, boolean partition)
+	{
+		if (partitioned)
+		{
+			if (partition) return applyDecoratorAndCache(
+				applyDecoratorAndCache("table.png", "partitioned_table_dec.svg", IDecoration.TOP_LEFT, "partitioned_table_left.png"),
+				"partition_table_dec.svg", IDecoration.TOP_RIGHT, "partition_table_that_is_partitioned.png");
+			return applyDecoratorAndCache("table.png", "partitioned_table_dec.svg", IDecoration.TOP_RIGHT, "partitioned_table.png");
+		}
+		if (partition) return applyDecoratorAndCache("table.png", "partition_table_dec.svg", IDecoration.TOP_RIGHT, "partition_table.png");
+		return uiActivator.loadImageFromBundle("table.png");
+	}
+
+	private static Image applyDecoratorAndCache(Image img, String decoratorImageName, int decoratorPosition, String cachedImageName)
+	{
+		final Supplier<Image> decoratedImageCreator = () -> {
+			return new ScalingDecorationOverlayIcon(img,
+				com.servoy.eclipse.ui.Activator.loadDefaultImageDescriptorFromBundle(decoratorImageName),
+				decoratorPosition).createImage();
+		};
+
+		// the image is always cached under a name (the cache owns and disposes it), an uncached decorated image would never be disposed
+		if (cachedImageName == null) throw new IllegalArgumentException("cachedImageName is required, an uncached decorated image would leak");
+		return uiActivator.loadImageFromBundleOrGenerateCachedImg(cachedImageName, decoratedImageCreator);
+	}
+
+	private static Image applyDecoratorAndCache(String imgName, String decoratorImageName, int decoratorPosition, String cachedImageName)
+	{
+		Image cachedImage = cachedImageName != null ? uiActivator.loadImageFromBundle(cachedImageName) : null;
+
+		return cachedImage != null ? cachedImage
+			: applyDecoratorAndCache(uiActivator.loadImageFromBundle(imgName), decoratorImageName, decoratorPosition, cachedImageName);
+	}
+
+	private static boolean isPartitioned(IServerInternal server, String tableName)
+	{
+		try
+		{
+			return server instanceof IServer && ((IServer)server).isTablePartitioned(tableName);
+		}
+		catch (RepositoryException | RemoteException e)
+		{
+			ServoyLog.logError(e);
+			return false;
+		}
+	}
+
+	/**
+	 * Adds the partitions (recursively) of the given partitioned table as children of its node. Hidden partitions (the default) are shown grayed-out,
+	 * partitions that the user chose to show are shown as normal nodes.
+	 */
+	private static void addPartitionNodes(IServerInternal server, String tableName, SimpleUserNode tableNode, Set<String> visited)
+	{
+		try
+		{
+			List<String> partitionNames = ((IServer)server).getPartitionNames(tableName);
+			List<SimpleUserNode> partitionNodes = new ArrayList<SimpleUserNode>(partitionNames.size());
+			for (String partitionName : partitionNames)
+			{
+				if (!visited.add(partitionName)) continue; // protect against cycles
+				String dataSource = server.getTableDatasource(partitionName);
+				boolean hidden = server.isTableMarkedAsHiddenInDeveloper(partitionName);
+				boolean partitioned = isPartitioned(server, partitionName);
+				Image img = createTableImage(partitioned, true);
+				UserNode node;
+				if (hidden)
+				{
+					node = new UserNode(partitionName, UserNodeType.PARTITION,
+						/* metadata is reported already on the top level partition, we can give false for metadata here */
+						new DataSourceFeedback(dataSource, false, partitioned, true),
+						DataSourceWrapperFactory.getWrapper(dataSource),
+						img);
+					node.setFlags(SimpleUserNode.FLAG_HIDDEN);
+					node.setAppearenceFlags(SimpleUserNode.TEXT_GRAYED_OUT);
+					node.setToolTipText(Messages.SolutionExplorerListContentProvider_hidden + " " + node.getToolTipText());
+				}
+				else
+				{
+					node = new UserNode(partitionName, UserNodeType.PARTITION,
+						/* metadata is reported already on the top level partition, we can give false for metadata here */
+						new DataSourceFeedback(dataSource, false, partitioned, true),
+						DataSourceWrapperFactory.getWrapper(dataSource), img);
+				}
+				node.parent = tableNode;
+				if (partitioned) addPartitionNodes(server, partitionName, node, visited);
+				partitionNodes.add(node);
+			}
+			if (partitionNodes.size() > 0)
+			{
+				tableNode.children = partitionNodes.toArray(new SimpleUserNode[partitionNodes.size()]);
+			}
+		}
+		catch (RepositoryException | RemoteException e)
+		{
+			ServoyLog.logError(e);
+		}
 	}
 
 	public static int determineFlags(IServerInternal server, String tableName)
@@ -3170,11 +3307,9 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 	{
 		private final String dataSource;
 		private boolean isMetadata = false;
+		private boolean isPartitioned = false;
+		private boolean isPartition = false;
 
-		/**
-		 * @param name
-		 * @param tableName
-		 */
 		public DataSourceFeedback(String dataSource)
 		{
 			this.dataSource = dataSource;
@@ -3184,6 +3319,14 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 		{
 			this(datasource);
 			this.isMetadata = isMetadata;
+		}
+
+		public DataSourceFeedback(String datasource, boolean isMetadata, boolean isPartitioned, boolean isPartition)
+		{
+			this(datasource, isMetadata);
+			this.isMetadata = isMetadata;
+			this.isPartitioned = isPartitioned;
+			this.isPartition = isPartition;
 		}
 
 		public String getSample()
@@ -3198,7 +3341,8 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 		public String getToolTipText()
 		{
-			return "<pre>" + (isMetadata ? "Metadata table " : "Table") + " with datasource: '<b>" + getCode() + "\'</b><pre";
+			return "<pre>" + (isMetadata ? "[metadata]" : "") + (isPartitioned ? "[partitioned]" : "") + (isPartition ? "[partition]" : "") +
+				((isMetadata || isPartitioned || isPartition) ? " " : "") + "table with datasource: '<b>" + getCode() + "\'</b></pre>";
 		}
 
 	}

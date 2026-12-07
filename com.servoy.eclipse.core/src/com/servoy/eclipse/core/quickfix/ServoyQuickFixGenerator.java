@@ -324,6 +324,10 @@ public class ServoyQuickFixGenerator implements IMarkerResolutionGenerator
 					fixes = new IMarkerResolution[] { new ClearLingeringTableFilesQuickFix(persist, servoyProject) };
 				}
 			}
+			else if (type.equals(ServoyBuilder.OBSOLETE_PARTITION_DBI_TYPE))
+			{
+				fixes = new IMarkerResolution[] { new DeleteObsoletePartitionDbiQuickFix() };
+			}
 			else if (type.equals(ServoyBuilder.INVALID_TABLE_NO_PRIMARY_KEY_TYPE))
 			{
 				String serverName = marker.getAttribute("serverName", null);

@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.eclipse.core.resources.IProject;
@@ -133,7 +134,7 @@ public class Activator extends AbstractUIPlugin
 
 	private final Map<String, Image> imageCacheOld = new HashMap<String, Image>();
 
-	private final Map<String, Image> imageCacheBundle = new HashMap<String, Image>();
+	private final Map<String, Image> imageCacheBundle = new ConcurrentHashMap<String, Image>();
 
 	private final Map<String, Image> grayCacheBundle = new HashMap<String, Image>();
 
@@ -597,49 +598,61 @@ public class Activator extends AbstractUIPlugin
 
 	public Image loadImageFromBundle(final String name, final boolean disabled)
 	{
-		final String storeName;
-		if (disabled)
-		{
-			storeName = name + "__DISABLED__";
-		}
-		else
-		{
-			storeName = name;
-		}
+		final String storeName = disabled ? name + "__DISABLED__" : name;
 		Image img = imageCacheBundle.get(storeName);
 		if (img == null)
 		{
-			Display.getDefault().syncExec(new Runnable()
+			// No lock and no UI thread involved: images are created on the calling thread (SWT falls back to Display.getDefault() when there is no current display).
+			// When several threads create the same key at the same time, cacheImageIfAbsent keeps one image and disposes the others, which were never handed out.
+			Image created = null;
+			if (disabled)
 			{
+				// first just load the normal image from the cache (or create and store it in the cache so it will be disposed)
+				Image normal = loadImageFromBundle(name, false);
+				if (normal != null) created = new Image(normal.getDevice(), normal, SWT.IMAGE_DISABLE);
+			}
+			else
+			{
+				ImageDescriptor id = Activator.loadImageDescriptorFromBundle(name);
+				if (id != null) created = id.createImage();
+			}
+			if (created != null) img = cacheImageIfAbsent(storeName, created);
+		}
+		return img;
+	}
 
-				@Override
-				public void run()
-				{
-					if (disabled)
-					{
-						// first just load the normal image from the cache (or create and store it in the cache so it will be disposed)
-						Image img = loadImageFromBundle(name, false);
-						if (img != null)
-						{
-							img = new Image(img.getDevice(), img, SWT.IMAGE_DISABLE);
-							imageCacheBundle.put(storeName, img);
-						}
-					}
-					else
-					{
-						ImageDescriptor id = Activator.loadImageDescriptorFromBundle(name);
-						if (id != null)
-						{
-							Image img = id.createImage();
-							if (img != null)
-							{
-								imageCacheBundle.put(storeName, img);
-							}
-						}
-					}
-				}
-			});
-			img = imageCacheBundle.get(storeName);
+	/**
+	 * Returns the cached image for "cachedImageName" (or a bundle image with that name), or creates it with the given supplier and caches it if it is missing.
+	 * Images that are returned stay valid (they are never replaced or disposed until the plugin stops), so it is safe for multiple threads to use this.
+	 *
+	 * @see #loadImageFromBundleOrGenerateCachedImg(String, boolean, Supplier)
+	 */
+	public Image loadImageFromBundleOrGenerateCachedImg(String cachedImageName, Supplier<Image> imageSupplier)
+	{
+		return loadImageFromBundleOrGenerateCachedImg(cachedImageName, false, imageSupplier);
+	}
+
+	/**
+	 * Returns the cached image for "cachedImageName" (or a bundle image with that name), or creates it with the given supplier and caches it if it is missing.<br/><br/>
+	 *
+	 * No lock is held and the UI thread is not needed: when the image is not cached yet it is created on the calling thread, and the result is put in the cache with
+	 * putIfAbsent semantics - if another thread cached an image for the same name in the meantime, the new one is disposed immediately (it was never handed out) and the
+	 * cached one is returned. A cached image is never replaced or disposed before the plugin stops, so callers never get a disposed image.<br/><br/>
+	 *
+	 * IMPORTANT: the imageSupplier is executed on the calling thread (it can run concurrently for the same name, the losing image is disposed) and must give a NEW image
+	 * (that is then owned by the cache), not an image that is owned by someone else.
+	 */
+	public Image loadImageFromBundleOrGenerateCachedImg(String cachedImageName, final boolean disabled, Supplier<Image> imageSupplier)
+	{
+		final String storeName = disabled ? cachedImageName + "__DISABLED__" : cachedImageName;
+		Image cached = imageCacheBundle.get(storeName);
+		if (cached != null) return cached;
+
+		Image img = loadImageFromBundle(cachedImageName, disabled);
+		if (img == null)
+		{
+			Image created = imageSupplier.get();
+			if (created != null) img = cacheImageIfAbsent(storeName, created);
 		}
 		return img;
 	}
@@ -655,15 +668,19 @@ public class Activator extends AbstractUIPlugin
 	}
 
 	/**
-	 * stores the given image to the cache, if there was a previous one with that name then that one will be disposed
-	 * @param name
-	 * @param image
+	 * Stores the given image in the cache if there is none for that name yet and returns the image that is in the cache after this call.
+	 * If there already was one, the given image is disposed (it was never handed out) and the existing one is returned; an image that is in the cache
+	 * is never replaced or disposed.
 	 */
-	public void putImageInCache(String name, Image image)
+	private Image cacheImageIfAbsent(String name, Image image)
 	{
-		Image prev = loadImageFromCache(name);
-		if (prev != null) prev.dispose();
-		imageCacheBundle.put(name, image);
+		Image prev = imageCacheBundle.putIfAbsent(name, image);
+		if (prev != null && prev != image)
+		{
+			image.dispose();
+			return prev;
+		}
+		return image;
 	}
 
 	public Image loadImageFromOldLocation(String name)
@@ -815,4 +832,5 @@ public class Activator extends AbstractUIPlugin
 
 		return provisioningAgent;
 	}
+
 }

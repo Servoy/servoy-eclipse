@@ -638,6 +638,17 @@
       </persistent>
    </extension>
    <extension
+         id="com.servoy.eclipse.core.obsoletePartitionDbi"
+         name="Obsolete partition database information file"
+         point="org.eclipse.core.resources.markers">
+      <super
+            type="com.servoy.eclipse.core.servoyProblem">
+      </super>
+      <persistent
+            value="true">
+      </persistent>
+   </extension>
+   <extension
          id="com.servoy.eclipse.core.duplicateMemTable"
          name="Duplicate Mem Tables"
          point="org.eclipse.core.resources.markers">

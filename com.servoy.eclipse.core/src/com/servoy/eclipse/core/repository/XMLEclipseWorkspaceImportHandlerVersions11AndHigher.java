@@ -901,6 +901,11 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 				else
 				{
 					// table.dbi file
+					if (!dmm.getRootPartitionedTableName(serverName, tableName).equals(tableName))
+					{
+						// a partition does not have a .dbi file of its own; the .dbi from an old export must not overwrite the one of the partitioned parent
+						continue;
+					}
 					dbiFile = dmm.getDBIFile(serverName, tableName);
 				}
 
@@ -980,6 +985,13 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 							throw new RepositoryException("Error importing meta data table, Cannot find table '" + dataSource + "'.");
 						}
 
+						if (table.isPartition())
+						{
+							// meta data can only be set on the root partitioned table: nothing (no .dbi, no .data file, no database rows) may be written for a partition
+							x11handler.getUserChannel().info("Skipping meta data import for partition '" + table.getName() + "' of server '" + serverName +
+								"', meta data is only supported on the partitioned table itself", ILogLevel.INFO);
+							continue;
+						}
 						if (!((Table)table).isMarkedAsMetaData() && MetaDataUtils.canBeMarkedAsMetaData(table))
 						{
 							// mark table as meta, also if user said no to import meta data

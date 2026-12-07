@@ -49,6 +49,7 @@ import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.dialogs.I18NServerTableDialog;
 import com.servoy.j2db.persistence.IServer;
+import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.IServerManagerInternal;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
@@ -342,7 +343,9 @@ public class I18NConfigurationBlock extends AbstractConfigurationBlock
 				else tableName = oldText;
 				IServerManagerInternal sm = ApplicationServerRegistry.get().getServerManager();
 				IServer server = sm.getServer(serverName);
-				List<String> tableNames = server.getTableAndViewNames(true);
+				// do not load the columns of all partitions; the partitioned table has the same columns
+				List<String> tableNames = server instanceof IServerInternal ? ((IServerInternal)server).getTableAndViewNames(true, false, false)
+					: server.getTableAndViewNames(true);
 				Collections.sort(tableNames);
 
 				int index = 1;

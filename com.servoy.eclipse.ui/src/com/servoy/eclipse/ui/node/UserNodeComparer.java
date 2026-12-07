@@ -87,6 +87,13 @@ public class UserNodeComparer
 				if (other.getType() != null) return false;
 			}
 			else if (!a.getType().equals(other.getType())) return false;
+			if (a.getType() == UserNodeType.PARTITION)
+			{
+				// the same partition can be shown under the server and under its partitioned table, those are different nodes
+				String parentName = a.parent == null ? null : a.parent.getName();
+				String otherParentName = other.parent == null ? null : other.parent.getName();
+				if (parentName == null ? otherParentName != null : !parentName.equals(otherParentName)) return false;
+			}
 			return true;
 		}
 		else

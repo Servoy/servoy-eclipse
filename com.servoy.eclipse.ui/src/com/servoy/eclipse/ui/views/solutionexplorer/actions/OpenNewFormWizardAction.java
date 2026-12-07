@@ -56,9 +56,12 @@ public class OpenNewFormWizardAction extends OpenWizardAction implements ISelect
 		boolean state = (sel.size() == 1);
 		if (state)
 		{
-			UserNodeType type = ((SimpleUserNode)sel.getFirstElement()).getType();
+			SimpleUserNode node = (SimpleUserNode)sel.getFirstElement();
+			UserNodeType type = node.getType();
 			state = (type == UserNodeType.FORMS || type == UserNodeType.TABLE || type == UserNodeType.INMEMORY_DATASOURCE || type == UserNodeType.VIEW ||
 				type == UserNodeType.SOLUTION || type == UserNodeType.WORKING_SET);
+			// a new form can only be created on a partition that is not hidden in developer
+			if (type == UserNodeType.PARTITION) state = (node.getAppearenceFlags() & SimpleUserNode.TEXT_GRAYED_OUT) == 0;
 		}
 		setEnabled(state);
 	}

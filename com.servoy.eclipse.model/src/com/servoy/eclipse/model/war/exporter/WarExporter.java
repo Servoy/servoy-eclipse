@@ -1173,7 +1173,9 @@ public class WarExporter
 				copyFileIfExists(serverDBIFile, new File(dbDir, serverDBIFile.getName()), () -> DatabaseUtils.serializeServerSettings(ServerSettings.DEFAULT));
 				File serverDbDir = new File(dbDir, serverName);
 				serverDbDir.mkdirs();
-				outer : for (IFile tableDBIfile : TableDefinitionUtils.getServerTableinfo(serverName, DataModelManager.COLUMN_INFO_FILE_EXTENSION, tablesNeeded,
+				// partitions do not have a .dbi file of their own, the one of the root partitioned table must be shipped
+				List<String> dbiTablesNeeded = TableDefinitionUtils.mapToRootPartitionedTables(dataModelManager, serverName, tablesNeeded);
+				outer : for (IFile tableDBIfile : TableDefinitionUtils.getServerTableinfo(serverName, DataModelManager.COLUMN_INFO_FILE_EXTENSION, dbiTablesNeeded,
 					exportModel.isExportAllTablesFromReferencedServers()))
 				{
 					// test first if this is not a legacy table with a pk that has a servoy sequence.

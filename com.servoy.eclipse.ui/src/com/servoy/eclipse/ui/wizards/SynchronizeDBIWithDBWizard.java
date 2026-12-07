@@ -216,7 +216,7 @@ public class SynchronizeDBIWithDBWizard extends Wizard implements IWorkbenchWiza
 							servers.add(s);
 						}
 					}
-					else if (un.getType() == UserNodeType.TABLE || un.getType() == UserNodeType.VIEW)
+					else if (un.getType() == UserNodeType.TABLE || un.getType() == UserNodeType.VIEW || un.getType() == UserNodeType.PARTITION)
 					{
 						IServerInternal s = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(
 							((TableWrapper)un.getRealObject()).getServerName());
@@ -322,7 +322,8 @@ public class SynchronizeDBIWithDBWizard extends Wizard implements IWorkbenchWiza
 			IFolder serverInformationFolder = dmm.getServerInformationFolder(s.getName());
 			try
 			{
-				for (String tableName : s.getTableAndViewNames(true))
+				// partitions do not have a .dbi file of their own (the one of the partitioned parent is used), so they are never 'supplemental'
+				for (String tableName : s.getTableAndViewNames(true, false, false))
 				{
 					if (!serverInformationFolder.getFile(tableName + DataModelManager.COLUMN_INFO_FILE_EXTENSION_WITH_DOT).exists())
 					{
@@ -461,7 +462,8 @@ public class SynchronizeDBIWithDBWizard extends Wizard implements IWorkbenchWiza
 					{
 						for (IServerInternal s : servers)
 						{
-							count += s.getTableAndViewNames(true).size();
+							// partitions are not synchronized, they use the .dbi file of their partitioned table
+							count += s.getTableAndViewNames(true, false, false).size();
 						}
 					}
 					catch (RepositoryException e)
@@ -621,7 +623,8 @@ public class SynchronizeDBIWithDBWizard extends Wizard implements IWorkbenchWiza
 						for (IServerInternal s : servers)
 						{
 							if (monitor.isCanceled()) break;
-							for (String tableName : s.getTableAndViewNames(true))
+							// partitions use the .dbi file of their partitioned table, which is refreshed itself
+							for (String tableName : s.getTableAndViewNames(true, false, false))
 							{
 								if (monitor.isCanceled()) break;
 								monitor.worked(1);

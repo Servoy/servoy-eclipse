@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -294,7 +295,6 @@ public class SolutionExplorerTreeContentProvider
 	private SpecProviderState servicesSpecProviderState;
 
 	private final ISpecReloadListener specReloadListener = new SpecReloadListener();
-
 
 	private static PlatformSimpleUserNode createTypeNode(String displayName, UserNodeType type, Class< ? > realType, PlatformSimpleUserNode parent,
 		boolean isJSLibNode)
@@ -1329,6 +1329,12 @@ public class SolutionExplorerTreeContentProvider
 			}
 			return un.children;
 		}
+		else if (parent instanceof UserNode && (((UserNode)parent).getType() == UserNodeType.TABLE || ((UserNode)parent).getType() == UserNodeType.PARTITION) &&
+			((UserNode)parent).children != null)
+		{
+			// the partitions of a partitioned table
+			return ((UserNode)parent).children;
+		}
 		return new Object[0];
 	}
 
@@ -1990,10 +1996,32 @@ public class SolutionExplorerTreeContentProvider
 			}
 			return false;
 		}
-		else if (parent instanceof UserNode &&
-			(((UserNode)parent).getType() == UserNodeType.TABLE || ((UserNode)parent).getType() == UserNodeType.INMEMORY_DATASOURCE ||
-			((UserNode)parent).getType() == UserNodeType.VIEW_FOUNDSET)) return false;
+		else if (parent instanceof UserNode)
+		{
+			Boolean datasourceNodeHasChildren = hasChildrenOfDatasourceNode(parent);
+			if (datasourceNodeHasChildren != null) return datasourceNodeHasChildren.booleanValue();
+		}
 		return true;
+	}
+
+	/**
+	 * Decides if a (non platform) user node of a datasource type has children. Table and partition nodes only have children when they are partitioned tables
+	 * (their partitions are the children, see getChildren); in-memory datasources and view foundsets never have children.
+	 *
+	 * @return null if the given node is not one of those datasource nodes (so the caller must decide)
+	 */
+	public static Boolean hasChildrenOfDatasourceNode(Object parent)
+	{
+		if (parent instanceof UserNode)
+		{
+			UserNodeType type = ((UserNode)parent).getType();
+			if (type == UserNodeType.TABLE || type == UserNodeType.PARTITION)
+			{
+				return Boolean.valueOf(((UserNode)parent).children != null && ((UserNode)parent).children.length > 0);
+			}
+			if (type == UserNodeType.INMEMORY_DATASOURCE || type == UserNodeType.VIEW_FOUNDSET) return Boolean.FALSE;
+		}
+		return null;
 	}
 
 	private boolean hasChildren(IFolder f)
@@ -2240,9 +2268,12 @@ public class SolutionExplorerTreeContentProvider
 						Image IMG_ERROR = FieldDecorationRegistry.getDefault().getFieldDecoration(FieldDecorationRegistry.DEC_ERROR).getImage();
 						if (IMG_ERROR != null)
 						{
-							result[0] = new DecorationOverlayIcon(uiActivator.loadImageFromBundle("server.png"), ImageDescriptor.createFromImage(IMG_ERROR),
-								IDecoration.BOTTOM_LEFT).createImage();
-							uiActivator.putImageInCache(SERVER_ERROR_IMAGE, result[0]);
+							final Supplier<Image> decoratedImageCreator = () -> {
+								return new DecorationOverlayIcon(uiActivator.loadImageFromBundle("server.png"), ImageDescriptor.createFromImage(IMG_ERROR),
+									IDecoration.BOTTOM_LEFT).createImage();
+							};
+
+							result[0] = uiActivator.loadImageFromBundleOrGenerateCachedImg(SERVER_ERROR_IMAGE, decoratedImageCreator);
 						}
 						else
 						{

@@ -18,7 +18,13 @@
 package com.servoy.eclipse.ui.views.solutionexplorer.actions;
 
 import java.rmi.RemoteException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.viewers.ISelection;
@@ -36,12 +42,16 @@ import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.IServerManagerInternal;
+import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.Table;
+import com.servoy.j2db.persistence.TableChangeHandler;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.util.Pair;
 
 /**
- * Action used for toggling the hiddenInDeveloper flag of tables. Changes text to match situation based on selection.
+ * Action used for toggling the hiddenInDeveloper flag of tables, views and partitions. Changes text to match situation based on selection.
+ * For a partition the choice is stored in the visiblePartitions of the .dbi file of its partitioned table, see DataModelManager#updateHiddenInDeveloperState.
  * @author acostescu
  */
 public class HideUnhideTablesAction extends Action implements ISelectionChangedListener
@@ -66,7 +76,7 @@ public class HideUnhideTablesAction extends Action implements ISelectionChangedL
 			while (it.hasNext() && ok)
 			{
 				SimpleUserNode tableNode = it.next();
-				if (tableNode.getType() != UserNodeType.TABLE && tableNode.getType() != UserNodeType.VIEW)
+				if (tableNode.getType() != UserNodeType.TABLE && tableNode.getType() != UserNodeType.VIEW && tableNode.getType() != UserNodeType.PARTITION)
 				{
 					ok = false;
 				}
@@ -114,19 +124,42 @@ public class HideUnhideTablesAction extends Action implements ISelectionChangedL
 		IServerManagerInternal sm = ApplicationServerRegistry.get().getServerManager();
 		DataModelManager dmm = ServoyModelFinder.getServoyModel().getDataModelManager();
 
+		List<ITable> partitions = new ArrayList<ITable>();
+		// the last changed partition of each server: used to fire one hidden-changed event (that refreshes the tree and list) per server, after everything was written
+		Map<IServerInternal, ITable> lastChangedPartitionPerServer = new LinkedHashMap<IServerInternal, ITable>();
+		// the same table/partition can be selected more than once (for example under its server and under its parent table), but it must be toggled only once
+		Set<Pair<String, String>> handled = new HashSet<Pair<String, String>>();
 		Iterator<SimpleUserNode> it = selection.iterator();
 		while (it.hasNext())
 		{
 			SimpleUserNode tableNode = it.next();
-			if ((tableNode.getType() == UserNodeType.TABLE || tableNode.getType() == UserNodeType.VIEW) && (tableNode.getRealObject() instanceof TableWrapper))
+			if ((tableNode.getType() == UserNodeType.TABLE || tableNode.getType() == UserNodeType.VIEW || tableNode.getType() == UserNodeType.PARTITION) &&
+				(tableNode.getRealObject() instanceof TableWrapper))
 			{
 				TableWrapper tw = (TableWrapper)tableNode.getRealObject();
 				IServer s = sm.getServer(tw.getServerName());
+				if (!(s instanceof IServerInternal)) continue;
+				if (!handled.add(new Pair<String, String>(tw.getServerName(), tw.getTableName()))) continue;
 				try
 				{
-					Table t = (Table)s.getTable(tw.getTableName());
-					((IServerInternal)s).setTableMarkedAsHiddenInDeveloper(t, !t.isMarkedAsHiddenInDeveloper());
-					dmm.updateHiddenInDeveloperState(t);
+					// a node of type TABLE that is in fact a partition must never take the table branch (it would load all its columns and write a .dbi file for it)
+					if (tableNode.getType() == UserNodeType.PARTITION || ((IServerInternal)s).isTableMarkedAsPartition(tw.getTableName()))
+					{
+						// do not initialize the partition (that would read its columns from the database, on the UI thread), and that is not needed:
+						// the hidden state is saved in the .dbi of the partitioned table; only the hidden flag of the partition changes here
+						// (no event per partition, a selection can contain hundreds of them; one event per server is fired below)
+						ITable partition = ((IServerInternal)s).getTableUninitialized(tw.getTableName());
+						if (partition == null) continue;
+						((IServerInternal)s).setTableMarkedAsHiddenInDeveloper(partition, !partition.isMarkedAsHiddenInDeveloper(), false);
+						partitions.add(partition);
+						lastChangedPartitionPerServer.put((IServerInternal)s, partition);
+					}
+					else
+					{
+						Table t = (Table)s.getTable(tw.getTableName());
+						((IServerInternal)s).setTableMarkedAsHiddenInDeveloper(t, !t.isMarkedAsHiddenInDeveloper());
+						dmm.updateHiddenInDeveloperState(t);
+					}
 				}
 				catch (RepositoryException e)
 				{
@@ -136,6 +169,26 @@ public class HideUnhideTablesAction extends Action implements ISelectionChangedL
 				{
 					ServoyLog.logError("Error hiding/unhiding tables/views", e);
 				}
+			}
+		}
+		if (!partitions.isEmpty())
+		{
+			try
+			{
+				// the visiblePartitions of a root partitioned table is written once for the whole selection
+				dmm.updateHiddenInDeveloperStateForPartitions(partitions);
+			}
+			catch (RepositoryException e)
+			{
+				ServoyLog.logError("Error hiding/unhiding partitions", e);
+			}
+			catch (RuntimeException e)
+			{
+				ServoyLog.logError("Error hiding/unhiding partitions", e);
+			}
+			for (Map.Entry<IServerInternal, ITable> entry : lastChangedPartitionPerServer.entrySet())
+			{
+				TableChangeHandler.getInstance().fireHiddenChanged(entry.getKey(), entry.getValue());
 			}
 		}
 	}

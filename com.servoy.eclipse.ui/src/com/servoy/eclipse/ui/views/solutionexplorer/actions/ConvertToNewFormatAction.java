@@ -45,7 +45,7 @@ import com.servoy.eclipse.ui.node.SimpleUserNode;
 import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
-import com.servoy.j2db.persistence.IServer;
+import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.persistence.IServerManagerInternal;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Menu;
@@ -168,8 +168,9 @@ public class ConvertToNewFormatAction extends Action implements ISelectionChange
 										ServoyModelManager.getServoyModelManager().getServoyModel().getDataModelManager().updateServerSettings(serverName,
 											serverSettings);
 									}
-									IServer server = serverManager.getServer(serverName);
-									for (String tableName : server.getTableNames(true))
+									IServerInternal server = (IServerInternal)serverManager.getServer(serverName);
+									// partitions have no .dbi file of their own: the one of their partitioned table is used, and that table is processed itself
+									for (String tableName : server.getTableNames(true, false, false))
 									{
 										IFile tableDbiFile = ServoyModelManager.getServoyModelManager().getServoyModel().getDataModelManager().getDBIFile(
 											serverName,
