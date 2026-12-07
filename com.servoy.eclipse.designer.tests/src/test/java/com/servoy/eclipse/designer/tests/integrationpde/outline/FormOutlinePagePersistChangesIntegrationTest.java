@@ -13,10 +13,12 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.part.IPageSite;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
@@ -105,12 +107,24 @@ public class FormOutlinePagePersistChangesIntegrationTest extends TestUtilitiesC
 		});
 	}
 
-	/** Exposes the protected {@code getTreeViewer()} of {@code ContentOutlinePage}. */
+	/**
+	 * Exposes the protected {@code getTreeViewer()} of {@code ContentOutlinePage}, and gives the page a site. The workbench calls
+	 * {@code init(IPageSite)} before {@code createControl}; {@code init} also needs the action registry and listens on the model, which this test
+	 * does not need, so the site that {@code createControl} registers its context menu on is a stub.
+	 */
 	private static class TestableFormOutlinePage extends FormOutlinePage
 	{
+		private final IPageSite site = Mockito.mock(IPageSite.class);
+
 		TestableFormOutlinePage(Form form)
 		{
 			super(form, null);
+		}
+
+		@Override
+		public IPageSite getSite()
+		{
+			return site;
 		}
 
 		@Override
