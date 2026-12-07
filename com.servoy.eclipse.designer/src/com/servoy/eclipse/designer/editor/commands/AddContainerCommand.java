@@ -96,14 +96,15 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 	{
 		try
 		{
-			final BaseVisualFormEditor activeEditor = DesignerUtil.getActiveEditor();
+			final BaseVisualFormEditor activeEditor = getActiveEditor();
 			if (activeEditor != null)
 			{
 				final ISelectionProvider selectionProvider = activeEditor.getSite().getSelectionProvider();
 				PersistContext persistCtxt = null;
-				if (DesignerUtil.getContentOutlineSelection() != null)
+				PersistContext outlineSelection = getOutlineSelection();
+				if (outlineSelection != null)
 				{
-					persistCtxt = DesignerUtil.getContentOutlineSelection();
+					persistCtxt = outlineSelection;
 				}
 				else
 				{
@@ -124,22 +125,11 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 					{
 						if (persistContext.getPersist() instanceof AbstractContainer)
 						{
-							TreeSelectDialog dialog = new TreeSelectDialog(activeEditor.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
-								FlatTreeContentProvider.INSTANCE, new LabelProvider()
-								{
-									@Override
-									public String getText(Object element)
-									{
-										return ((TemplateElementHolder)element).template.getName();
-									};
-								}, null, null, SWT.NONE, "Select template",
-								DesignerUtil.getResponsiveLayoutTemplates((AbstractContainer)persistContext.getPersist()), null, false, "TemplateDialog", null,
-								false);
-							if (dialog.open() == Window.CANCEL)
+							dlgSelection = selectTemplate(activeEditor, (AbstractContainer)persistContext.getPersist());
+							if (dlgSelection == null)
 							{
 								return null;
 							}
-							dlgSelection = ((StructuredSelection)dialog.getSelection()).getFirstElement();
 						}
 					}
 					else if (event.getParameters().isEmpty())
@@ -155,41 +145,19 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 								specs.add(webComponentSpec);
 							}
 						}
-						LabelProvider labelProvider = new LabelProvider()
-						{
-							@Override
-							public String getText(Object element)
-							{
-								String displayName = ((WebObjectSpecification)element).getDisplayName();
-								if (Utils.stringIsEmpty(displayName))
-								{
-									displayName = ((WebObjectSpecification)element).getName();
-									int index = displayName.indexOf("-");
-									if (index != -1)
-									{
-										displayName = displayName.substring(index + 1);
-									}
-								}
-								return displayName + " [" + ((WebObjectSpecification)element).getPackageName() + "]";
-							};
-						};
 						Collections.sort(specs, new Comparator<WebObjectSpecification>()
 						{
-
 							@Override
 							public int compare(WebObjectSpecification o1, WebObjectSpecification o2)
 							{
-								return NameComparator.INSTANCE.compare(labelProvider.getText(o1), labelProvider.getText(o2));
+								return NameComparator.INSTANCE.compare(getSpecLabel(o1), getSpecLabel(o2));
 							}
 						});
-						TreeSelectDialog dialog = new TreeSelectDialog(activeEditor.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
-							FlatTreeContentProvider.INSTANCE, labelProvider, null, null, SWT.NONE, "Select spec", specs.toArray(new WebObjectSpecification[0]),
-							null, false, "SpecDialog", null, false);
-						if (dialog.open() == Window.CANCEL)
+						dlgSelection = selectSpec(activeEditor, specs);
+						if (dlgSelection == null)
 						{
 							return null;
 						}
-						dlgSelection = ((StructuredSelection)dialog.getSelection()).getFirstElement();
 					}
 
 
@@ -353,7 +321,7 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 							{
 								if (finalPersist[0] != null)
 								{
-									((IDeveloperRepository)finalPersist[0].getRootObject().getRepository()).deleteObject(finalPersist[0]);
+									deleteObject(finalPersist[0]);
 									ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false,
 										asList(new IPersist[] { finalPersist[0] }));
 								}
@@ -364,70 +332,7 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 							}
 						}
 					});
-					if (fullRefreshNeeded[0])
-					{
-						Display.getDefault().asyncExec(new Runnable()
-						{
-							@Override
-							public void run()
-							{
-								CreateComponentCommand.doFullFormRefresh(null);
-							}
-						});
-					}
-					if (newSelection[0] != null)
-					{
-						// wait for tree to be refreshed with new element
-						Display.getDefault().asyncExec(new Runnable()
-						{
-							@Override
-							public void run()
-							{
-								Display.getDefault().asyncExec(new Runnable()
-								{
-									@Override
-									public void run()
-									{
-										CreateComponentCommand.doFullFormRefresh(null);
-										if (DesignerUtil.getContentOutline() != null)
-										{
-											DesignerUtil.getContentOutline().setSelection(newSelection[0]);
-										}
-										else
-										{
-											selectionProvider.setSelection(newSelection[0]);
-										}
-
-										IStructuredSelection contentOutlineSelection = (IStructuredSelection)DesignerUtil.getContentOutline().getSelection();
-										IStructuredSelection selectionProviderSelection = (IStructuredSelection)selectionProvider.getSelection();
-										if (contentOutlineSelection.size() == selectionProviderSelection.size() &&
-											contentOutlineSelection.getFirstElement() != selectionProviderSelection.getFirstElement())
-										{
-											selectionProvider.setSelection(newSelection[0]);
-										}
-
-										if (finalPersist[0] instanceof LayoutContainer &&
-											CSSPositionUtils.isCSSPositionContainer((LayoutContainer)finalPersist[0]))
-										{
-											if (org.eclipse.jface.dialogs.MessageDialog.openQuestion(UIUtils.getActiveShell(),
-												"Edit css position container",
-												"Do you want to zoom into the layout container so you can edit it ?"))
-											{
-												BaseVisualFormEditor editor = DesignerUtil.getActiveEditor();
-												if (editor != null)
-												{
-													BaseVisualFormEditorDesignPage activePage = editor.getGraphicaleditor();
-													if (activePage instanceof RfbVisualFormEditorDesignPage)
-														((RfbVisualFormEditorDesignPage)activePage).showContainer((LayoutContainer)finalPersist[0]);
-												}
-											}
-										}
-									}
-								});
-
-							}
-						});
-					}
+					afterCreated(activeEditor, selectionProvider, fullRefreshNeeded[0], newSelection[0], finalPersist[0]);
 				}
 			}
 		}
@@ -436,6 +341,155 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 			Debug.log(npe);
 		}
 		return null;
+	}
+
+	/** the form editor the command works on; a seam so that a plain unit test needs no workbench */
+	protected BaseVisualFormEditor getActiveEditor()
+	{
+		return DesignerUtil.getActiveEditor();
+	}
+
+	/** the selection in the outline view, or null; a seam so that a plain unit test needs no workbench */
+	protected PersistContext getOutlineSelection()
+	{
+		return DesignerUtil.getContentOutlineSelection();
+	}
+
+	/** the text of a component in the dialog that asks for its spec */
+	protected static String getSpecLabel(WebObjectSpecification spec)
+	{
+		String displayName = spec.getDisplayName();
+		if (Utils.stringIsEmpty(displayName))
+		{
+			displayName = spec.getName();
+			int index = displayName.indexOf("-");
+			if (index != -1)
+			{
+				displayName = displayName.substring(index + 1);
+			}
+		}
+		return displayName + " [" + spec.getPackageName() + "]";
+	}
+
+	/** asks which template to add to the container, returns null when the dialog is cancelled; a seam so that a plain unit test needs no dialog */
+	protected Object selectTemplate(BaseVisualFormEditor activeEditor, AbstractContainer container)
+	{
+		TreeSelectDialog dialog = new TreeSelectDialog(activeEditor.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
+			FlatTreeContentProvider.INSTANCE, new LabelProvider()
+			{
+				@Override
+				public String getText(Object element)
+				{
+					return ((TemplateElementHolder)element).template.getName();
+				};
+			}, null, null, SWT.NONE, "Select template",
+			DesignerUtil.getResponsiveLayoutTemplates(container), null, false, "TemplateDialog", null,
+			false);
+		if (dialog.open() == Window.CANCEL)
+		{
+			return null;
+		}
+		return ((StructuredSelection)dialog.getSelection()).getFirstElement();
+	}
+
+	/** asks which component spec to add, returns null when the dialog is cancelled; a seam so that a plain unit test needs no dialog */
+	protected Object selectSpec(BaseVisualFormEditor activeEditor, List<WebObjectSpecification> specs)
+	{
+		LabelProvider labelProvider = new LabelProvider()
+		{
+			@Override
+			public String getText(Object element)
+			{
+				return getSpecLabel((WebObjectSpecification)element);
+			}
+		};
+		TreeSelectDialog dialog = new TreeSelectDialog(activeEditor.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
+			FlatTreeContentProvider.INSTANCE, labelProvider, null, null, SWT.NONE, "Select spec", specs.toArray(new WebObjectSpecification[0]), null, false,
+			"SpecDialog", null, false);
+		if (dialog.open() == Window.CANCEL)
+		{
+			return null;
+		}
+		return ((StructuredSelection)dialog.getSelection()).getFirstElement();
+	}
+
+	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
+	protected void deleteObject(IPersist persist) throws RepositoryException
+	{
+		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
+	}
+
+	/**
+	 * What happens in the UI after the element was created: a full refresh of the form when needed, and the selection of the new element in the
+	 * outline or the editor (with the question to zoom into a css position container). A seam so that a plain unit test needs no display.
+	 */
+	protected void afterCreated(BaseVisualFormEditor activeEditor, ISelectionProvider selectionProvider, boolean fullRefreshNeeded,
+		IStructuredSelection newSelection, IPersist finalPersist)
+	{
+		if (fullRefreshNeeded)
+		{
+			Display.getDefault().asyncExec(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					CreateComponentCommand.doFullFormRefresh(null);
+				}
+			});
+		}
+		if (newSelection != null)
+		{
+			// wait for tree to be refreshed with new element
+			Display.getDefault().asyncExec(new Runnable()
+			{
+				@Override
+				public void run()
+				{
+					Display.getDefault().asyncExec(new Runnable()
+					{
+						@Override
+						public void run()
+						{
+							CreateComponentCommand.doFullFormRefresh(null);
+							if (DesignerUtil.getContentOutline() != null)
+							{
+								DesignerUtil.getContentOutline().setSelection(newSelection);
+							}
+							else
+							{
+								selectionProvider.setSelection(newSelection);
+							}
+
+							IStructuredSelection contentOutlineSelection = (IStructuredSelection)DesignerUtil.getContentOutline().getSelection();
+							IStructuredSelection selectionProviderSelection = (IStructuredSelection)selectionProvider.getSelection();
+							if (contentOutlineSelection.size() == selectionProviderSelection.size() &&
+								contentOutlineSelection.getFirstElement() != selectionProviderSelection.getFirstElement())
+							{
+								selectionProvider.setSelection(newSelection);
+							}
+
+							if (finalPersist instanceof LayoutContainer &&
+								CSSPositionUtils.isCSSPositionContainer((LayoutContainer)finalPersist))
+							{
+								if (org.eclipse.jface.dialogs.MessageDialog.openQuestion(UIUtils.getActiveShell(),
+									"Edit css position container",
+									"Do you want to zoom into the layout container so you can edit it ?"))
+								{
+									BaseVisualFormEditor editor = DesignerUtil.getActiveEditor();
+									if (editor != null)
+									{
+										BaseVisualFormEditorDesignPage activePage = editor.getGraphicaleditor();
+										if (activePage instanceof RfbVisualFormEditorDesignPage)
+											((RfbVisualFormEditorDesignPage)activePage).showContainer((LayoutContainer)finalPersist);
+									}
+								}
+							}
+						}
+					});
+
+				}
+			});
+		}
 	}
 
 	/**
