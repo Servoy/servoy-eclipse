@@ -38,8 +38,15 @@ public class ServoyModelManager
 	private final static ServoyModelManager MANAGER = new ServoyModelManager();
 	private final AtomicBoolean initializedCalled = new AtomicBoolean(false);
 
-	private final ServoyModel servoyModel = new ServoyModel();
-	private final DelegatingServoyModel delegating = new DelegatingServoyModel(servoyModel);
+	// created on first use and not when this class loads: building a ServoyModel needs the workspace, so a class that only
+	// reaches the manager (for instance a plain unit test that replaces the model) must be able to load without one
+	private ServoyModel servoyModel;
+	private DelegatingServoyModel delegating;
+
+	/**
+	 * The model that {@link #getServoyModel()} returns instead of the real one; only set by plain unit tests, see {@link #setModelForTests}.
+	 */
+	private static volatile IDeveloperServoyModel modelForTests;
 
 	/**
 	 * Constructs a new manager
@@ -56,8 +63,33 @@ public class ServoyModelManager
 		return MANAGER;
 	}
 
+	/**
+	 * Replaces the model that {@link #getServoyModel()} returns, for plain unit tests that run without an OSGi runtime or a workspace
+	 * (a real {@link ServoyModel} needs both). Always pair it with a call with <code>null</code>, for instance in <code>@AfterEach</code>:
+	 * the manager is a singleton shared by all tests in the JVM. Not for production code.
+	 *
+	 * @param model the model to return, null to use the real one again
+	 */
+	public static void setModelForTests(IDeveloperServoyModel model)
+	{
+		modelForTests = model;
+	}
+
+	private synchronized ServoyModel getRealModel()
+	{
+		if (servoyModel == null)
+		{
+			servoyModel = new ServoyModel();
+			delegating = new DelegatingServoyModel(servoyModel);
+		}
+		return servoyModel;
+	}
+
 	public IDeveloperServoyModel getServoyModel()
 	{
+		IDeveloperServoyModel replaced = modelForTests;
+		if (replaced != null) return replaced;
+		final ServoyModel servoyModel = getRealModel();
 		if (initializedCalled.compareAndSet(false, true))
 		{
 			servoyModel.installServerConfigSyncer();
@@ -83,6 +115,11 @@ public class ServoyModelManager
 			});
 		}
 		if (servoyModel.isFlattenedSolutionLoaded()) return servoyModel;
+		return getDelegating();
+	}
+
+	private synchronized DelegatingServoyModel getDelegating()
+	{
 		return delegating;
 	}
 
@@ -93,6 +130,6 @@ public class ServoyModelManager
 
 	public void addDoneListener(IModelDoneListener listener)
 	{
-		servoyModel.addDoneListener(listener);
+		getRealModel().addDoneListener(listener);
 	}
 }
