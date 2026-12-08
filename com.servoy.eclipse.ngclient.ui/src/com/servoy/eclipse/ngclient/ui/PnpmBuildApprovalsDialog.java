@@ -69,7 +69,7 @@ public class PnpmBuildApprovalsDialog extends Dialog
 	@Override
 	protected Control createDialogArea(Composite parent)
 	{
-		Composite container = (Composite)super.createDialogArea(parent);
+		Composite container = createContainer(parent);
 		GridLayout layout = new GridLayout(3, false);
 		layout.marginWidth = 15;
 		layout.marginHeight = 15;
@@ -145,6 +145,11 @@ public class PnpmBuildApprovalsDialog extends Dialog
 		});
 
 		return container;
+	}
+
+	protected Composite createContainer(Composite parent)
+	{
+		return (Composite)super.createDialogArea(parent);
 	}
 
 	private void refreshLists()

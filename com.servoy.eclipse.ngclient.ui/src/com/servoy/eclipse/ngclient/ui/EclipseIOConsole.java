@@ -44,7 +44,7 @@ public class EclipseIOConsole extends IOConsole implements IConsole
 	@Override
 	public StringOutputStream outputStream()
 	{
-		IOConsoleOutputStream outputStream = super.newOutputStream();
+		IOConsoleOutputStream outputStream = newOutputStream();
 		return new StringOutputStream()
 		{
 

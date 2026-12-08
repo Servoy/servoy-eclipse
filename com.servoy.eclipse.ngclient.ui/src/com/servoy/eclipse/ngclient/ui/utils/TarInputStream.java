@@ -58,7 +58,7 @@ public class TarInputStream extends FilterInputStream
 	 * @throws TarException
 	 * @throws IOException
 	 */
-	TarInputStream(InputStream in, TarEntry entry) throws TarException, IOException
+	public TarInputStream(InputStream in, TarEntry entry) throws TarException, IOException
 	{
 		super(in);
 		skipToEntry(entry);
@@ -89,7 +89,7 @@ public class TarInputStream extends FilterInputStream
 	 * @throws TarException
 	 * @throws IOException
 	 */
-	boolean skipToEntry(TarEntry entry) throws TarException, IOException
+	public boolean skipToEntry(TarEntry entry) throws TarException, IOException
 	{
 		long bytestoskip = entry.filepos - bytesread;
 		if (bytestoskip < 0)

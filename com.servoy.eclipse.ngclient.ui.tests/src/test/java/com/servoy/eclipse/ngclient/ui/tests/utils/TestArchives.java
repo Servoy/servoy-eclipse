@@ -95,6 +95,21 @@ public final class TestArchives {
 		return header;
 	}
 
+	/** Recomputes the checksum of a (patched) tar header and writes it in the standard "%06o\0 " form. */
+	public static byte[] fixChecksum(byte[] header) {
+		for (int i = 148; i < 156; i++) {
+			header[i] = ' ';
+		}
+		long sum = 0;
+		for (byte b : header) {
+			sum += b & 0xff;
+		}
+		put(header, 148, 8, String.format("%06o", sum));
+		header[154] = 0;
+		header[155] = ' ';
+		return header;
+	}
+
 	private static void put(byte[] header, int offset, int length, String value) {
 		byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
 		System.arraycopy(bytes, 0, header, offset, Math.min(bytes.length, length));

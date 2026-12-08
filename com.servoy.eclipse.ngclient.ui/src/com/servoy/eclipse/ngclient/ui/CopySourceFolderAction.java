@@ -110,59 +110,7 @@ public class CopySourceFolderAction extends Action
 		Job deleteJob = null;
 		if (typeOfBuild == CLEAN_BUILD)
 		{
-			deleteJob = new Job("delete .angular and packages cache")
-			{
-				@Override
-				protected IStatus run(IProgressMonitor monitor)
-				{
-					StringOutputStream console = Activator.getInstance().getConsole().outputStream();
-					try
-					{
-						long time = System.currentTimeMillis();
-						console.write("Starting to delete the main target folder: " + Activator.getInstance().getMainTargetFolder() + "\n");
-						WebPackagesListener.setIgnore(true);
-						Path path = Activator.getInstance().getMainTargetFolder().toPath();
-
-						int counter = 0;
-						while (true)
-						{
-							try
-							{
-								Files.walkFileTree(path, DeletePathVisitor.INSTANCE);
-								break;
-							}
-							catch (Exception e)
-							{
-								if (counter++ > 2) break;
-							}
-						}
-
-						console.write("Done deleting the main target folder: " + Math.round((System.currentTimeMillis() - time) / 1000) + "s\n");
-					}
-					catch (IOException e)
-					{
-						writeErrorToConsoleAndLog(console, e,
-							"Error deleting the main target folder " + Activator.getInstance().getMainTargetFolder().toPath() + ": ");
-					}
-					finally
-					{
-						try
-						{
-							console.close();
-						}
-						catch (IOException e)
-						{
-						}
-					}
-					return Status.OK_STATUS;
-				}
-
-				@Override
-				public boolean belongsTo(Object family)
-				{
-					return CopySourceFolderAction.JOB_FAMILY.equals(family);
-				}
-			};
+			deleteJob = new DeleteTargetFolderJob();
 		}
 		NodeFolderCreatorJob copySources = new NodeFolderCreatorJob(solutionProjectFolder, false, true);
 		copySources.setUser(true);
@@ -191,6 +139,76 @@ public class CopySourceFolderAction extends Action
 		{
 			copySources.schedule();
 		}
+	}
+
+	/**
+	 * The clean-build job that deletes the main target folder before the sources are copied again.
+	 */
+	public static class DeleteTargetFolderJob extends Job
+	{
+		public DeleteTargetFolderJob()
+		{
+			super("delete .angular and packages cache");
+		}
+
+		@Override
+		public IStatus run(IProgressMonitor monitor)
+		{
+			return deleteMainTargetFolder();
+		}
+
+		@Override
+		public boolean belongsTo(Object family)
+		{
+			return CopySourceFolderAction.JOB_FAMILY.equals(family);
+		}
+	}
+
+	/**
+	 * Deletes the main target folder, reporting progress to the Titanium NG build console (the body of the clean-build delete job).
+	 */
+	public static IStatus deleteMainTargetFolder()
+	{
+		StringOutputStream console = Activator.getInstance().getConsole().outputStream();
+		try
+		{
+			long time = System.currentTimeMillis();
+			console.write("Starting to delete the main target folder: " + Activator.getInstance().getMainTargetFolder() + "\n");
+			WebPackagesListener.setIgnore(true);
+			Path path = Activator.getInstance().getMainTargetFolder().toPath();
+
+			int counter = 0;
+			while (true)
+			{
+				try
+				{
+					Files.walkFileTree(path, DeletePathVisitor.INSTANCE);
+					break;
+				}
+				catch (Exception e)
+				{
+					if (counter++ > 2) break;
+				}
+			}
+
+			console.write("Done deleting the main target folder: " + Math.round((System.currentTimeMillis() - time) / 1000) + "s\n");
+		}
+		catch (IOException e)
+		{
+			writeErrorToConsoleAndLog(console, e,
+				"Error deleting the main target folder " + Activator.getInstance().getMainTargetFolder().toPath() + ": ");
+		}
+		finally
+		{
+			try
+			{
+				console.close();
+			}
+			catch (IOException e)
+			{
+			}
+		}
+		return Status.OK_STATUS;
 	}
 
 	private static void writeErrorToConsoleAndLog(StringOutputStream console, Exception e, String s)

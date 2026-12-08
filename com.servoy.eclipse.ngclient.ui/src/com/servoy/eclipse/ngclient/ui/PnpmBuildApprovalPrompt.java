@@ -20,6 +20,7 @@ package com.servoy.eclipse.ngclient.ui;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.IDialogConstants;
@@ -47,12 +48,15 @@ import org.eclipse.swt.widgets.Shell;
 public class PnpmBuildApprovalPrompt extends Dialog
 {
 	private final Set<String> pending;
+	/** Replaceable (tests): creates the dialog that {@link #promptForPending(Shell, Set, PnpmBuildApprovals)} opens. */
+	public static BiFunction<Shell, Set<String>, PnpmBuildApprovalPrompt> dialogFactory = PnpmBuildApprovalPrompt::new;
+
 	// packageName -> true=allow / false=deny; defaults to ALLOW for each pending package: the developer reviews the
 	// listed versions and typically approves them, so Allow is pre-selected - but the list must still be read and
 	// confirmed (OK writes the choices). Deny is always one click away per entry.
 	private final Map<String, Boolean> choices = new LinkedHashMap<>();
 
-	private PnpmBuildApprovalPrompt(Shell parentShell, Set<String> pending)
+	protected PnpmBuildApprovalPrompt(Shell parentShell, Set<String> pending)
 	{
 		super(parentShell);
 		this.pending = pending;
@@ -74,7 +78,7 @@ public class PnpmBuildApprovalPrompt extends Dialog
 	public static boolean promptForPending(Shell parentShell, Set<String> pending, PnpmBuildApprovals approvals)
 	{
 		if (pending == null || pending.isEmpty()) return false;
-		PnpmBuildApprovalPrompt dialog = new PnpmBuildApprovalPrompt(parentShell, pending);
+		PnpmBuildApprovalPrompt dialog = dialogFactory.apply(parentShell, pending);
 		// Dialog.open() returns Window.OK (0) on confirm; IDialogConstants.OK_ID is also 0 and is importable here
 		// (the org.eclipse.jface.window.Window type itself is access-restricted in this bundle's dependencies).
 		if (dialog.open() != IDialogConstants.OK_ID) return false;
@@ -96,7 +100,7 @@ public class PnpmBuildApprovalPrompt extends Dialog
 	@Override
 	protected Control createDialogArea(Composite parent)
 	{
-		Composite container = (Composite)super.createDialogArea(parent);
+		Composite container = createContainer(parent);
 		GridLayout layout = new GridLayout(2, false);
 		layout.marginWidth = 15;
 		layout.marginHeight = 15;
@@ -150,6 +154,11 @@ public class PnpmBuildApprovalPrompt extends Dialog
 			});
 		}
 		return container;
+	}
+
+	protected Composite createContainer(Composite parent)
+	{
+		return (Composite)super.createDialogArea(parent);
 	}
 
 	@Override
