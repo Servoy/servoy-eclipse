@@ -12,6 +12,13 @@
 	</parent>
 	<artifactId>com.servoy.eclipse.ngclient.ui.tests</artifactId>
 	<packaging>eclipse-test-plugin</packaging>
+	<properties>
+		<!-- fallback for an OS that matches none of the swt-* profiles below: excludes nothing -->
+		<swt.exclude.1>none:none</swt.exclude.1>
+		<swt.exclude.2>none:none</swt.exclude.2>
+		<swt.exclude.3>none:none</swt.exclude.3>
+		<swt.exclude.4>none:none</swt.exclude.4>
+	</properties>
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
@@ -56,34 +63,16 @@
 					<classpathDependencyExcludes>
 						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.ngclient.ui</classpathDependencyExclude>
 						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.ngclient.ui</classpathDependencyExclude>
+						<!-- only the SWT fragment of the OS the build runs on (see the swt-* profiles) -->
+						<classpathDependencyExclude>${swt.exclude.1}</classpathDependencyExclude>
+						<classpathDependencyExclude>${swt.exclude.2}</classpathDependencyExclude>
+						<classpathDependencyExclude>${swt.exclude.3}</classpathDependencyExclude>
+						<classpathDependencyExclude>${swt.exclude.4}</classpathDependencyExclude>
 					</classpathDependencyExcludes>
 					<additionalClasspathElements>
 						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.ngclient.ui/target/classes</additionalClasspathElement>
 					</additionalClasspathElements>
 				</configuration>
-			</plugin>
-			<!-- TEMPORARY DIAGNOSTIC (SWT win32 crash on the Linux agent): print the test classpath the plain surefire fork gets, so the Jenkins log shows which org.eclipse.swt.* jars are on it. Remove once understood. -->
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-antrun-plugin</artifactId>
-				<version>3.1.0</version>
-				<executions>
-					<execution>
-						<id>print-test-classpath</id>
-						<phase>process-test-classes</phase>
-						<goals>
-							<goal>run</goal>
-						</goals>
-						<configuration>
-							<target>
-								<path id="diag.cp" path="${maven.test.classpath}"/>
-								<pathconvert property="diag.cp.lines" refid="diag.cp" pathsep="${line.separator}[CLASSPATH-DIAG] "/>
-								<echo message="[CLASSPATH-DIAG] os.name=${os.name} os.arch=${os.arch}"/>
-								<echo message="[CLASSPATH-DIAG] ${diag.cp.lines}"/>
-							</target>
-						</configuration>
-					</execution>
-				</executions>
 			</plugin>
 			<!-- tycho-surefire always starts an OSGi runtime; it is only used by the integration profile -->
 			<plugin>
@@ -101,4 +90,85 @@
 			</plugin>
 		</plugins>
 	</build>
+<profiles>
+		<!-- The plainjunit tests run on a flat classpath that Tycho builds from the target platform resolved for ALL environments
+		     (see the root pom), so the SWT fragments of every platform end up on it, win32 first. SWT then loads the win32
+		     Platform class on Linux/mac and calls System.exit (RfbSelectionListenerTest crashed the surefire fork on Jenkins).
+		     Keep only the fragment of the OS the build runs on: the other four are passed as swt.exclude.1..4 to surefire. -->
+		<profile>
+			<id>swt-win-x64</id>
+			<activation>
+				<os>
+					<family>windows</family>
+					<arch>amd64</arch>
+				</os>
+			</activation>
+			<properties>
+				<swt.exclude.1>p2.eclipse.plugin:org.eclipse.swt.win32.win32.aarch64</swt.exclude.1>
+				<swt.exclude.2>p2.eclipse.plugin:org.eclipse.swt.gtk.linux.x86_64</swt.exclude.2>
+				<swt.exclude.3>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.x86_64</swt.exclude.3>
+				<swt.exclude.4>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.aarch64</swt.exclude.4>
+			</properties>
+		</profile>
+		<profile>
+			<id>swt-win-arm64</id>
+			<activation>
+				<os>
+					<family>windows</family>
+					<arch>aarch64</arch>
+				</os>
+			</activation>
+			<properties>
+				<swt.exclude.1>p2.eclipse.plugin:org.eclipse.swt.win32.win32.x86_64</swt.exclude.1>
+				<swt.exclude.2>p2.eclipse.plugin:org.eclipse.swt.gtk.linux.x86_64</swt.exclude.2>
+				<swt.exclude.3>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.x86_64</swt.exclude.3>
+				<swt.exclude.4>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.aarch64</swt.exclude.4>
+			</properties>
+		</profile>
+		<profile>
+			<id>swt-linux-x64</id>
+			<activation>
+				<os>
+					<name>Linux</name>
+					<arch>amd64</arch>
+				</os>
+			</activation>
+			<properties>
+				<swt.exclude.1>p2.eclipse.plugin:org.eclipse.swt.win32.win32.x86_64</swt.exclude.1>
+				<swt.exclude.2>p2.eclipse.plugin:org.eclipse.swt.win32.win32.aarch64</swt.exclude.2>
+				<swt.exclude.3>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.x86_64</swt.exclude.3>
+				<swt.exclude.4>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.aarch64</swt.exclude.4>
+			</properties>
+		</profile>
+		<profile>
+			<id>swt-mac-x64</id>
+			<activation>
+				<os>
+					<family>mac</family>
+					<arch>x86_64</arch>
+				</os>
+			</activation>
+			<properties>
+				<swt.exclude.1>p2.eclipse.plugin:org.eclipse.swt.win32.win32.x86_64</swt.exclude.1>
+				<swt.exclude.2>p2.eclipse.plugin:org.eclipse.swt.win32.win32.aarch64</swt.exclude.2>
+				<swt.exclude.3>p2.eclipse.plugin:org.eclipse.swt.gtk.linux.x86_64</swt.exclude.3>
+				<swt.exclude.4>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.aarch64</swt.exclude.4>
+			</properties>
+		</profile>
+		<profile>
+			<id>swt-mac-arm64</id>
+			<activation>
+				<os>
+					<family>mac</family>
+					<arch>aarch64</arch>
+				</os>
+			</activation>
+			<properties>
+				<swt.exclude.1>p2.eclipse.plugin:org.eclipse.swt.win32.win32.x86_64</swt.exclude.1>
+				<swt.exclude.2>p2.eclipse.plugin:org.eclipse.swt.win32.win32.aarch64</swt.exclude.2>
+				<swt.exclude.3>p2.eclipse.plugin:org.eclipse.swt.gtk.linux.x86_64</swt.exclude.3>
+				<swt.exclude.4>p2.eclipse.plugin:org.eclipse.swt.cocoa.macosx.x86_64</swt.exclude.4>
+			</properties>
+		</profile>
+	</profiles>
 </project>
