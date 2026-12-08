@@ -87,7 +87,6 @@ import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.ISupportExtendsID;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.Media;
-import com.servoy.j2db.persistence.Menu;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.Utils;
@@ -217,7 +216,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 	 * @param form
 	 * @return
 	 */
-	private String computeLayout(Form form, boolean isCSSPositionContainer)
+	public static String computeLayout(Form form, boolean isCSSPositionContainer)
 	{
 		if (isCSSPositionContainer) return "csspos";
 		if (form.isResponsiveLayout()) return "flow";
@@ -268,11 +267,8 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 			boolean marqueeSelectOuter = designerPreferences.getMarqueeSelectOuter();
 			Dimension formSize = flattenedForm.getSize();
 			if (isCSSPositionContainer) formSize = showedContainer.getSize();
-			final String path = "angular2";
-			final String url = "http://localhost:" + ApplicationServerRegistry.get().getWebServerPort() + "/rfb/" + path + "/index.html?s=" +
-				form.getSolution().getName() + "&l=" + layout + "&f=" + form.getName() + "&w=" + formSize.getWidth() + "&h=" + formSize.getHeight() +
-				"&clientnr=" + editorKey.getClientnr() + "&c_clientnr=" + clientKey.getClientnr() + "&hd=" + hideDefault + "&mso=" + marqueeSelectOuter +
-				(showedContainer != null ? ("&cont=" + showedContainer.getUUID().toString()) : "") + (form.isFormComponent().booleanValue() ? "&fc=true" : "");
+			final String url = buildUrl(ApplicationServerRegistry.get().getWebServerPort(), form, layout, formSize, editorKey.getClientnr(),
+				clientKey.getClientnr(), hideDefault, marqueeSelectOuter, showedContainer);
 			final Runnable runnable = new Runnable()
 			{
 				public void run()
@@ -308,6 +304,20 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 				urlSetter.schedule();
 			}
 		}
+	}
+
+	/**
+	 * The url of the browser editor: the solution, layout, form, size, the client numbers of the editor and the content sessions, the hide default
+	 * and marquee select outer settings, the shown container (when zoomed in) and whether the form is a form component.
+	 */
+	public static String buildUrl(int webServerPort, Form form, String layout, Dimension formSize, int editorClientnr, int contentClientnr,
+		boolean hideDefault, boolean marqueeSelectOuter, AbstractContainer showedContainer)
+	{
+		final String path = "angular2";
+		return "http://localhost:" + webServerPort + "/rfb/" + path + "/index.html?s=" + form.getSolution().getName() + "&l=" + layout + "&f=" +
+			form.getName() + "&w=" + formSize.getWidth() + "&h=" + formSize.getHeight() + "&clientnr=" + editorClientnr + "&c_clientnr=" + contentClientnr +
+			"&hd=" + hideDefault + "&mso=" + marqueeSelectOuter + (showedContainer != null ? ("&cont=" + showedContainer.getUUID().toString()) : "") +
+			(form.isFormComponent().booleanValue() ? "&fc=true" : "");
 	}
 
 	public void requestSelection()
@@ -391,7 +401,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 	 * @param form
 	 * @return
 	 */
-	private Set<IPersist> filterByParent(List<IPersist> persists, Form form)
+	public static Set<IPersist> filterByParent(List<IPersist> persists, Form form, AbstractContainer showedContainer)
 	{
 		// first add the stuff of the form itself to the map.
 		Set<IPersist> filtered = new HashSet<>();
@@ -562,40 +572,29 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 	 */
 	protected abstract void showUrl(final String url);
 
-	enum RefreshType
-	{
-		NO_REFRESH, FULL_REFRESH, PALETTE_REFRESH;
-	}
-
 	private final class PartListener
 		implements IPartListener2, ILoadedNGPackagesListener, IFormComponentListener, IPreferenceChangeListener, IPersistChangeListener
 	{
-		private boolean hidden = false;
-		private RefreshType refresh = RefreshType.NO_REFRESH;
+		private final RfbRefreshState state = new RfbRefreshState();
+
+		private void run(RfbRefreshState.RefreshType type)
+		{
+			if (type == RfbRefreshState.RefreshType.FULL_REFRESH) refresh(true);
+			else if (type == RfbRefreshState.RefreshType.PALETTE_REFRESH) refresh(false);
+		}
 
 		@Override
 		public void ngPackagesChanged(CHANGE_REASON changeReason, boolean loadedPackagesAreTheSameAlthoughReferencingModulesChanged)
 		{
 			if (!loadedPackagesAreTheSameAlthoughReferencingModulesChanged)
 			{
-				if (!hidden)
-				{
-					refresh(true);
-				}
-				else refresh = RefreshType.FULL_REFRESH;
+				run(state.fullRefreshWanted());
 			}
 		}
 
 		public void formComponentChanged()
 		{
-			if (!hidden)
-			{
-				refresh(false);
-			}
-			else if (refresh != RefreshType.FULL_REFRESH)
-			{
-				refresh = RefreshType.PALETTE_REFRESH;
-			}
+			run(state.paletteRefreshWanted());
 		}
 
 		private void refresh(boolean full)
@@ -622,12 +621,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 		{
 			if ((partRef.getPart(false) == getEditorPart()))
 			{
-				if (refresh != RefreshType.NO_REFRESH)
-				{
-					refresh(refresh == RefreshType.FULL_REFRESH);
-					refresh = RefreshType.NO_REFRESH;
-				}
-				hidden = false;
+				run(state.shown());
 			}
 		}
 
@@ -636,7 +630,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 		{
 			if ((partRef.getPart(false) == getEditorPart()))
 			{
-				hidden = true;
+				state.hidden();
 			}
 		}
 
@@ -675,33 +669,14 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 		{
 			if ((DesignerPreferences.DESIGNER_SETTINGS_PREFIX + DesignerPreferences.MARQUEE_SELECT_OUTER_SETTING).equals(event.getKey()))
 			{
-				if (!hidden)
-				{
-					refresh(true);
-				}
-				else refresh = RefreshType.FULL_REFRESH;
+				run(state.fullRefreshWanted());
 			}
 		}
 
 
 		public void persistChanges(Collection<IPersist> changes)
 		{
-			Object persist = changes.iterator().next();
-
-			if (persist instanceof Media mediaFile)
-			{
-
-				if (mediaFile.getName().equals("variants.json") || mediaFile.getName().endsWith(".less") || mediaFile.getName().endsWith(".css"))
-				{
-					refresh(true);
-				}
-
-			}
-			else if (persist instanceof Menu)
-			{
-				refresh(false);
-			}
-
+			run(RfbRefreshState.persistChangeRefresh(changes.iterator().next()));
 		}
 
 
@@ -718,7 +693,7 @@ public abstract class RfbVisualFormEditorDesignPage extends BaseVisualFormEditor
 				}
 				FlattenedSolution fs = ModelUtils.getEditingFlattenedSolution(editorPart.getForm());
 				final Form form = fs.getFlattenedForm(editorPart.getForm(), false);
-				final String componentsJSON = designerWebsocketSession.getComponentsJSON(fs, filterByParent(persists, form));
+				final String componentsJSON = designerWebsocketSession.getComponentsJSON(fs, filterByParent(persists, form, showedContainer));
 				List<String> styleSheets = PersistHelper.getOrderedStyleSheets(fs);
 				String[] newStylesheets = null;
 				for (IPersist persist : persists)
