@@ -46,6 +46,7 @@ import com.servoy.eclipse.model.tests.plainjunit.utils.SeverityPreferences;
 import com.servoy.eclipse.model.tests.plainjunit.utils.TestPersists;
 import com.servoy.eclipse.model.tests.plainjunit.utils.WorkspaceMarkers;
 import com.servoy.eclipse.model.tests.plainjunit.utils.WorkspaceMarkers.RecordedMarker;
+import com.servoy.eclipse.model.view.ViewFoundsetTable;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Column;
 import com.servoy.j2db.persistence.IRepository;
@@ -404,6 +405,34 @@ class ServoyRelationBuilderTest
 		ServoyRelationBuilder.checkRelation(relation);
 
 		assertSingleMarker(MarkerMessages.RelationEmpty.fill("orders_to_lines").getText(), IMarker.SEVERITY_ERROR);
+	}
+
+	@Test
+	@DisplayName("a view primary datasource without primary key, related to a db table, gives no marker (view tables need no primary key)")
+	void viewPrimaryWithoutPkWithDbForeign() throws Exception
+	{
+		Relation relation = relation("view:orders_view", LINES);
+		IServerInternal viewServer = server("view:orders_view", "view");
+		ViewFoundsetTable viewTable = mock(ViewFoundsetTable.class);
+		when(viewTable.getName()).thenReturn("orders_view");
+		when(viewTable.getDataSource()).thenReturn("view:orders_view");
+		when(viewTable.getRowIdentColumnsCount()).thenReturn(0);
+		when(viewServer.getTable("orders_view")).thenReturn(viewTable);
+		ITable lines = table(server(LINES, "example_data"), "order_lines", LINES);
+		item(relation, "orderid", "order_id");
+		Column primaryColumn = mock(Column.class);
+		Column foreignColumn = mock(Column.class);
+		when(fs.getDataProviderForTable(viewTable, "orderid")).thenReturn(primaryColumn);
+		when(fs.getDataProviderForTable(lines, "order_id")).thenReturn(foreignColumn);
+		// the key type check of the relation reads the tables through the flattened solution
+		when(fs.getTable("view:orders_view")).thenReturn(viewTable);
+		when(fs.getTable(LINES)).thenReturn(lines);
+		when(lines.getColumn("order_id")).thenReturn(foreignColumn);
+
+		ServoyRelationBuilder.checkRelation(relation);
+
+		assertEquals(List.of(), workspace.messages());
+		assertEquals(Boolean.TRUE, relation.valid);
 	}
 
 	@Test
