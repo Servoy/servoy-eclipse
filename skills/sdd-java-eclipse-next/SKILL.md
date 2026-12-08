@@ -1,6 +1,6 @@
 ---
 name: sdd-java-eclipse-next
-description: "IN PREPARATION (SVY-21819), do not use for real work: use sdd-java-eclipse. Same SDD pipeline as sdd-java-eclipse for Servoy Java / Eclipse-OSGi repositories, with the new Java test rules in the Test Gen and Test Review phases (unit tests in the plugin's .tests fragment and integration tests in the repo's integration project, both in the package of the class under test; selection by *Test class name only). Only triggered by a /sdd-next (or /sdd-java-next) command."
+description: "IN PREPARATION (SVY-21819), do not use for real work: use sdd-java-eclipse. Same SDD pipeline as sdd-java-eclipse for Servoy Java / Eclipse-OSGi repositories, with the new Java test rules in the Test Gen and Test Review phases (unit tests in the plugin's .tests fragment in the package of the class under test; integration tests in the plugin's .integration.tests project in <package of the class>.integration; shared infrastructure in the repo's integration support project; selection by the @Test annotations). Only triggered by a /sdd-next (or /sdd-java-next) command."
 ---
 
 # SDD — Spec-Driven Development Pipeline (Java / Eclipse-OSGi), next test rules

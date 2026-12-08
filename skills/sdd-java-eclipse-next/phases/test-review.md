@@ -42,8 +42,7 @@ Read `AGENTS.md` and PROJECT CONTEXT for the testing approach, runners, and shar
 ### 3. Find and read the tests
 Use `eclipse-ide_fileSearch` with feature/class-name terms and `eclipse-ide_listProjects` to
 locate the test projects (unit tests in the plugin's `<plugin>.tests` fragment, integration tests
-in the repo's `<repo base package>.integration.tests` project, both in the package of the class
-under test). Read each test class in full — don't just check
+in the plugin's `<plugin>.integration.tests` project in `<package of the class under test>.integration`). Read each test class in full — don't just check
 existence, read the body to understand what it verifies. Review only the tests this change
 created or modified (check `git status` / `git diff`); tests that existed before and were not
 touched are out of scope, even in a file you read — a separate audit covers them.
@@ -91,10 +90,14 @@ it:
 **Placement & structure**
 - [ ] Each test class is in the **same package as the class it tests**. A new test in a
       `plainjunit` / `integrationpde` package, or in any other package than its class, is
-      **Blocking**.
+      **Blocking**. An integration test is in `<package of the class>.integration`; an integration
+      test in the plain package of its class (or a unit test in a `.integration` package) is
+      **Blocking**: the Jenkins test page would mix them.
 - [ ] Each test is in the right **project**: a unit test in the `<plugin>.tests` fragment of the
-      plugin that **contains the class under test**; an integration test in the repo's integration
-      project. Check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
+      plugin that **contains the class under test**; an integration test in the integration
+      project of the plugin whose flow it starts (`<plugin>.integration.tests`), never in another
+      plugin's integration project. Shared infrastructure goes in the repo's support project, not
+      in an integration project. Check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
       project of the tested class: a unit test of a class from plugin `A` in the fragment of another
       plugin `B` (even if `B` depends on `A`) is **Blocking** (package-private access fails with
       `IllegalAccessError`). A package of the class under test in the test fragment's
@@ -104,13 +107,14 @@ it:
 - [ ] An integration test tests a complete flow or the bindings between components, never the
       behaviour of one class. An integration test of one class's behaviour is **Blocking**: it is a
       unit test with mocks.
-- [ ] The build runs it: a test class name ends in `Test`, every test method carries a Jupiter
-      test annotation (`@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`,
-      `@TestTemplate`). A test class not named `*Test`, or a helper/base class named `*Test`, is
-      **Blocking**. A JUnit 4 test (`org.junit.Test`, `@RunWith`, `@Rule`) is **Blocking**: the
+- [ ] The build runs it: every test method carries a Jupiter test annotation (`@Test`,
+      `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate`); the build selects
+      tests by these annotations, not by the class name. A test method without one is **Blocking**
+      (it never runs). A test class named after its class with the `Test` suffix is the
+      convention; a different name is a remark, not Blocking. A JUnit 4 test (`org.junit.Test`, `@RunWith`, `@Rule`) is **Blocking**: the
       build does not run it.
 - [ ] The test project's `pom.xml` has no `<includes>` / `<excludes>` of its own added by this
-      change (the parent pom selects `**/*Test.java`). An include or exclude by package or name
+      change (the parent pom selects `**/*.java`; JUnit finds the tests by their annotations). An include or exclude by package or name
       added for a test is **Blocking**.
 - [ ] No `@Suite` / `AllXxxTests` aggregator classes added.
 - [ ] **Production changes for testability** (check the production diff): each one is one of the

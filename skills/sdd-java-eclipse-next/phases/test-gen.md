@@ -23,9 +23,15 @@ in the **same package as the class it tests**:
 - Run with: `eclipse-ide_runJUnitTests` (give `projectName` + `packageName`/`className`)
 - Runs in every build
 
-### Integration tests (heavyweight, full OSGi) — the repo's project `<repo base package>.integration.tests`
-- One project per repo (named in PROJECT CONTEXT, e.g. `com.servoy.eclipse.integration.tests`),
-  holding the integration tests of all plugins of the repo, in the package of the class under test
+### Integration tests (heavyweight, full OSGi) — the plugin's project `<plugin>.integration.tests`
+- One integration project per plugin that needs one (e.g. `com.servoy.eclipse.ngclient.ui.integration.tests`),
+  holding the integration tests of that plugin only, in the package `<package of the class under
+  test>.integration` (the Jenkins test page groups by package, so the integration tests show apart
+  from the unit tests). A test that crosses plugins goes in the project of the plugin whose flow
+  it starts
+- Shared infrastructure (base classes, event pump, dialog guard, the shared launcher) lives in the
+  repo's support project (named in PROJECT CONTEXT, e.g. `com.servoy.eclipse.integration.support`),
+  a plain plugin without tests; the integration projects `Require-Bundle` it
 - Only for what a unit test cannot cover (see "Unit test or integration test")
 - Uses the public API only: never reflection, never package-private access
 - Runs in the nightly build only (`-Pintegration`), not on every commit
@@ -54,10 +60,11 @@ failure in your Output).
 **No suite classes.** Do not create `@Suite` / `AllXxxTests` aggregator classes — running a
 package or the whole project executes each test class exactly once, and suites go out of date.
 
-**Names.** The build runs every class whose name ends in `Test` (`**/*Test.java`) in a test
-project, and nothing else. So: a test class name ends in `Test`; a helper or base class name does
-NOT end in `Test`. The name says nothing about unit or integration (the project does), so no
-`*IntegrationTest` / `*PDETest` suffix is needed.
+**Names.** The build hands every class of a test project to JUnit (`**/*.java`), which runs the
+classes that carry Jupiter test annotations; the class name does not select anything. Name a test
+class after the class it tests with the suffix `Test` all the same (the convention, and how a
+reader finds it); a helper or base class carries no test annotation. The name says nothing about
+unit or integration (the project does), so no `*IntegrationTest` / `*PDETest` suffix is needed.
 
 ## JUnit version
 
@@ -195,8 +202,8 @@ Use `eclipse-ide_listProjects` to find the test projects.
   for an identical package name). Never add the package of the class under test to the fragment's
   `Import-Package`: the import hides the fragment's own classes of that package
   (`ClassNotFoundException` in Surefire).
-- **Integration test:** the repo's integration project (`<repo base package>.integration.tests`,
-  named in PROJECT CONTEXT), in the package of the class whose flow it starts.
+- **Integration test:** the integration project of the plugin whose flow it starts
+  (`<plugin>.integration.tests`), in the package `<package of the class whose flow it starts>.integration`.
 - Never put a new test in a `plainjunit` / `integrationpde` package: those are the old layout and
   are emptied by the migration.
 
@@ -214,12 +221,12 @@ If the unit fragment does not exist yet, create it following the repo's conventi
 ```
 Then add the module to the root `pom.xml` (plugins profile) and import it:
 `eclipse-ide_openProject(directoryPath="<absolute-path>")`.
-If the repo's integration project does not exist, do not create one: **stop and ask** in your Output.
+If the plugin's integration project does not exist, do not create one: **stop and ask** in your Output.
 
 **Maven wiring.** The test configuration is written once in the repo's parent pom, per project
 type; a test project repeats none of it. Copy the `pom.xml` of an existing sibling `.tests`
 fragment that already uses it: no `<includes>` / `<excludes>` of its own (the parent selects
-`**/*Test.java`), and the host plugin's `target/classes` on the test classpath instead of its signed
+`**/*.java` and JUnit finds the tests by their annotations), and the host plugin's `target/classes` on the test classpath instead of its signed
 jar (otherwise a test in a production package fails with `signer information does not match`).
 If the sibling pom still has its own includes or no host `target/classes`, stop and ask: the
 module has not been migrated yet.
@@ -280,10 +287,10 @@ check PROJECT CONTEXT.
 | Test type | Project | Package | Runner |
 |-----------|---------|---------|--------|
 | Unit (default) | `<plugin>.tests` fragment | package of the class under test | `eclipse-ide_runJUnitTests` |
-| Integration (flows, bindings) | `<repo base package>.integration.tests` | package of the class under test | `eclipse-pde_runJUnitPluginTests` (+ shared `launcherName`) |
+| Integration (flows, bindings) | `<plugin>.integration.tests` | `<package of the class under test>.integration` | `eclipse-pde_runJUnitPluginTests` (+ shared `launcherName`) |
 
-The project selects the runner and the build stage; the build runs every `*Test` class in it.
-Shared helpers and base classes therefore must not end in `Test`.
+The project selects the runner and the build stage; the build runs every class in it that carries
+Jupiter test annotations. Shared helpers and base classes carry none.
 
 ### 5. Check for spec-defined test cases and existing test files
 If the spec has a test-cases section, implement every row exactly as named. Search for the
@@ -303,7 +310,7 @@ the built-in `edit` tool). After each file: `organizeImports` → `formatFile` �
 
 ### 7. Run the tests
 Use the runner matching the project convention (see above): the plain runner for the unit
-fragment, the PDE runner with the shared launcher for the integration project.
+fragment, the PDE runner with the shared launcher for the plugin's integration project.
 
 Then **always run the Maven build of the test module once** (for an integration test, with
 `-Pintegration`; the exact command is in PROJECT CONTEXT / AGENTS.md) and check in its report
@@ -331,7 +338,7 @@ Tests") so future agents know how to run them. Don't list every new test class t
 List each test file created, its type, and the acceptance criteria it covers:
 
 ```
-- com.servoy.eclipse.integration.tests/src/test/java/com/servoy/eclipse/model/MyFeatureFlowTest.java [Integration]
+- com.servoy.eclipse.model.integration.tests/src/test/java/com/servoy/eclipse/model/integration/MyFeatureFlowTest.java [Integration]
   - AC1: featureWorksEndToEnd
 - com.servoy.eclipse.model.tests/src/test/java/com/servoy/eclipse/model/util/MyUtilTest.java [Unit]
   - AC2: featureHandlesNullGracefully
