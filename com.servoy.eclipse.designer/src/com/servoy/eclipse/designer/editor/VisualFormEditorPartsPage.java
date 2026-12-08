@@ -17,16 +17,12 @@
 package com.servoy.eclipse.designer.editor;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
 
 import org.eclipse.core.databinding.DataBindingContext;
 import org.eclipse.core.databinding.beans.typed.PojoProperties;
 import org.eclipse.core.databinding.observable.value.IObservableValue;
-import com.servoy.eclipse.ui.commands.Command;
-import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.jface.databinding.swt.typed.WidgetProperties;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.IOpenListener;
@@ -58,6 +54,8 @@ import com.servoy.eclipse.designer.editor.commands.RefreshingCommand;
 import com.servoy.eclipse.designer.property.SetValueCommand;
 import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.ServoyLog;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import com.servoy.eclipse.ui.dialogs.DataProviderDialog;
 import com.servoy.eclipse.ui.dialogs.DataProviderTreeViewer;
 import com.servoy.eclipse.ui.dialogs.DataProviderTreeViewer.DataProviderOptions.INCLUDE_RELATIONS;
@@ -73,13 +71,10 @@ import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IDataProvider;
 import com.servoy.j2db.persistence.IDeveloperRepository;
-import com.servoy.j2db.persistence.IRepository;
 import com.servoy.j2db.persistence.Part;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.SolutionMetaData;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
-import com.servoy.j2db.util.PersistHelper;
-import com.servoy.j2db.util.Utils;
 
 /**
  * Tab in form editor for managing form parts.
@@ -408,94 +403,26 @@ public class VisualFormEditorPartsPage extends Composite
 		ISelection currentPartsSelection = currentParts.getSelection();
 		ISelection availablePartsSelection = availableParts.getSelection();
 
-		Part lastSuperPart = null;
-		Form flattenedSuperForm = ModelUtils.getEditingFlattenedSolution(editor.getForm()).getFlattenedForm(editor.getForm().getExtendsForm());
-		if (flattenedSuperForm != null)
-		{
-			// there is a super-form, can only add parts on the bottom
-			for (Part p : Utils.iterate(flattenedSuperForm.getParts()))
-			{
-				lastSuperPart = p;
-			}
-		}
-
-		Set<Integer> currentTypes = new HashSet<Integer>();
-		List<Part> currentPartList = new ArrayList<Part>();
-
-		// currently used parts
-		for (Part p : Utils.iterate(flattenedForm.getParts()))
-		{
-			if (!PersistHelper.isOverrideOrphanElement(p))
-			{
-				currentPartList.add(p);
-				currentTypes.add(Integer.valueOf(p.getPartType()));
-			}
-		}
+		Part lastSuperPart = VisualFormEditorPartsLogic.lastPart(
+			ModelUtils.getEditingFlattenedSolution(editor.getForm()).getFlattenedForm(editor.getForm().getExtendsForm()));
+		List<Part> currentPartList = VisualFormEditorPartsLogic.currentParts(flattenedForm);
 		currentParts.setInput(currentPartList);
 
 		// available parts
-		List<Integer> partTypes = new ArrayList<Integer>();
-		addAvailablePartType(Part.TITLE_HEADER, lastSuperPart, currentTypes, partTypes);
-		addAvailablePartType(Part.HEADER, lastSuperPart, currentTypes, partTypes);
-		if (!isNGClientOnly) addAvailablePartType(Part.LEADING_GRAND_SUMMARY, lastSuperPart, currentTypes, partTypes);
-		if (!isNGClientOnly) addAvailablePartType(Part.LEADING_SUBSUMMARY, lastSuperPart, currentTypes, partTypes);
-		addAvailablePartType(Part.BODY, lastSuperPart, currentTypes, partTypes);
-		if (!isNGClientOnly) addAvailablePartType(Part.TRAILING_SUBSUMMARY, lastSuperPart, currentTypes, partTypes);
-		if (!isNGClientOnly) addAvailablePartType(Part.TRAILING_GRAND_SUMMARY, lastSuperPart, currentTypes, partTypes);
-		addAvailablePartType(Part.FOOTER, lastSuperPart, currentTypes, partTypes);
-		if (!isNGClientOnly) addAvailablePartType(Part.TITLE_FOOTER, lastSuperPart, currentTypes, partTypes);
+		List<Integer> partTypes = VisualFormEditorPartsLogic.availablePartTypes(lastSuperPart, currentPartList, isNGClientOnly);
 
 		// keep selection even is a part was overriden/unoverriden (can't simply use part type below because of subsummaries)
 		ISelection newCurrentPartsSelection = currentPartsSelection;
 		if (newCurrentPartsSelection instanceof StructuredSelection)
 		{
-			Object[] selectedParts = ((StructuredSelection)newCurrentPartsSelection).toArray();
-			List<Object> newSelection = new ArrayList<Object>();
-			for (Object o : selectedParts)
-			{
-				if (o instanceof Part) // always true
-				{
-					Part oldP = (Part)o;
-					for (Part newP : currentPartList)
-					{
-						if (newP == oldP ||
-							(newP.getPartType() == oldP.getPartType() && PersistHelper.getBasePersist(newP) == PersistHelper.getBasePersist(oldP)))
-						{
-							newSelection.add(newP);
-							break;
-						}
-					}
-				}
-			}
-			newCurrentPartsSelection = new StructuredSelection(newSelection);
+			newCurrentPartsSelection = new StructuredSelection(
+				VisualFormEditorPartsLogic.keepSelection(((StructuredSelection)newCurrentPartsSelection).toArray(), currentPartList));
 		}
 		currentParts.setSelection(newCurrentPartsSelection);
 		availableParts.setInput(partTypes);
 		availableParts.setSelection(availablePartsSelection);
 
 		configurePartsButtons();
-	}
-
-	/**
-	 * Add an available part type to partTypes if part type may be added to the form.
-	 *
-	 * @param partType
-	 * @param lastSuperPart
-	 * @param currentTypes
-	 * @param partTypes
-	 */
-	private void addAvailablePartType(int partType, Part lastSuperPart, Set<Integer> currentTypes, List<Integer> partTypes)
-	{
-		if (lastSuperPart != null && (lastSuperPart.getPartType() > partType || (!lastSuperPart.canBeMoved() && lastSuperPart.getPartType() == partType)))
-		{
-			// may not be added to current form
-			return;
-		}
-
-		if (Part.canBeMoved(partType) || !currentTypes.contains(Integer.valueOf(partType)))
-		{
-			partTypes.add(Integer.valueOf(partType));
-		}
 	}
 
 	protected void configurePartsButtons()
@@ -523,14 +450,7 @@ public class VisualFormEditorPartsPage extends Composite
 
 	private boolean hasInheritedPart(IStructuredSelection selection)
 	{
-		for (Part part : Utils.iterate((Iterator<Part>)selection.iterator()))
-		{
-			if (part.getAncestor(IRepository.FORMS) != editor.getForm() || PersistHelper.isOverrideElement(part))
-			{
-				return true;
-			}
-		}
-		return false;
+		return VisualFormEditorPartsLogic.hasInheritedPart(editor.getForm(), (Iterator<Part>)selection.iterator());
 	}
 
 	protected void fillOptionsection()
@@ -609,36 +529,7 @@ public class VisualFormEditorPartsPage extends Composite
 	 */
 	public Part getSiblingPart(Part part, boolean up)
 	{
-		Iterator<Part> formParts;
-		formParts = editor.getForm().getParts();
-
-		Part prevPart = null;
-		while (formParts.hasNext())
-		{
-			Part formPart = formParts.next();
-			if (up)
-			{
-				if (formPart == part)
-				{
-					return prevPart;
-				}
-				prevPart = formPart;
-			}
-			else
-			// down
-			{
-				if (formPart == part)
-				{
-					if (formParts.hasNext())
-					{
-						return formParts.next();
-					}
-				}
-			}
-		}
-
-		// not found
-		return null;
+		return VisualFormEditorPartsLogic.getSiblingPart(editor.getForm(), part, up);
 	}
 
 
@@ -783,19 +674,8 @@ public class VisualFormEditorPartsPage extends Composite
 
 		String[] oldGroupbyDataProviderIDs = (String[])currentPartBean.getPartProperty("groupbyDataProviderIDs");
 
-		int position;
-		if (selection.size() == 1)
-		{
-			// add after selected item
-			position = selection.getSelectedIndices()[0] + 1;
-		}
-		else
-		{
-			// add at the end
-			position = oldGroupbyDataProviderIDs.length;
-		}
-
-		String[] newGroupbyDataProviderIDs = Utils.arrayInsert(oldGroupbyDataProviderIDs, dataProviderIds, position, dataProviderIds.length);
+		String[] newGroupbyDataProviderIDs = VisualFormEditorPartsLogic.insertGroupBy(oldGroupbyDataProviderIDs, dataProviderIds,
+			selection.size() == 1 ? selection.getSelectedIndices()[0] : -1);
 		currentPartBean.setPartProperty("groupbyDataProviderIDs", newGroupbyDataProviderIDs);
 	}
 
@@ -808,21 +688,7 @@ public class VisualFormEditorPartsPage extends Composite
 		String[] dataProviderIds = (String[])currentPartBean.getPartProperty("groupbyDataProviderIDs");
 		if (dataProviderIds != null)
 		{
-			List<String> lst = new ArrayList<String>();
-			int idx = 0;
-			for (int i = 0; i < dataProviderIds.length; i++)
-			{
-				if (idx < indices.length && indices[idx] == i)
-				{
-					// skip this data provider
-					idx++;
-				}
-				else
-				{
-					lst.add(dataProviderIds[i]);
-				}
-			}
-			currentPartBean.setPartProperty("groupbyDataProviderIDs", lst.toArray(new String[lst.size()]));
+			currentPartBean.setPartProperty("groupbyDataProviderIDs", VisualFormEditorPartsLogic.removeGroupBy(dataProviderIds, indices));
 		}
 	}
 
@@ -951,15 +817,7 @@ public class VisualFormEditorPartsPage extends Composite
 
 		public void setPartIntegerProperty(String property, String value, int def)
 		{
-			int n = def;
-			try
-			{
-				n = Integer.parseInt(value);
-			}
-			catch (NumberFormatException e)
-			{ // ignore
-			}
-			setPartProperty(property, Integer.valueOf(n));
+			setPartProperty(property, Integer.valueOf(VisualFormEditorPartsLogic.parseInteger(value, def)));
 		}
 
 		/**
