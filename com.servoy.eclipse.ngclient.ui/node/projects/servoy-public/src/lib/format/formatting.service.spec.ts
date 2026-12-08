@@ -610,4 +610,41 @@ describe('FormattingService', () => {
         });
     });
 
+    describe('SVY-21902 unformat with no heuristic match', () => {
+        it('returns an invalid date without throwing when no heuristic matches and currentValue is valid', () => {
+            const currentValue = new Date(2024, 4, 10, 0, 0);
+            const unformat = () => service.unformat('HH:08', 'HH:mm', 'DATETIME', currentValue, true);
+            expect(unformat).not.toThrow();
+            const result = unformat() as Date;
+            expect(result).toBeInstanceOf(Date);
+            expect(isNaN(result.getTime())).toBe(true);
+        });
+
+        it('returns an invalid date without throwing when no heuristic matches and currentValue is null', () => {
+            const unformat = () => service.unformat('HH:08', 'HH:mm', 'DATETIME', null, true);
+            expect(unformat).not.toThrow();
+            const result = unformat() as Date;
+            expect(result).toBeInstanceOf(Date);
+            expect(isNaN(result.getTime())).toBe(true);
+        });
+
+        it('returns an invalid date without throwing when heuristics are disabled', () => {
+            const currentValue = new Date(2024, 4, 10, 0, 0);
+            const unformat = () => service.unformat('HH:08', 'HH:mm', 'DATETIME', currentValue, false);
+            expect(unformat).not.toThrow();
+            const result = unformat() as Date;
+            expect(result).toBeInstanceOf(Date);
+            expect(isNaN(result.getTime())).toBe(true);
+        });
+
+        it('takes year, month and day from currentValue for a valid time input', () => {
+            const result = service.unformat('08:00', 'HH:mm', 'DATETIME', new Date(2024, 4, 10), true) as Date;
+            expect(result.getFullYear()).toBe(2024);
+            expect(result.getMonth()).toBe(4);
+            expect(result.getDate()).toBe(10);
+            expect(result.getHours()).toBe(8);
+            expect(result.getMinutes()).toBe(0);
+        });
+    });
+
 });
