@@ -61,7 +61,7 @@
 				</configuration>
 			</plugin>
 			<!-- tycho-surefire always starts an OSGi runtime; this project has no integration tests (they are in
-			     com.servoy.eclipse.integration.tests), so it stays skipped -->
+			     com.servoy.eclipse.cypress.integration.tests), so it stays skipped -->
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>
 				<artifactId>tycho-surefire-plugin</artifactId>
