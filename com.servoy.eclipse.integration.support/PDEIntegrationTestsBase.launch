@@ -43,7 +43,7 @@
     <stringAttribute key="org.eclipse.jdt.launching.PROGRAM_ARGUMENTS" value="-os ${target.os} -ws ${target.ws} -arch ${target.arch} -nl ${target.nl}"/>
     <stringAttribute key="org.eclipse.jdt.launching.PROJECT_ATTR" value="com.servoy.eclipse.ui.tests"/>
     <stringAttribute key="org.eclipse.jdt.launching.SOURCE_PATH_PROVIDER" value="org.eclipse.pde.ui.workbenchClasspathProvider"/>
-    <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dservoy.application_server.dir=&quot;${servoy_install}/application_server/&quot; -Dproperty-file=&quot;${workspace_loc:com.servoy.eclipse.core.tests/testresources}/servoy.properties&quot; -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true"/>
+    <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dservoy.application_server.dir=&quot;${servoy_install}/application_server/&quot; -Dproperty-file=&quot;${workspace_loc:com.servoy.eclipse.integration.support/testresources}/servoy.properties&quot; -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true"/>
     <stringAttribute key="pde.version" value="3.3"/>
     <stringAttribute key="product" value="com.servoy.eclipse.core.ide"/>
     <booleanAttribute key="run_in_ui_thread" value="false"/>

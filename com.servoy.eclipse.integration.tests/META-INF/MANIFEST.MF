@@ -7,7 +7,7 @@ Bundle-Vendor: Servoy
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: com.servoy.eclipse.model,
  com.servoy.eclipse.core,
- com.servoy.eclipse.core.tests,
+ com.servoy.eclipse.integration.support,
  com.servoy.eclipse.cypress,
  com.servoy.eclipse.ngclient.ui,
  servoy_shared,

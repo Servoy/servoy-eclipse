@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeAll;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
+import com.servoy.eclipse.integration.support.TestUtilitiesClass;
 import com.servoy.eclipse.model.nature.ServoyProject;
 /**
  * Base class for integration tests that activate Servoy solutions.

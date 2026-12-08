@@ -31,7 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import com.servoy.eclipse.core.tests.integration.utils.DialogGuardRule;
+import com.servoy.eclipse.integration.support.DialogGuardRule;
 
 /**
  * Integration tests for {@link CypressConsoleUtil}.

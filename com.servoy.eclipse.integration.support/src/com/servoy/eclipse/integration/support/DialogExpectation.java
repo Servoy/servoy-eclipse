@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
-package com.servoy.eclipse.core.tests.integration.utils;
+package com.servoy.eclipse.integration.support;
 
 /**
  * Describes a dialog that a test expects to appear during execution.

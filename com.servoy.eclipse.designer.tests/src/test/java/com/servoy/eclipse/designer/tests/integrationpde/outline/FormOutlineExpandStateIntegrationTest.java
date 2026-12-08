@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import com.servoy.eclipse.core.tests.integration.utils.RunOnDisplayThreadExtension;
+import com.servoy.eclipse.integration.support.RunOnDisplayThreadExtension;
 
 @DisplayName("FormOutlinePage expand state preservation (SVY-21202)")
 @ExtendWith(RunOnDisplayThreadExtension.class)

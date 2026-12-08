@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
+import com.servoy.eclipse.integration.support.TestUtilitiesClass;
 import com.servoy.eclipse.designer.outline.FormOutlineContentProvider;
 import com.servoy.eclipse.designer.outline.FormOutlinePage;
 import com.servoy.eclipse.model.nature.ServoyProject;

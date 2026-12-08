@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import com.servoy.eclipse.core.tests.integration.utils.RunOnDisplayThreadExtension;
+import com.servoy.eclipse.integration.support.RunOnDisplayThreadExtension;
 import com.servoy.eclipse.ui.property.RetargetToEditorPersistProperties;
 
 /**

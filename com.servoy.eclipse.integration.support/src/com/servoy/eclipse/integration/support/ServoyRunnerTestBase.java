@@ -6,7 +6,7 @@
  Software Foundation; either version 3 of the License, or (at your option) any
  later version.
 */
-package com.servoy.eclipse.core.tests.integration.utils;
+package com.servoy.eclipse.integration.support;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 

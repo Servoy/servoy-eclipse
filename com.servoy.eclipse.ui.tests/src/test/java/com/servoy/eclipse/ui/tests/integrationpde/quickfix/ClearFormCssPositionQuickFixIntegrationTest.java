@@ -38,7 +38,7 @@ import com.servoy.base.persistence.constants.IPartConstants;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.quickfix.ClearFormCssPositionQuickFix;
 import com.servoy.eclipse.core.quickfix.ServoyQuickFixGenerator;
-import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
+import com.servoy.eclipse.integration.support.TestUtilitiesClass;
 import com.servoy.eclipse.model.builder.ServoyBuilder;
 import com.servoy.eclipse.model.builder.ServoyBuilderUtils;
 import com.servoy.eclipse.model.builder.ServoyFormBuilder;

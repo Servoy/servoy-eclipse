@@ -41,7 +41,7 @@ import com.servoy.base.persistence.constants.IValueListConstants;
 import com.servoy.base.query.IBaseSQLCondition;
 import com.servoy.base.query.IQueryConstants;
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
+import com.servoy.eclipse.integration.support.TestUtilitiesClass;
 import com.servoy.eclipse.model.builder.ServoyBuilder;
 import com.servoy.eclipse.model.builder.ServoyBuilderUtils;
 import com.servoy.eclipse.model.builder.ServoyFormBuilder;

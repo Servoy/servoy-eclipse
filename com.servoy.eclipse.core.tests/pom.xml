@@ -8,12 +8,9 @@
 		<version>2027.3.0-SNAPSHOT</version>
 	</parent>
 	<artifactId>com.servoy.eclipse.core.tests</artifactId>
-	<!-- Holds the shared PDE integration-test infrastructure (package integration.utils:
-	     TestUtilitiesClass, ServoyRunnerTestBase, DialogGuardRule, etc.) consumed by the
-	     other .tests projects via Require-Bundle, AND its own plainjunit tests (e.g.
-	     ServoyModelOwnFileChangedTest). Because it now carries real tests it is an
-	     eclipse-test-plugin again, with the same plainjunit/integrationpde surefire split
-	     as the sibling .tests projects (cypress.tests, ui.tests). -->
+	<!-- The plainjunit tests of com.servoy.eclipse.core (e.g. ServoyModelOwnFileChangedTest). The shared PDE
+	     integration-test infrastructure (TestUtilitiesClass, DialogGuardRule, ...) moved to
+	     com.servoy.eclipse.integration.support (SVY-21819). -->
 	<packaging>eclipse-test-plugin</packaging>
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
@@ -200,9 +197,9 @@
 						<version>${tycho.version}</version>
 						<configuration>
 							<skip>false</skip>
-							<!-- core.tests has no integrationpde tests of its own (only the shared integration.utils
-							     infra and plainjunit tests), but the Jenkins integration stage still builds it via -am;
-							     without this tycho-surefire fails with "No tests found" and SKIPS every other .tests project. -->
+							<!-- core.tests has no integrationpde tests of its own (only plainjunit tests); if the Jenkins
+							     integration stage still builds it, without this tycho-surefire fails with "No tests found"
+							     and SKIPS every other .tests project. -->
 							<failIfNoTests>false</failIfNoTests>
 		                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
 		                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
@@ -216,7 +213,7 @@
 							<useUIThread>false</useUIThread>
 							<product>com.servoy.eclipse.core.ide</product>
 							<application>org.eclipse.ui.ide.workbench</application>
-							<argLine>${additionalTestArgLine} -Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dservoy.application_server.dir=${servoy_install}/application_server -Dproperty-file=${project.basedir}/testresources/servoy.properties -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true</argLine>
+							<argLine>${additionalTestArgLine} -Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dservoy.application_server.dir=${servoy_install}/application_server -Dproperty-file=${project.basedir}/../com.servoy.eclipse.integration.support/testresources/servoy.properties -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true</argLine>
 							<deleteOsgiDataDirectory>false</deleteOsgiDataDirectory>
 							<dependencies>
 								<dependency>

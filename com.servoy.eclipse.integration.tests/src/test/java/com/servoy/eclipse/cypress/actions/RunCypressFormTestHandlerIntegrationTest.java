@@ -33,9 +33,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import com.servoy.eclipse.core.tests.integration.utils.DialogExpectation;
-import com.servoy.eclipse.core.tests.integration.utils.DialogGuardRule;
-import com.servoy.eclipse.core.tests.integration.utils.TestDialogInterceptor;
+import com.servoy.eclipse.integration.support.DialogExpectation;
+import com.servoy.eclipse.integration.support.DialogGuardRule;
+import com.servoy.eclipse.integration.support.TestDialogInterceptor;
 
 /**
  * Integration tests for {@link RunCypressFormTestHandler} paths that need a real SWT {@link Display}.

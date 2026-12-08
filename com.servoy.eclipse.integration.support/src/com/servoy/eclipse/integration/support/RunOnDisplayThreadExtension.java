@@ -1,4 +1,4 @@
-package com.servoy.eclipse.core.tests.integration.utils;
+package com.servoy.eclipse.integration.support;
 
 import java.lang.reflect.Method;
 

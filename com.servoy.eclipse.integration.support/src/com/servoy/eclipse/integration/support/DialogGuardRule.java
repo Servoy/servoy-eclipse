@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
-package com.servoy.eclipse.core.tests.integration.utils;
+package com.servoy.eclipse.integration.support;
 
 import java.util.List;
 
@@ -23,7 +23,7 @@ import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
-import com.servoy.eclipse.core.tests.integration.utils.TestDialogInterceptor.UnexpectedDialogFailure;
+import com.servoy.eclipse.integration.support.TestDialogInterceptor.UnexpectedDialogFailure;
 
 /**
  * JUnit 5 {@link org.junit.jupiter.api.extension.Extension} that guards integration tests against unexpected SWT dialogs.

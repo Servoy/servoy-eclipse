@@ -33,7 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
+import com.servoy.eclipse.integration.support.TestUtilitiesClass;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Effect;
 import com.servoy.eclipse.cypress.services.FormSpecModel.EffectKind;
 import com.servoy.eclipse.cypress.services.FormSpecModel.Element;

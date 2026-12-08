@@ -85,7 +85,7 @@ If creating a new plugin bundle:
   - PDE integration (needs OSGi/workspace/`ServoyModel`/`Display`, or code that transitively
     needs them, e.g. `Activator.getInstance()`): package `<base>.integrationpde[.*]`, run with
     `eclipse-pde_runJUnitPluginTests` and `launcherName` =
-    `/com.servoy.eclipse.core.tests/PDEIntegrationTestsBase.launch` (starts a full Servoy
+    `/com.servoy.eclipse.integration.support/PDEIntegrationTestsBase.launch` (starts a full Servoy
     Developer; poll with `eclipse-pde_getOperationStatus`). Pass `junitVersion` ("6") if tests
     aren't found.
   - Never mix the two kinds in one package; no `@Suite`/`AllXxxTests` classes.
@@ -99,9 +99,10 @@ If creating a new plugin bundle:
   `@BeforeClass` — the workspace is reused between runs for node/cypress caches.
 - Shared PDE test infrastructure (`TestUtilitiesClass` — `pumpEventsUntil`,
   `waitForWorkspaceBuildJobs`, `waitForAppServer`; `ServoyRunnerTestBase`, `DialogGuardRule`,
-  `AbstractTitaniumIntegrationTest`) lives in `com.servoy.eclipse.core.tests` (non-fragment
-  plugin; it also has its own `plainjunit` tests but no `integrationpde` ones) and
-  `com.servoy.eclipse.ngclient.ui.tests`. Prefer it over raw
+  `RunOnDisplayThreadExtension`) lives in `com.servoy.eclipse.integration.support` (a plain
+  plugin without tests, also holding the shared `testresources/servoy.properties` and the
+  `PDEIntegrationTestsBase.launch` launcher); `AbstractTitaniumIntegrationTest` stays next to the
+  ngclient.ui integration tests. Prefer it over raw
   `Thread.sleep`. Servoy-Copilot keeps `Copy`-suffixed duplicates; keep them in sync.
 - See `AGENTS.md` "Test types, naming convention & how to Run Tests" for full details.
 
