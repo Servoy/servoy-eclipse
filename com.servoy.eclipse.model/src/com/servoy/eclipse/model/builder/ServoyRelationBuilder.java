@@ -35,6 +35,7 @@ import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.builder.MarkerMessages.ServoyMarker;
 import com.servoy.eclipse.model.extensions.IDataSourceManager;
 import com.servoy.eclipse.model.extensions.IServoyModel;
+import com.servoy.eclipse.model.inmemory.AbstractMemTable;
 import com.servoy.eclipse.model.inmemory.MemTable;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
@@ -221,7 +222,8 @@ public class ServoyRelationBuilder
 					ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.INVALID_TABLE_REFERENCE, IMarker.PRIORITY_LOW, null,
 						element);
 				}
-				if (ptable.getRowIdentColumnsCount() == 0 && !(ptable instanceof MemTable))
+				// in-memory and view foundset tables do not need a primary key (as in ServoyFormBuilder)
+				if (ptable.getRowIdentColumnsCount() == 0 && !(ptable instanceof AbstractMemTable))
 				{
 					mk = MarkerMessages.RelationPrimaryTableWithoutPK.fill(element.getName(), primaryTableName, primaryServerName);
 					element.setValid(false);
@@ -264,7 +266,7 @@ public class ServoyRelationBuilder
 					ServoyBuilder.addMarker(markerResource, mk.getType(), mk.getText(), -1, ServoyBuilder.INVALID_TABLE_REFERENCE, IMarker.PRIORITY_LOW, null,
 						element);
 				}
-				if (ftable.getRowIdentColumnsCount() == 0 && !(ftable instanceof MemTable))
+				if (ftable.getRowIdentColumnsCount() == 0 && !(ftable instanceof AbstractMemTable))
 				{
 					mk = MarkerMessages.RelationForeignTableWithoutPK.fill(element.getName(), foreignTableName, foreignServerName);
 					element.setValid(false);

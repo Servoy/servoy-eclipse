@@ -187,6 +187,22 @@ public abstract class AbstractServoyModel implements IServoyModel
 						ServoyLog.logError("couldn't find in mem table for datasource: " + dataSource, e);
 					}
 				}
+				else if (dataSource != null && dataSource.startsWith(DataSourceUtils.VIEW_DATASOURCE_SCHEME_COLON))
+				{
+					// same as getDataSource: a view foundset table lives in the view foundsets server of the (module) project that defines it
+					try
+					{
+						ViewFoundsetTable viewTable = findViewITable(DataSourceUtils.getViewDataSourceName(dataSource));
+						if (viewTable != null)
+						{
+							return viewTable.getParent();
+						}
+					}
+					catch (Exception e)
+					{
+						ServoyLog.logError("couldn't find view table for datasource: " + dataSource, e);
+					}
+				}
 				else
 				{
 					String[] dbServernameTablename = DataSourceUtils.getDBServernameTablename(dataSource);

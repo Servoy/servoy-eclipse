@@ -668,6 +668,32 @@ class AbstractServoyModelTest
 	}
 
 	@Test
+	@DisplayName("the server of a view data source is the view foundsets server of the project that has the view table, else none")
+	void viewServer() throws Exception
+	{
+		ServoyProject main = servoyProject("main", "m1");
+		ServoyProject m1 = servoyProject("m1", null);
+		workspaceHas(main.getProject(), m1.getProject());
+		ViewFoundsetsServer mainViews = mock(ViewFoundsetsServer.class);
+		ViewFoundsetsServer moduleViews = mock(ViewFoundsetsServer.class);
+		when(main.getViewFoundsetsServer()).thenReturn(mainViews);
+		when(m1.getViewFoundsetsServer()).thenReturn(moduleViews);
+		ViewFoundsetTable inMain = mock(ViewFoundsetTable.class);
+		ViewFoundsetTable inModule = mock(ViewFoundsetTable.class);
+		when(mainViews.getTable("mainview")).thenReturn(inMain);
+		when(moduleViews.getTable("moduleview")).thenReturn(inModule);
+		when(inMain.getParent()).thenReturn(mainViews);
+		when(inModule.getParent()).thenReturn(moduleViews);
+		model.setActive(main);
+		flattenedModules(m1.getSolution());
+		IDataSourceManager dataSources = model.getDataSourceManager();
+
+		assertSame(mainViews, dataSources.getServer("view:mainview"));
+		assertSame(moduleViews, dataSources.getServer("view:moduleview"));
+		assertNull(dataSources.getServer("view:unknown"));
+	}
+
+	@Test
 	@DisplayName("a failing view lookup gives no table")
 	void viewTableLookupFails() throws Exception
 	{
