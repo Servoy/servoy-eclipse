@@ -141,7 +141,7 @@ export class FormattingService {
             }
             // if format has not year/month/day use the one from the current model value
             // because luxon will just use current date
-            if (currentValue && !isNaN(currentValue.getTime())) {
+            if (currentValue && !isNaN(currentValue.getTime()) && !isNaN(d.getTime())) {
                 if (servoyFormat.indexOf('y') === -1) {
                     d.setFullYear(currentValue.getFullYear());
                 }
@@ -160,6 +160,7 @@ export class FormattingService {
     }
 	
 	private findClosestDate(dateMap: Map<string,Date>, servoyFormat: string): Date {
+		if (dateMap.size === 0) return new Date(NaN);
         // if there is just one return that.
 		if (dateMap.size === 1) return dateMap.values().next().value
         // else find the one closest to the current format (starts with the same letters)
