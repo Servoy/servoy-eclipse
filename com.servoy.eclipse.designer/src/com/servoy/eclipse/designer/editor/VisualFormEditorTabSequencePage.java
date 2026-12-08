@@ -27,8 +27,6 @@ import java.util.List;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.jobs.Job;
-import com.servoy.eclipse.ui.commands.Command;
-import com.servoy.eclipse.ui.commands.CompoundCommand;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.IContentProvider;
 import org.eclipse.jface.viewers.ILabelProvider;
@@ -74,6 +72,8 @@ import com.servoy.eclipse.dnd.FormElementTransfer;
 import com.servoy.eclipse.dnd.IDragData;
 import com.servoy.eclipse.model.util.ModelUtils;
 import com.servoy.eclipse.model.util.WebFormComponentChildType;
+import com.servoy.eclipse.ui.commands.Command;
+import com.servoy.eclipse.ui.commands.CompoundCommand;
 import com.servoy.eclipse.ui.property.PersistPropertySource;
 import com.servoy.eclipse.ui.views.IndexedListViewer;
 import com.servoy.eclipse.ui.views.IndexedStructuredSelection;
@@ -85,7 +85,6 @@ import com.servoy.j2db.persistence.IBasicWebObject;
 import com.servoy.j2db.persistence.IFlattenedPersistWrapper;
 import com.servoy.j2db.persistence.IFormElement;
 import com.servoy.j2db.persistence.IPersist;
-import com.servoy.j2db.persistence.ISupportDataProviderID;
 import com.servoy.j2db.persistence.ISupportTabSeq;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
 import com.servoy.j2db.server.ngclient.FormElement;
@@ -392,27 +391,7 @@ public class VisualFormEditorTabSequencePage extends Composite
 			{
 				public int compare(DevTabSeqProperty o1, DevTabSeqProperty o2)
 				{
-					String name1 = "";
-					String name2 = "";
-					IFormElement el1 = ((IFormElement)o1.element);
-					IFormElement el2 = ((IFormElement)o2.element);
-					if (el1.getName() != null)
-					{
-						name1 += el1.getName();
-					}
-					if (el2.getName() != null)
-					{
-						name2 += el2.getName();
-					}
-					if (el1 instanceof ISupportDataProviderID)
-					{
-						name1 += ((ISupportDataProviderID)el1).getDataProviderID();
-					}
-					if (el2 instanceof ISupportDataProviderID)
-					{
-						name2 += ((ISupportDataProviderID)el2).getDataProviderID();
-					}
-					return name1.compareTo(name2);
+					return VisualFormEditorTabSequenceLogic.compareByName((IFormElement)o1.element, (IFormElement)o2.element);
 				}
 			});
 			SortedList<DevTabSeqProperty> selected = new SortedList<DevTabSeqProperty>(new Comparator<DevTabSeqProperty>()
@@ -650,12 +629,7 @@ public class VisualFormEditorTabSequencePage extends Composite
 	{
 		final IndexedStructuredSelection selection = ((IndexedStructuredSelection)availableListViewer.getSelection());
 
-		int[] tabSeqs = getBaseTabIndexes();
-		int max = 0;
-		for (int element : tabSeqs)
-			if (element > max) max = element;
-		for (int index : selection.getSelectedIndices())
-			tabSeqs[index] = ++max;
+		int[] tabSeqs = VisualFormEditorTabSequenceLogic.add(getBaseTabIndexes(), selection.getSelectedIndices());
 
 		executeCommand(new RefreshingCommand(getSaveCommand(tabSeqs, "add to tab sequence"))
 		{
@@ -680,17 +654,14 @@ public class VisualFormEditorTabSequencePage extends Composite
 		final StructuredSelection selection = ((StructuredSelection)selectedTableViewer.getSelection());
 		int nAvailable = ((List)availableListViewer.getInput()).size();
 
-		int[] tabSeqs = getBaseTabIndexes();
 		Iterator it = selection.iterator();
 		List input = (List)selectedTableViewer.getInput();
-		while (it.hasNext())
+		int[] removedIndexes = new int[selection.size()];
+		for (int i = 0; it.hasNext(); i++)
 		{
-			int index = input.indexOf(it.next());
-			tabSeqs[nAvailable + index] = ISupportTabSeq.SKIP;
+			removedIndexes[i] = input.indexOf(it.next());
 		}
-		int count = 1;
-		for (int i = 0; i < tabSeqs.length; i++)
-			if (tabSeqs[i] >= 0) tabSeqs[i] = count++;
+		int[] tabSeqs = VisualFormEditorTabSequenceLogic.remove(getBaseTabIndexes(), nAvailable, removedIndexes);
 
 		executeCommand(new RefreshingCommand(getSaveCommand(tabSeqs, "remove from tab sequence"))
 		{
@@ -722,22 +693,7 @@ public class VisualFormEditorTabSequencePage extends Composite
 			int[] tabSeqs = getBaseTabIndexes();
 
 			// flip the selected with its sibling
-			if (moveIndex < 0 && (selectedIndex + moveIndex) >= 0)
-			{
-				for (int j = moveIndex; j < 0; j++)
-				{
-					tabSeqs[nAvailable + selectedIndex + j] = selectedIndex + j + 2;
-				}
-				tabSeqs[nAvailable + selectedIndex] = selectedIndex + moveIndex + 1;
-			}
-			else if (moveIndex > 0 && (selectedIndex + moveIndex <= nSelected - 1))
-			{
-				for (int j = 1; j <= moveIndex; j++)
-				{
-					tabSeqs[nAvailable + selectedIndex + j] = selectedIndex + j;
-				}
-				tabSeqs[nAvailable + selectedIndex] = selectedIndex + moveIndex + 1;
-			}
+			VisualFormEditorTabSequenceLogic.move(tabSeqs, nAvailable, nSelected, selectedIndex, moveIndex);
 
 			executeCommand(new RefreshingCommand(getSaveCommand(tabSeqs, "change tab index"))
 			{
@@ -755,31 +711,13 @@ public class VisualFormEditorTabSequencePage extends Composite
 		int nAvailable = ((List)availableListViewer.getInput()).size();
 		int nSelected = ((List)selectedTableViewer.getInput()).size();
 
-		int[] tabSeqs = new int[nAvailable + nSelected];
-
-		// first the non-selected
-		for (int i = 0; i < nAvailable; i++)
-		{
-			tabSeqs[i] = ISupportTabSeq.SKIP;
-		}
-
-		// then the selected
-		for (int i = 0; i < nSelected; i++)
-		{
-			tabSeqs[nAvailable + i] = i + 1;
-		}
-
-		return tabSeqs;
+		return VisualFormEditorTabSequenceLogic.baseTabIndexes(nAvailable, nSelected);
 	}
 
 	protected Command getSetDefaultCommand()
 	{
 		int nFields = ((List)availableListViewer.getInput()).size() + ((List)selectedTableViewer.getInput()).size();
-		int[] tabSeqs = new int[nFields];
-		for (int i = 0; i < nFields; i++)
-		{
-			tabSeqs[i] = ISupportTabSeq.DEFAULT;
-		}
+		int[] tabSeqs = VisualFormEditorTabSequenceLogic.defaultTabIndexes(nFields);
 		return getSaveCommand(tabSeqs, "set default tab sequence");
 	}
 
