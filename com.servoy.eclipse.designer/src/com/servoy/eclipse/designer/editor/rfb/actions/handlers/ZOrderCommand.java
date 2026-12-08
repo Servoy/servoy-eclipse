@@ -121,12 +121,18 @@ public class ZOrderCommand extends AbstractEditorAndOutlineActionDelegateHandler
 			CompoundCommand cc = new CompoundCommand();
 			for (OrderableElement element : elements)
 			{
-				cc.add(new SetPropertyCommand("zindex", PersistPropertySource.createPersistPropertySource(element.getFormElement(), form, false),
-					StaticContentSpecLoader.PROPERTY_FORMINDEX.getPropertyName(), element.zIndex));
+				cc.add(createSetZIndexCommand(element, form));
 			}
 			return cc;
 		}
 		return super.createCommand();
+	}
+
+	/** the command that sets the form index of one element; a seam so that a plain unit test does not need the property source adapters */
+	protected Command createSetZIndexCommand(OrderableElement element, Form form)
+	{
+		return new SetPropertyCommand("zindex", PersistPropertySource.createPersistPropertySource(element.getFormElement(), form, false),
+			StaticContentSpecLoader.PROPERTY_FORMINDEX.getPropertyName(), element.zIndex);
 	}
 
 	@Override
