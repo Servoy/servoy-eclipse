@@ -50,6 +50,29 @@
 					</includes>
 				</configuration>
 			</plugin>
+			<!-- TEMPORARY DIAGNOSTIC (SWT win32 crash on the Linux agent): print the test classpath the plain surefire fork gets, so the Jenkins log shows which org.eclipse.swt.* jars are on it. Remove once understood. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.1.0</version>
+				<executions>
+					<execution>
+						<id>print-test-classpath</id>
+						<phase>process-test-classes</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<path id="diag.cp" path="${maven.test.classpath}"/>
+								<pathconvert property="diag.cp.lines" refid="diag.cp" pathsep="${line.separator}[CLASSPATH-DIAG] "/>
+								<echo message="[CLASSPATH-DIAG] os.name=${os.name} os.arch=${os.arch}"/>
+								<echo message="[CLASSPATH-DIAG] ${diag.cp.lines}"/>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- tycho-surefire always starts an OSGi runtime; it is only used by the integration profile -->
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>
