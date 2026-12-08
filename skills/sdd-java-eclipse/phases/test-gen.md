@@ -165,7 +165,20 @@ logic — this drives the test-type decision.
 Use `eclipse-ide_listProjects` to find existing `*.tests` projects. If a `<plugin>.tests`
 project already exists for the plugin under test, use it and put the new tests in its
 `<base>.plainjunit[.*]` or `<base>.integrationpde[.*]` package (see the decision rule above).
-If not, create one following the repo's convention:
+
+**"The plugin under test" is the plugin that contains the class under test**, not the plugin you
+happen to be working in or the one the feature is named after. A test of a class that lives in
+plugin `A` goes in `A.tests`, even when the feature was built from plugin `B` (which depends on
+`A`). Check the class's own project (`eclipse-ide_searchTypes` / the file path) before you pick
+the test project. If a change touches classes of several plugins, put each test in the project of
+the plugin that contains its class. A test project must be a **fragment** (`Fragment-Host:` that
+plugin): a test in a fragment of another bundle cannot reach package-private members of the class
+(`IllegalAccessError`, even for an identical package name), because a fragment shares the
+classloader of its host only. For the same reason never add the package of the class under test to
+the fragment's `Import-Package`: the import hides the fragment's own classes of that package
+(`ClassNotFoundException` in Surefire).
+
+If no test project exists yet for that plugin, create one following the repo's convention:
 
 ```
 <plugin>.tests/

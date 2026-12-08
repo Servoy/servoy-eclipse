@@ -88,6 +88,14 @@ it:
       earlier runs. A missing cleanup is **blocking**.
 
 **Placement & structure**
+- [ ] Each test is in the test project of the plugin that **contains the class under test**:
+      check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
+      project of the tested class. A test of a class from plugin `A` in the `.tests` project of
+      another plugin `B` (even if `B` depends on `A` and the feature was built from `B`) is
+      **Blocking**: it cannot use package-private members (`IllegalAccessError`) and breaks
+      when it shares a package name with `A`. Also **Blocking**: a test project that is not a
+      fragment (unless it is the shared-helper exception from test-gen), and a package of the
+      class under test added to the test fragment's `Import-Package`.
 - [ ] Each test is in the right package for what the *code under test* needs, not just what the
       test body calls: `<base>.integrationpde[.*]` if it (transitively) needs OSGi, the
       workspace, `ServoyModel`/`Display`, or e.g. `Activator.getInstance()`; otherwise

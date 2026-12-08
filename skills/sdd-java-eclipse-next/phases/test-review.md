@@ -93,7 +93,12 @@ it:
       `plainjunit` / `integrationpde` package, or in any other package than its class, is
       **Blocking**.
 - [ ] Each test is in the right **project**: a unit test in the `<plugin>.tests` fragment of the
-      plugin under test; an integration test in the repo's integration project. A unit test that
+      plugin that **contains the class under test**; an integration test in the repo's integration
+      project. Check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
+      project of the tested class: a unit test of a class from plugin `A` in the fragment of another
+      plugin `B` (even if `B` depends on `A`) is **Blocking** (package-private access fails with
+      `IllegalAccessError`). A package of the class under test in the test fragment's
+      `Import-Package` is **Blocking** too (it hides the fragment's own classes). A unit test that
       only passes under the PDE runner is **Blocking** (mock the dependency, or it is an
       integration test).
 - [ ] An integration test tests a complete flow or the bindings between components, never the

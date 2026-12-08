@@ -187,6 +187,14 @@ Use `eclipse-ide_listProjects` to find the test projects.
 - **Unit test:** the fragment `<plugin>.tests` of the plugin under test, in the package of the
   class under test (e.g. a test of `com.servoy.eclipse.model.util.Foo` is
   `com.servoy.eclipse.model.util.FooTest` in `com.servoy.eclipse.model.tests`).
+  "The plugin under test" is the plugin that **contains the class under test**, not the plugin
+  you are working in or the one the feature is named after: check the class's own project before
+  you pick. If a change touches classes of several plugins, put each test in the fragment of the
+  plugin that contains its class. A fragment shares the classloader of its host only, so a test in
+  the fragment of another bundle cannot reach package-private members (`IllegalAccessError`, even
+  for an identical package name). Never add the package of the class under test to the fragment's
+  `Import-Package`: the import hides the fragment's own classes of that package
+  (`ClassNotFoundException` in Surefire).
 - **Integration test:** the repo's integration project (`<repo base package>.integration.tests`,
   named in PROJECT CONTEXT), in the package of the class whose flow it starts.
 - Never put a new test in a `plainjunit` / `integrationpde` package: those are the old layout and
