@@ -33,16 +33,18 @@ import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.TrueFileFilter;
+import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.json.JSONObject;
-import org.osgi.framework.Bundle;
 
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.util.DeletePathVisitor;
@@ -58,13 +60,84 @@ public class NodeFolderCreatorJob extends Job
 	private final File nodeFolder;
 	private final boolean createWatcher;
 	private final boolean force;
+	private final Environment env;
 
 	public NodeFolderCreatorJob(File nodeFolder, boolean createWatcher, boolean force)
+	{
+		this(nodeFolder, createWatcher, force, new Environment()
+		{
+		});
+	}
+
+	public NodeFolderCreatorJob(File nodeFolder, boolean createWatcher, boolean force, Environment env)
 	{
 		super("Copy node folder to plugin location");
 		this.nodeFolder = nodeFolder;
 		this.createWatcher = createWatcher;
 		this.force = force;
+		this.env = env;
+	}
+
+	/**
+	 * Everything the job needs from the running Developer (console, log, bundle entries, command creation, the server directory and
+	 * the watch service). The default methods delegate to the existing Activator calls; tests override what they need.
+	 */
+	public interface Environment
+	{
+		default void openConsole()
+		{
+			new ConsoleFactory().openConsole();
+		}
+
+		default StringOutputStream console()
+		{
+			return Activator.getInstance().getConsole().outputStream();
+		}
+
+		default ILog log()
+		{
+			return Activator.getInstance().getLog();
+		}
+
+		default boolean isPnpmMode()
+		{
+			return Activator.isPnpmMode();
+		}
+
+		default URL bundleEntry(String path)
+		{
+			return Activator.getInstance().getBundle().getEntry(path);
+		}
+
+		default Enumeration<URL> findEntries(String path, String filePattern, boolean recurse)
+		{
+			return Activator.getInstance().getBundle().findEntries(path, filePattern, recurse);
+		}
+
+		default String bundleLocation()
+		{
+			return Activator.getInstance().getBundle().getLocation();
+		}
+
+		default IRunNPMCommand createCommand(File folder, List<String> args)
+		{
+			return Activator.getInstance().createNPMCommand(folder, args);
+		}
+
+		default String serverDirectory()
+		{
+			return ApplicationServerRegistry.get().getServoyApplicationServerDirectory();
+		}
+
+		default WatchService newWatchService() throws IOException
+		{
+			return FileSystems.getDefault().newWatchService();
+		}
+
+		default void deleteTree(Path dir) throws IOException
+		{
+			Files.walkFileTree(dir, DeletePathVisitor.INSTANCE);
+		}
 	}
 
 	@Override
@@ -81,16 +154,15 @@ public class NodeFolderCreatorJob extends Job
 
 		boolean executeNpmInstall = false;
 		File fullyGenerated = new File(nodeFolder.getParent(), ".fullygenerated");
-		ConsoleFactory consoleTiNG = new ConsoleFactory();
-		consoleTiNG.openConsole();
-		StringOutputStream console = Activator.getInstance().getConsole().outputStream();
+		env.openConsole();
+		StringOutputStream console = env.console();
 		try
 		{
 			if (new File(nodeFolder.getParent(), "src").exists())
 			{
 				try
 				{
-					Files.walkFileTree(nodeFolder.getParentFile().toPath(), DeletePathVisitor.INSTANCE);
+					env.deleteTree(nodeFolder.getParentFile().toPath());
 				}
 				catch (IOException e)
 				{
@@ -107,8 +179,7 @@ public class NodeFolderCreatorJob extends Job
 			boolean codeChanged = true;
 			File packageJsonFile = new File(nodeFolder.getParent(), "package.json");
 			File packageCopyJsonFile = new File(nodeFolder.getParent(), "package_copy.json");
-			Bundle bundle = Activator.getInstance().getBundle();
-			URL packageJsonUrl = bundle.getEntry("/node/package.json");
+			URL packageJsonUrl = env.bundleEntry("/node/package.json");
 			String bundleContent = Utils.getURLContent(packageJsonUrl);
 			boolean mainPackageJsonChanged = false;
 			if (!force)
@@ -127,7 +198,7 @@ public class NodeFolderCreatorJob extends Job
 					}
 					catch (IOException e)
 					{
-						Activator.getInstance().getLog().error("Error reading " + packageCopyJsonFile, e);
+						env.log().error("Error reading " + packageCopyJsonFile, e);
 					}
 				}
 			}
@@ -167,7 +238,7 @@ public class NodeFolderCreatorJob extends Job
 					// delete the full parent dir because the main package json is changed
 					try
 					{
-						Files.walkFileTree(nodeFolder.getParentFile().toPath(), DeletePathVisitor.INSTANCE);
+						env.deleteTree(nodeFolder.getParentFile().toPath());
 					}
 					catch (IOException e)
 					{
@@ -182,7 +253,7 @@ public class NodeFolderCreatorJob extends Job
 					// delete only the source dirs, so we start clean
 					try
 					{
-						if (srcFolder.exists()) Files.walkFileTree(srcFolder.toPath(), DeletePathVisitor.INSTANCE);
+						if (srcFolder.exists()) env.deleteTree(srcFolder.toPath());
 					}
 					catch (IOException e)
 					{
@@ -190,7 +261,7 @@ public class NodeFolderCreatorJob extends Job
 					}
 					try
 					{
-						if (projectsFolder.exists()) Files.walkFileTree(projectsFolder.toPath(), DeletePathVisitor.INSTANCE);
+						if (projectsFolder.exists()) env.deleteTree(projectsFolder.toPath());
 					}
 					catch (IOException e)
 					{
@@ -220,17 +291,17 @@ public class NodeFolderCreatorJob extends Job
 					// "@servoy/public": "file:dist-public" dependency must be removed for the initial install, because
 					// dist-public does not exist yet (it is produced by 'build_lib_debug_nowatch' after the toolchain is
 					// installed); WebPackagesListener re-adds @servoy/public afterwards as a real tarball.
-					if (!Activator.isPnpmMode())
+					if (!env.isPnpmMode())
 					{
 						FileUtils.copyFile(new File(nodeFolder, "package_solution.json"), new File(nodeFolder, "package.json"));
 					}
 					else
 					{
-						removePublicFileDependency(new File(nodeFolder, "package.json"), console);
+						removePublicFileDependency(new File(nodeFolder, "package.json"), console, env::log);
 					}
 
 
-					File favicon = new File(ApplicationServerRegistry.get().getServoyApplicationServerDirectory(), "server/webapps/ROOT/favicon.ico");
+					File favicon = new File(env.serverDirectory(), "server/webapps/ROOT/favicon.ico");
 					if (favicon.exists())
 					{
 						FileUtils.copyFile(favicon, new File(nodeFolder, "src/favicon.ico"));
@@ -245,7 +316,7 @@ public class NodeFolderCreatorJob extends Job
 
 				writeConsole(console, "- the new sources were copied (" + Math.round((System.currentTimeMillis() - time) / 1000) + " s)");
 			}
-			if (createWatcher) createFileWatcher(nodeFolder, null);
+			if (createWatcher) createFileWatcher(nodeFolder, null, env);
 			writeConsole(console, "Total time (check/copy operation): " + Math.round((System.currentTimeMillis() - startTime) / 1000) + " s.\r\n");
 		}
 		catch (RuntimeException e)
@@ -259,7 +330,7 @@ public class NodeFolderCreatorJob extends Job
 			// is a standalone pnpm project that installs its full core package.json + web-package tarballs itself
 			// (WebPackagesListener), and pnpm's global store deduplicates the bytes. So skip the root install in pnpm
 			// mode; just mark generation complete. (SVY-21456)
-			if (executeNpmInstall && Activator.isPnpmMode()) try
+			if (executeNpmInstall && env.isPnpmMode()) try
 			{
 				fullyGenerated.createNewFile();
 			}
@@ -270,13 +341,13 @@ public class NodeFolderCreatorJob extends Job
 			else if (executeNpmInstall) try
 			{
 				// now do an npm install on the main, parent folder
-				IRunNPMCommand npmUninstallPublicRunner = Activator.getInstance().createNPMCommand(nodeFolder.getParentFile(),
+				IRunNPMCommand npmUninstallPublicRunner = env.createCommand(nodeFolder.getParentFile(),
 					Arrays.asList("uninstall", "@servoy/public"));
 				npmUninstallPublicRunner.runCommand(monitor);
 
 				if (npmUninstallPublicRunner.getExitCode() == 0)
 				{
-					IRunNPMCommand npmInstallRunner = Activator.getInstance().createNPMCommand(nodeFolder.getParentFile(),
+					IRunNPMCommand npmInstallRunner = env.createCommand(nodeFolder.getParentFile(),
 						Arrays.asList("install"));
 					npmInstallRunner.runCommand(monitor);
 					if (npmInstallRunner.getExitCode() == 0) fullyGenerated.createNewFile();
@@ -314,9 +385,14 @@ public class NodeFolderCreatorJob extends Job
 		return jobStatus;
 	}
 
-	private static void writeErrorToConsoleAndLog(StringOutputStream console, Exception e, String s)
+	private void writeErrorToConsoleAndLog(StringOutputStream console, Exception e, String s)
 	{
-		Activator.getInstance().getLog().error(s, e);
+		writeErrorToConsoleAndLog(env::log, console, e, s);
+	}
+
+	private static void writeErrorToConsoleAndLog(Supplier<ILog> log, StringOutputStream console, Exception e, String s)
+	{
+		log.get().error(s, e);
 		writeConsole(console, "\r\n" + s + e.getMessage() + "\r\n");
 	}
 
@@ -330,6 +406,11 @@ public class NodeFolderCreatorJob extends Job
 	 * <code>@servoy/public</code> afterwards as a real tarball, so it is safe to drop it here.
 	 */
 	public static void removePublicFileDependency(File packageJson, StringOutputStream console)
+	{
+		removePublicFileDependency(packageJson, console, () -> Activator.getInstance().getLog());
+	}
+
+	private static void removePublicFileDependency(File packageJson, StringOutputStream console, Supplier<ILog> log)
 	{
 		try
 		{
@@ -346,7 +427,7 @@ public class NodeFolderCreatorJob extends Job
 		}
 		catch (IOException | RuntimeException e)
 		{
-			writeErrorToConsoleAndLog(console, e, "Exception while removing @servoy/public file dependency from solution package.json: ");
+			writeErrorToConsoleAndLog(log, console, e, "Exception while removing @servoy/public file dependency from solution package.json: ");
 		}
 	}
 
@@ -364,7 +445,7 @@ public class NodeFolderCreatorJob extends Job
 	private boolean checkForHigherTimestamp(String entryPath, boolean deepFindEntries, long timestamp, StringOutputStream console)
 	{
 		boolean higherFound = false;
-		Enumeration<URL> entries = Activator.getInstance().getBundle().findEntries(entryPath, "*", deepFindEntries);
+		Enumeration<URL> entries = env.findEntries(entryPath, "*", deepFindEntries);
 		while (entries.hasMoreElements() && !higherFound)
 		{
 			URL entry = entries.nextElement();
@@ -392,7 +473,7 @@ public class NodeFolderCreatorJob extends Job
 				}
 				catch (Exception e)
 				{
-					Activator.getInstance().getLog().error("Error checking timestamp for  file " + filename + "for node folder " + nodeFolder, e);
+					env.log().error("Error checking timestamp for  file " + filename + "for node folder " + nodeFolder, e);
 				}
 			}
 		}
@@ -401,7 +482,7 @@ public class NodeFolderCreatorJob extends Job
 
 	private void copyAllEntries(String entryPath, boolean deepFindEntries)
 	{
-		Enumeration<URL> entries = Activator.getInstance().getBundle().findEntries(entryPath, "*", deepFindEntries);
+		Enumeration<URL> entries = env.findEntries(entryPath, "*", deepFindEntries);
 		while (entries.hasMoreElements())
 		{
 			URL entry = entries.nextElement();
@@ -430,7 +511,7 @@ public class NodeFolderCreatorJob extends Job
 				}
 				catch (Exception e)
 				{
-					Activator.getInstance().getLog().error("Error copy file " + filename + "to node folder " + nodeFolder, e);
+					env.log().error("Error copy file " + filename + "to node folder " + nodeFolder, e);
 				}
 			}
 		}
@@ -448,9 +529,9 @@ public class NodeFolderCreatorJob extends Job
 	 * This is is really only for using the developer in source mode. so that it will watch the node folder.
 	 * @param nodeFolder
 	 */
-	static void createFileWatcher(File nodeFolder, String filter)
+	public static void createFileWatcher(File nodeFolder, String filter, Environment env)
 	{
-		String location = Activator.getInstance().getBundle().getLocation();
+		String location = env.bundleLocation();
 		int index = location.indexOf("file:/");
 		if (index != -1)
 		{
@@ -459,9 +540,9 @@ public class NodeFolderCreatorJob extends Job
 				File file = new File(new File(new URI(location.substring(index))), "node");
 				if (file.exists())
 				{
-					final WatchService watchService = FileSystems.getDefault().newWatchService();
+					final WatchService watchService = env.newWatchService();
 					final Path dir = file.toPath();
-					addAllDirs(file, watchService, filter);
+					addAllDirs(file, watchService, filter, env);
 					new Thread(new Runnable()
 					{
 						@Override
@@ -499,12 +580,12 @@ public class NodeFolderCreatorJob extends Job
 										{
 											if (filename.toFile().exists())
 											{
-												Files.walkFileTree(target.toPath(), DeletePathVisitor.INSTANCE);
+												env.deleteTree(target.toPath());
 											}
 										}
 										catch (IOException e)
 										{
-											Activator.getInstance().getLog().error("Error deleting dir " + target, e);
+											env.log().error("Error deleting dir " + target, e);
 										}
 									}
 									else if (kind == StandardWatchEventKinds.ENTRY_CREATE || kind == StandardWatchEventKinds.ENTRY_MODIFY)
@@ -515,7 +596,7 @@ public class NodeFolderCreatorJob extends Job
 											{
 												System.out.println("recreating folder " + filename);
 												// new dir, start watching it.
-												addAllDirs(filename.toFile(), watchService, filter);
+												addAllDirs(filename.toFile(), watchService, filter, env);
 												createFolder(target);
 												try
 												{
@@ -523,7 +604,7 @@ public class NodeFolderCreatorJob extends Job
 												}
 												catch (IOException e)
 												{
-													Activator.getInstance().getLog().error("Error copy dir " + filename + " to " + target, e);
+													env.log().error("Error copy dir " + filename + " to " + target, e);
 												}
 											}
 										}
@@ -538,7 +619,7 @@ public class NodeFolderCreatorJob extends Job
 												}
 												catch (IOException e)
 												{
-													Activator.getInstance().getLog().error("Error copying file " + filename, e);
+													env.log().error("Error copying file " + filename, e);
 												}
 											}
 										}
@@ -558,7 +639,7 @@ public class NodeFolderCreatorJob extends Job
 			}
 			catch (Exception e)
 			{
-				Activator.getInstance().getLog().error("Error creating a file watcher for location " + location, e);
+				env.log().error("Error creating a file watcher for location " + location, e);
 			}
 		}
 	}
@@ -571,7 +652,7 @@ public class NodeFolderCreatorJob extends Job
 		}
 	}
 
-	private static boolean addAllDirs(File dir, WatchService watchService, String filter)
+	private static boolean addAllDirs(File dir, WatchService watchService, String filter, Environment env)
 	{
 		String filename = dir.toURI().getPath();
 		int index = filename.indexOf("/node/");
@@ -591,7 +672,7 @@ public class NodeFolderCreatorJob extends Job
 		}
 		catch (IOException e1)
 		{
-			Activator.getInstance().getLog().error("Error registering a watch on dir " + dir, e1);
+			env.log().error("Error registering a watch on dir " + dir, e1);
 		}
 
 		File[] dirs = dir.listFiles(new FileFilter()
@@ -607,7 +688,7 @@ public class NodeFolderCreatorJob extends Job
 		boolean childrenWatch = false;
 		for (File subDir : dirs)
 		{
-			childrenWatch = addAllDirs(subDir, watchService, filter) || childrenWatch;
+			childrenWatch = addAllDirs(subDir, watchService, filter, env) || childrenWatch;
 		}
 		// if a child did register then the parent needs to also register it.
 		if (childrenWatch && !registerWatch)
@@ -620,7 +701,7 @@ public class NodeFolderCreatorJob extends Job
 			}
 			catch (IOException e)
 			{
-				Activator.getInstance().getLog().error("Error registering a watch on dir " + dir, e);
+				env.log().error("Error registering a watch on dir " + dir, e);
 			}
 		}
 		return registerWatch;

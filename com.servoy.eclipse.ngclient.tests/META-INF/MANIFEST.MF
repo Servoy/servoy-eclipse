@@ -13,4 +13,5 @@ Import-Package: org.junit.jupiter.api,
  org.junit.jupiter.params,
  org.junit.jupiter.params.provider,
  org.mockito,
+ org.mockito.invocation,
  org.mockito.stubbing

@@ -166,7 +166,7 @@ public class FormPreviewNGClient extends NGClient
 	 * @param dispatcher this client's event dispatcher, or null if none is live
 	 * @param action the action to run (typically the retarget {@code showFormInMainPanel} call)
 	 */
-	static void runRouting(IEventDispatcher dispatcher, Runnable action)
+	public static void runRouting(IEventDispatcher dispatcher, Runnable action)
 	{
 		if (dispatcher != null && !dispatcher.isEventDispatchThread())
 		{
@@ -221,7 +221,7 @@ public class FormPreviewNGClient extends NGClient
 	 * @param shutdownAction the shutdown to run (typically {@code () -> old.shutDown(true)})
 	 * @param isShutDown reports whether the old client is fully shut down (checked after off-thread teardown)
 	 */
-	static void shutdownRouting(IEventDispatcher dispatcher, final Runnable shutdownAction, final BooleanSupplier isShutDown)
+	public static void shutdownRouting(IEventDispatcher dispatcher, final Runnable shutdownAction, final BooleanSupplier isShutDown)
 	{
 		if (dispatcher != null && !dispatcher.isEventDispatchThread())
 		{

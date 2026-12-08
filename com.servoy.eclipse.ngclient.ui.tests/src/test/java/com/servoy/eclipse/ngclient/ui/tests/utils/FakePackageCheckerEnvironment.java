@@ -21,14 +21,19 @@ import static org.mockito.Mockito.mock;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
+import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.runtime.ILog;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
@@ -36,6 +41,7 @@ import org.eclipse.core.runtime.Status;
 import org.sablo.specification.SpecProviderState;
 
 import com.servoy.eclipse.model.war.exporter.ITiNGExportModel;
+import com.servoy.eclipse.ngclient.ui.DirectorySync;
 import com.servoy.eclipse.ngclient.ui.IRunNPMCommand;
 import com.servoy.eclipse.ngclient.ui.StringOutputStream;
 import com.servoy.eclipse.ngclient.ui.WebPackagesListener.PackageCheckerJob;
@@ -87,6 +93,13 @@ public class FakePackageCheckerEnvironment implements PackageCheckerJob.Environm
 	public int nodeExtractionWaits;
 	public int editorRefreshes;
 	public String lastApprovalsSolutionName;
+	public Predicate<String> defaultPackageEnabled = name -> true;
+	public Function<URI, IContainer[]> containers = uri -> new IContainer[0];
+	public final List<URI> lookedUpLocations = new CopyOnWriteArrayList<>();
+	public final ConcurrentMap<File, DirectorySync> watchCreated = new ConcurrentHashMap<>();
+	public final List<DirectorySync> createdSyncs = new CopyOnWriteArrayList<>();
+	public final List<String> syncRequests = new CopyOnWriteArrayList<>();
+	public final List<Boolean> checkPackagesRequests = new CopyOnWriteArrayList<>();
 
 	private final StringOutputStream console = new StringOutputStream() {
 		@Override
@@ -221,6 +234,35 @@ public class FakePackageCheckerEnvironment implements PackageCheckerJob.Environm
 	@Override
 	public URL bundleEntry(String path) {
 		return bundleEntries.get(path);
+	}
+
+	@Override
+	public boolean isDefaultPackageEnabled(String packageName) {
+		return defaultPackageEnabled.test(packageName);
+	}
+
+	@Override
+	public IContainer[] findContainersForLocation(URI uri) {
+		lookedUpLocations.add(uri);
+		return containers.apply(uri);
+	}
+
+	@Override
+	public ConcurrentMap<File, DirectorySync> watchCreated() {
+		return watchCreated;
+	}
+
+	@Override
+	public DirectorySync createDirectorySync(File srcDir, File targetDir) {
+		DirectorySync sync = mock(DirectorySync.class);
+		createdSyncs.add(sync);
+		syncRequests.add(srcDir + "->" + targetDir);
+		return sync;
+	}
+
+	@Override
+	public void checkPackages(boolean ci) {
+		checkPackagesRequests.add(Boolean.valueOf(ci));
 	}
 
 	@Override

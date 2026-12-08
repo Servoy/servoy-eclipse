@@ -56,7 +56,6 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
-import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.FileLocator;
@@ -502,6 +501,31 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 				});
 			}
 
+			default boolean isDefaultPackageEnabled(String packageName)
+			{
+				return WebPackagesListener.isDefaultPackageEnabled(packageName);
+			}
+
+			default IContainer[] findContainersForLocation(java.net.URI uri)
+			{
+				return ResourcesPlugin.getWorkspace().getRoot().findContainersForLocationURI(uri);
+			}
+
+			default ConcurrentMap<File, DirectorySync> watchCreated()
+			{
+				return WebPackagesListener.watchCreated;
+			}
+
+			default DirectorySync createDirectorySync(File srcDir, File targetDir)
+			{
+				return new DirectorySync(srcDir, targetDir, null);
+			}
+
+			default void checkPackages(boolean ci)
+			{
+				WebPackagesListener.checkPackages(ci);
+			}
+
 			default void applyKnownPnpmBuildApprovals(File projectFolder, ITiNGExportModel warExportModel, String approvalsSolutionName,
 				StringOutputStream console)
 			{
@@ -600,7 +624,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 				}
 				if (webObjectSpecification.getNG2Config().getPackageName() != null)
 				{
-					if (isDefaultPackageEnabled(webObjectSpecification.getNG2Config().getPackageName()))
+					if (env.isDefaultPackageEnabled(webObjectSpecification.getNG2Config().getPackageName()))
 					{
 						IPackageReader packageReader = serviceProviderState.getPackageReader(webObjectSpecification.getPackageName());
 						info.ng2Services.put(webObjectSpecification, packageReader);
@@ -1553,7 +1577,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 			{
 				// first just set it now to 0 to start over.
 				scheduled.set(0);
-				checkPackages(false);
+				env.checkPackages(false);
 			}
 		}
 
@@ -2198,7 +2222,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 				if (Arrays.binarySearch(defaultPackages, packageName) >= 0)
 				{
 					// test if this internal package should be ignored:
-					if (isDefaultPackageEnabled(packageName))
+					if (env.isDefaultPackageEnabled(packageName))
 					{
 						File packageFolder = new File(projectFolder, entryPoint);
 						File tsConfig = new File(projectFolder, "tsconfig.json");
@@ -2245,8 +2269,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 				{
 					try
 					{
-						IWorkspaceRoot root = ResourcesPlugin.getWorkspace().getRoot();
-						IContainer[] containers = root.findContainersForLocationURI(packageReader.getPackageURL().toURI());
+						IContainer[] containers = env.findContainersForLocation(packageReader.getPackageURL().toURI());
 						if (containers != null && containers.length > 0)
 						{
 							try
@@ -2321,10 +2344,10 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 										writeConsole(console, "- package.json in " + packageFolder + " did not exist; installing this package...");
 									}
 									// check/copy the dist folder to the target packages location
-									if (!WebPackagesListener.watchCreated.containsKey(packageFolder) || !packageFolder.exists() ||
+									if (!env.watchCreated().containsKey(packageFolder) || !packageFolder.exists() ||
 										(apiFile != null && !apiFile.exists()))
 									{
-										DirectorySync directorySync = WebPackagesListener.watchCreated.get(packageFolder);
+										DirectorySync directorySync = env.watchCreated().get(packageFolder);
 										if (directorySync != null) directorySync.destroy();
 										if (packageFolder.exists())
 										{
@@ -2346,7 +2369,7 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 												new File(f.getParentFile(), "package.json").exists());
 										});
 										writeConsole(console, "- updated target folder " + packageFolder + " from source package dir " + srcDir);
-										WebPackagesListener.watchCreated.put(packageFolder, new DirectorySync(srcDir, packageFolder, null));
+										env.watchCreated().put(packageFolder, env.createDirectorySync(srcDir, packageFolder));
 
 										Optional<File> srcMax = FileUtils.listFiles(packageFolder, TrueFileFilter.TRUE, TrueFileFilter.TRUE).stream()
 											.max((file1, file2) -> {
@@ -2417,9 +2440,9 @@ public class WebPackagesListener implements ILoadedNGPackagesListener
 					// if we previously had a project reference and now we switched back to the zip we need to remove what was generated for it
 					try
 					{
-						if (WebPackagesListener.watchCreated.containsKey(packageFolder))
+						if (env.watchCreated().containsKey(packageFolder))
 						{
-							DirectorySync directorySync = WebPackagesListener.watchCreated.remove(packageFolder);
+							DirectorySync directorySync = env.watchCreated().remove(packageFolder);
 							if (directorySync != null) directorySync.destroy();
 							if (packageFolder.exists())
 							{

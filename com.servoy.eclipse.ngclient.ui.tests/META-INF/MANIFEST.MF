@@ -7,7 +7,8 @@ Bundle-Vendor: Servoy
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Fragment-Host: com.servoy.eclipse.ngclient.ui
 Require-Bundle: org.eclipse.core.runtime,
- org.eclipse.core.resources
+ org.eclipse.core.resources,
+ org.eclipse.jface
 Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
  org.junit.jupiter.api.extension;version="[6.0.0,7.0.0)",
  org.junit.jupiter.api.function;version="[6.0.0,7.0.0)",
@@ -19,5 +20,6 @@ Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
  jakarta.servlet;version="[6.1.0,8.0.0)",
  jakarta.servlet.http;version="[6.1.0,8.0.0)",
  org.mockito,
+ org.mockito.invocation,
  org.mockito.stubbing
 Automatic-Module-Name: com.servoy.eclipse.ngclient.ui.tests
