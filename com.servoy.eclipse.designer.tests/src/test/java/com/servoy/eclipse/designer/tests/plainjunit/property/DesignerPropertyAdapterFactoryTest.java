@@ -1,4 +1,4 @@
-/*
+﻿/*
  This file belongs to the Servoy development and deployment environment, Copyright (C) 1997-2026 Servoy BV
 
  This program is free software; you can redistribute it and/or modify it under
@@ -38,14 +38,21 @@ import org.junit.jupiter.api.Test;
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.designer.editor.BaseVisualFormEditor;
 import com.servoy.eclipse.designer.property.DesignerPropertyAdapterFactory;
+import com.servoy.eclipse.designer.property.FormElementGroupPropertySource;
 import com.servoy.eclipse.designer.tests.plainjunit.utils.DesignerTestSolution;
 import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.eclipse.ui.editors.PersistEditor;
+import com.servoy.eclipse.ui.node.SimpleUserNode;
 import com.servoy.eclipse.ui.property.DimensionPropertySource;
 import com.servoy.eclipse.ui.property.PersistContext;
 import com.servoy.eclipse.ui.property.PointPropertySource;
 import com.servoy.eclipse.ui.property.RetargetToEditorPersistProperties;
+import com.servoy.eclipse.ui.property.SavingPersistPropertySource;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.FormElementGroup;
 import com.servoy.j2db.persistence.IPersist;
+import com.servoy.j2db.persistence.LayoutContainer;
+import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.WebComponent;
@@ -146,6 +153,92 @@ class DesignerPropertyAdapterFactoryTest
 		when(model.getServoyProject("sol")).thenReturn(null);
 
 		assertAll(() -> assertNull(factory.getAdapter(button, IPersist.class)), () -> assertNull(factory.getAdapter(button, IPropertySource.class)));
+	}
+
+	private SimpleUserNode node(Object realObject, Form nodeForm)
+	{
+		SimpleUserNode node = mock(SimpleUserNode.class);
+		when(node.isEnabled()).thenReturn(true);
+		when(node.getRealObject()).thenReturn(realObject);
+		when(node.getForm()).thenReturn(nodeForm);
+		return node;
+	}
+
+	@Test
+	@DisplayName("a solution explorer node of a project adapts to the solution, saved straight through; a form node is retargeted to the editor")
+	void userNodes()
+	{
+		Object projectProperties = factory.getAdapter(node(project, null), IPropertySource.class);
+		Object formProperties = factory.getAdapter(node(form, null), IPropertySource.class);
+
+		assertAll(() -> assertInstanceOf(SavingPersistPropertySource.class, projectProperties),
+			() -> assertInstanceOf(RetargetToEditorPersistProperties.class, formProperties), () -> assertSame(solution, factory.getAdapter(node(project, null), IPersist.class)),
+			() -> assertSame(form, factory.getAdapter(node(new Object[] { form }, null), IPersist.class)));
+	}
+
+	@Test
+	@DisplayName("a script element, a disabled node and a node of something that is no persist: saved straight through, nothing, nothing")
+	void userNodeKinds() throws Exception
+	{
+		ScriptMethod method = form.createNewScriptMethod(VALIDATOR, "doIt");
+		SimpleUserNode disabled = node(form, null);
+		when(disabled.isEnabled()).thenReturn(false);
+
+		assertAll(() -> assertInstanceOf(SavingPersistPropertySource.class, factory.getAdapter(node(method, form), IPropertySource.class)),
+			() -> assertNull(factory.getAdapter(disabled, IPersist.class)), () -> assertNull(factory.getAdapter(node("text", null), IPersist.class)));
+	}
+
+	@Test
+	@DisplayName("a group adapts to a property source of its editing version, and from a node to the group itself in the editing solution")
+	void groups() throws Exception
+	{
+		button.setGroupID("group_1");
+		FormElementGroup group = new FormElementGroup("group_1", DesignerTestSolution.flattened(solution), form);
+		SimpleUserNode groupNode = node(group, null);
+		SimpleUserNode formNode = node(form, null);
+		when(groupNode.getAncestorOfType(Form.class)).thenReturn(formNode);
+
+		Object direct = factory.getAdapter(group, IPropertySource.class);
+		Object fromNode = factory.getAdapter(groupNode, IPropertySource.class);
+		Object editingGroup = factory.getAdapter(groupNode, FormElementGroup.class);
+
+		assertAll(() -> assertInstanceOf(FormElementGroupPropertySource.class, direct), () -> assertInstanceOf(RetargetToEditorPersistProperties.class, fromNode),
+			() -> assertEquals("group_1", ((FormElementGroup)editingGroup).getGroupID()), () -> assertSame(form, ((FormElementGroup)editingGroup).getParent()));
+	}
+
+	@Test
+	@DisplayName("a persist editor adapts to the properties of its persist, not retargeted")
+	void persistEditor()
+	{
+		PersistEditor editor = mock(PersistEditor.class);
+		when(editor.getPersist()).thenReturn(form);
+
+		assertAll(() -> assertSame(form, factory.getAdapter(editor, IPersist.class)),
+			() -> assertInstanceOf(com.servoy.eclipse.ui.property.PersistPropertySource.class, factory.getAdapter(editor, IPropertySource.class)));
+	}
+
+	@Test
+	@DisplayName("a layout container adapts to the property source of its layout specification")
+	void layoutContainer() throws Exception
+	{
+		LayoutContainer row = form.createNewLayoutContainer();
+		row.setPackageName(DesignerTestSolution.PACKAGE);
+		row.setSpecName(DesignerTestSolution.ROW);
+
+		assertInstanceOf(com.servoy.eclipse.ui.property.WebComponentPropertySource.class, factory.getAdapter(PersistContext.create(row, form), IPropertySource.class));
+	}
+
+	@Test
+	@DisplayName("a context in another project that is not found adapts to nothing")
+	void unknownContextProject()
+	{
+		Solution other = mock(Solution.class);
+		when(other.getRootObject()).thenReturn(other);
+		when(other.getName()).thenReturn("other");
+		Form foreign = mock(Form.class);
+		when(foreign.getRootObject()).thenReturn(other);
+
+		assertNull(factory.getAdapter(PersistContext.create(button, foreign), IPersist.class));
 	}
 
 	@Test
