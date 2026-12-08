@@ -38,7 +38,7 @@ public class RestorableSetValueCommand extends BaseRestorableCommand implements 
 	 * @param propertyId
 	 * @param propertyValue
 	 */
-	RestorableSetValueCommand(String label, IModelSavePropertySource target, Object propertyId, Object propertyValue, boolean preExecute)
+	public RestorableSetValueCommand(String label, IModelSavePropertySource target, Object propertyId, Object propertyValue, boolean preExecute)
 	{
 		super(label);
 		this.target = target;
