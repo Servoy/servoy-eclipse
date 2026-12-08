@@ -164,8 +164,9 @@
 		                         automatic framework detection would otherwise pick the junit4 provider
 		                         and report "No tests found" for these pure-Jupiter tests. -->
 		                    <providerHint>junit6</providerHint>
+							<!-- every class of the module is handed to JUnit, which finds the tests by their @Test annotations, not by the name of the class -->
 							<includes>
-								<include>**/*Test.java</include>
+								<include>**/*.java</include>
 							</includes>
 							<useUIHarness>true</useUIHarness>
 							<useUIThread>false</useUIThread>

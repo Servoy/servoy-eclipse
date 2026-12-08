@@ -16,8 +16,8 @@
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
-			<!-- Unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime: every *Test class
-			     of the module, in the package of the class it tests (SVY-21819). -->
+			<!-- Unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime: every test of the
+			     module (found by its @Test annotations), in the package of the class it tests (SVY-21819). -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
@@ -46,8 +46,9 @@
 					     pom is loaded, before prepare-agent runs, so the fork got the empty default and no
 					     jacoco.exec was ever written. -->
 					<argLine>@{jacocoArgLine} -ea</argLine>
+					<!-- every class of the module is handed to JUnit, which finds the tests by their @Test annotations, not by the name of the class -->
 					<includes>
-						<include>**/*Test.java</include>
+						<include>**/*.java</include>
 					</includes>
 					<!-- Test against the host bundle's compiled classes, not its signed jar: a test class in a production
 					     package is unsigned, and the JVM refuses to mix it with the signed classes of that package
