@@ -103,7 +103,7 @@ public class SetCssAnchoringHandler implements IServerService
 		return null;
 	}
 
-	protected List<String> getAnchorsForSelectedElements(JSONArray selection)
+	public List<String> getAnchorsForSelectedElements(JSONArray selection)
 	{
 		boolean[] selectedAnchors = new boolean[] { true, true, true, true };
 		selection.forEach(uuid -> {
