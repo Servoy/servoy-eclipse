@@ -285,7 +285,8 @@ class ServoyBuilderProjectTest
 		{
 			when(table.getColumn(column.getName())).thenReturn(column);
 		}
-		when(server.getTableAndViewNames(true)).thenReturn(List.of("orders"));
+		// the builder asks for the tables without the partitions of partitioned tables (they share the .dbi of their root table)
+		when(server.getTableAndViewNames(true, false, false)).thenReturn(List.of("orders"));
 		when(server.isTableLoaded("orders")).thenReturn(Boolean.TRUE);
 		when(server.getTable("orders")).thenReturn(table);
 		Mockito.doReturn(server).when(serverManager).getServer("srv", true, true);
