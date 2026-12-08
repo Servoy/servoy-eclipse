@@ -273,7 +273,7 @@ public class RunPNPMCommand extends WorkspaceJob implements IRunNPMCommand
 			try
 			{
 				processLock.lock();
-				process = builder.start();
+				process = startProcess(builder);
 				cancelThread.start();
 				br = new BufferedReader(new InputStreamReader(process.getInputStream()));
 			}
@@ -569,7 +569,7 @@ public class RunPNPMCommand extends WorkspaceJob implements IRunNPMCommand
 			builder.redirectErrorStream(true);
 			builder.command(pnpmPath.getCanonicalPath(), "store", "path");
 
-			Process proc = builder.start();
+			Process proc = startProcess(builder);
 			StringBuilder out = new StringBuilder();
 			try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream())))
 			{
@@ -788,6 +788,14 @@ public class RunPNPMCommand extends WorkspaceJob implements IRunNPMCommand
 	public boolean belongsTo(Object family)
 	{
 		return this.familyJob.equals(family);
+	}
+
+	/**
+	 * Starts the OS process of this command; can be overridden to supply a different process.
+	 */
+	protected Process startProcess(ProcessBuilder builder) throws IOException
+	{
+		return builder.start();
 	}
 
 	/**

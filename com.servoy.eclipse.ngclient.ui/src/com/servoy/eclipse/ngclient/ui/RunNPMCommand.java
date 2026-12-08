@@ -180,7 +180,7 @@ public class RunNPMCommand extends WorkspaceJob implements IRunNPMCommand
 			try
 			{
 				processLock.lock();
-				process = builder.start();
+				process = startProcess(builder);
 				cancelThread.start();
 				br = new BufferedReader(new InputStreamReader(process.getInputStream()));
 			}
@@ -349,6 +349,14 @@ public class RunNPMCommand extends WorkspaceJob implements IRunNPMCommand
 	public static boolean isNGBuildRunning()
 	{
 		return ngBuildRunning;
+	}
+
+	/**
+	 * Starts the OS process of this command; can be overridden to supply a different process.
+	 */
+	protected Process startProcess(ProcessBuilder builder) throws IOException
+	{
+		return builder.start();
 	}
 
 	public static String commandArgsToString(List<String> command)
