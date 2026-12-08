@@ -14,7 +14,7 @@
  with this program; if not, see http://www.gnu.org/licenses or write to the Free
  Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
-package com.servoy.eclipse.ngclient.ui.tests.integrationpde.utils;
+package com.servoy.eclipse.ngclient.ui;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -23,10 +23,6 @@ import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.tests.integration.utils.TestUtilitiesClass;
 import com.servoy.eclipse.model.nature.ServoyProject;
-import com.servoy.eclipse.ngclient.ui.Activator;
-import com.servoy.eclipse.ngclient.ui.CopySourceFolderAction;
-import com.servoy.eclipse.ngclient.ui.NodeFolderCreatorJob;
-
 /**
  * Base class for integration tests that activate Servoy solutions.
  * <p>

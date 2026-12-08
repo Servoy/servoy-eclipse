@@ -28,4 +28,3 @@ Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
  org.mockito,
  org.mockito.stubbing
 Automatic-Module-Name: com.servoy.eclipse.ngclient.ui.tests
-Export-Package: com.servoy.eclipse.ngclient.ui.tests.integrationpde

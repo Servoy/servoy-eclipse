@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.ui.tests.integrationpde.utils;
+package com.servoy.eclipse.ngclient.ui.tests.utils;
 
 import java.io.IOException;
 import java.nio.file.Files;

@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.ui.tests.integrationpde;
+package com.servoy.eclipse.ngclient.ui;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -13,11 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-
-import com.servoy.eclipse.ngclient.ui.Activator;
-import com.servoy.eclipse.ngclient.ui.IRunNPMCommand;
-import com.servoy.eclipse.ngclient.ui.NoOpNPMCommand;
-import com.servoy.eclipse.ngclient.ui.RunNPMCommand;
 
 class ActivatorCreateNPMCommandIntegrationTest {
 	private Activator activator;
