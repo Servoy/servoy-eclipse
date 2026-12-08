@@ -23,11 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -35,11 +35,13 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.apache.commons.io.FileUtils;
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.ILog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.ngclient.ui.Activator;
 import com.servoy.eclipse.ngclient.ui.tests.utils.TestArchives;
@@ -61,6 +63,19 @@ class ActivatorExtractionFailuresTest {
 	void setUp() throws IOException {
 		baseDir = Files.createDirectory(root.resolve("state")).toFile();
 		log = mock(ILog.class);
+	}
+
+	/**
+	 * Deleting a directory that holds an open file only fails on Windows, so make the delete fail on every platform
+	 * and run all the other FileUtils methods for real.
+	 */
+	private static MockedStatic<FileUtils> failingDeleteDirectory() {
+		return mockStatic(FileUtils.class, invocation -> {
+			if ("deleteDirectory".equals(invocation.getMethod().getName())) {
+				throw new IOException("locked");
+			}
+			return invocation.callRealMethod();
+		});
 	}
 
 	private URL archive(String name, byte[] content) throws IOException {
@@ -109,11 +124,8 @@ class ActivatorExtractionFailuresTest {
 		Files.writeString(locked.toPath(), "x");
 		URL archive = archive("node.zip", TestArchives.zip("node-new/node.exe", "binary"));
 
-		File result;
-		// an open handle keeps the file from being deleted on Windows (the platform of
-		// the Developer)
-		try (FileInputStream handle = new FileInputStream(locked)) {
-			result = Activator.extractPath(baseDir, archive, "node-new/node.exe", true, log);
+		try (MockedStatic<FileUtils> files = failingDeleteDirectory()) {
+			File result = Activator.extractPath(baseDir, archive, "node-new/node.exe", true, log);
 			assertAll(() -> assertEquals("binary", Files.readString(result.toPath())),
 					() -> verify(log).error(contains("Error deleting old node install path:"), any(Throwable.class)));
 		}
@@ -127,7 +139,7 @@ class ActivatorExtractionFailuresTest {
 		Files.writeString(locked.toPath(), "x");
 		URL archive = archive("pnpm.zip", TestArchives.zip("pnpm.exe", "pnpm"));
 
-		try (FileInputStream handle = new FileInputStream(locked)) {
+		try (MockedStatic<FileUtils> files = failingDeleteDirectory()) {
 			File result = Activator.extractPnpmPath(baseDir, archive, "pnpm.exe", "1.0.0", log);
 			assertAll(() -> assertEquals("pnpm", Files.readString(result.toPath())),
 					() -> verify(log).error(contains("Error deleting old pnpm dir:"), any(Throwable.class)));
