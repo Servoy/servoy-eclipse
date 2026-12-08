@@ -192,7 +192,7 @@ public final class DesignerTestSolution
 
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
 		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
-		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n" + "\n" + "Name: row/row.spec\n" +
+		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: formcomponent/formcomponent.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n" + "\n" + "Name: row/row.spec\n" +
 		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n";
 
 	/**
@@ -206,6 +206,13 @@ public final class DesignerTestSolution
 		"    \"columns\": { \"type\": \"column[]\", \"droppable\": true, \"tags\": { \"wizard\": \"autoshow\" } },\n" +
 		"    \"foundset\": { \"type\": \"foundset\", \"tags\": { \"wizard\": \"autoshow\" } },\n" + "    \"visible\": \"visible\"\n" + "  },\n" +
 		"  \"handlers\": {},\n" + "  \"api\": {},\n" + "  \"types\": { \"column\": { \"headerText\": \"tagstring\" } }\n" + "}";
+
+	/** a form component component: one property of the form component type, the form it shows */
+	public static final String FORMCOMPONENT = "test-formcomponent";
+
+	private static final String FORMCOMPONENT_SPEC = "{\n" + "  \"name\": \"test-formcomponent\",\n" + "  \"displayName\": \"FormComponent\",\n" + "  \"version\": 1,\n" +
+		"  \"definition\": \"test/formcomponent/formcomponent.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"containedForm\": { \"type\": \"formcomponent\" },\n" + "    \"visible\": \"visible\"\n" + "  },\n" + "  \"handlers\": {},\n" + "  \"api\": {}\n" + "}";
 
 	/** the package name the in memory reader gives to the test specs, and the names of the two layout specs in it */
 	public static final String PACKAGE = "inmem";
@@ -264,6 +271,7 @@ public final class DesignerTestSolution
 		files.put("tabpanel/tabpanel.spec", TABPANEL_SPEC);
 		files.put("button/button.spec", BUTTON_SPEC);
 		files.put("table/table.spec", TABLE_SPEC);
+		files.put("formcomponent/formcomponent.spec", FORMCOMPONENT_SPEC);
 		files.put("list/list.spec", LIST_SPEC);
 		files.put("row/row.spec", ROW_SPEC);
 		files.put("column/column.spec", COLUMN_SPEC);

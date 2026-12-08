@@ -285,8 +285,9 @@ class AddContainerCommandExecuteTest
 		command(editor).execute(event());
 
 		List<String> names = offeredSpecs.stream().map(WebObjectSpecification::getName).toList();
-		assertAll(() -> assertEquals(4, names.size(), names.toString()), () -> assertEquals(DesignerTestSolution.BUTTON, names.get(0)),
-			() -> assertTrue(names.containsAll(List.of(DesignerTestSolution.LIST, DesignerTestSolution.TABLE, DesignerTestSolution.TABPANEL))));
+		assertAll(() -> assertEquals(names.stream().sorted().toList(), names, "sorted by name"), () -> assertEquals(DesignerTestSolution.BUTTON, names.get(0)),
+			() -> assertTrue(names.containsAll(List.of(DesignerTestSolution.BUTTON, DesignerTestSolution.LIST, DesignerTestSolution.TABLE, DesignerTestSolution.TABPANEL,
+				DesignerTestSolution.FORMCOMPONENT))));
 	}
 
 	@Test
