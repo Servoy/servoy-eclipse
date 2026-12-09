@@ -453,7 +453,7 @@ public class FormSpecGenerator
 		return metadata;
 	}
 
-	private String generateCypressSpecContent(FormMetadata metadata, java.util.List<Integer> viewportWidths)
+	String generateCypressSpecContent(FormMetadata metadata, java.util.List<Integer> viewportWidths)
 	{
 		java.util.List<Integer> widths = viewportWidths == null ? java.util.List.of() : viewportWidths;
 		StringBuilder sb = new StringBuilder();
@@ -532,7 +532,7 @@ public class FormSpecGenerator
 		return "solution/" + solutionName + "/index.html?formpreview=" + formName + "&svy_testmode=true";
 	}
 
-	private String generateSetupContent(FormMetadata metadata)
+	String generateSetupContent(FormMetadata metadata)
 	{
 		StringBuilder sb = new StringBuilder();
 
@@ -578,7 +578,7 @@ public class FormSpecGenerator
 		return sb.toString();
 	}
 
-	private static class FormMetadata
+	static class FormMetadata
 	{
 		String formName;
 		String solutionName;
@@ -586,7 +586,7 @@ public class FormSpecGenerator
 		List<ElementInfo> namedElements = new ArrayList<>();
 	}
 
-	private static class ElementInfo
+	static class ElementInfo
 	{
 		String name;
 		String typeName;

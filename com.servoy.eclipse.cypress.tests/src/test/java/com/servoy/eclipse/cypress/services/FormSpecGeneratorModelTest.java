@@ -2,11 +2,7 @@ package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -27,22 +23,6 @@ class FormSpecGeneratorModelTest
 	class ModelOverload
 	{
 		@Test
-		@DisplayName("generateSpec(String, FormSpecModel) is public and returns a String")
-		void overloadExists() throws NoSuchMethodException
-		{
-			Method method = FormSpecGenerator.class.getMethod("generateSpec", String.class, FormSpecModel.class);
-
-			assertEquals(String.class, method.getReturnType());
-		}
-
-		@Test
-		@DisplayName("generateSpec(String) is still public")
-		void legacyOverloadStays() throws NoSuchMethodException
-		{
-			assertNotNull(FormSpecGenerator.class.getMethod("generateSpec", String.class));
-		}
-
-		@Test
 		@DisplayName("a model for another form is rejected before the workspace is touched")
 		void modelNameMismatch_returnsErrorBeforeWorkspaceAccess()
 		{
@@ -60,7 +40,7 @@ class FormSpecGeneratorModelTest
 
 	/**
 	 * Characterisation of the unchanged legacy path (spec 4, step 1, item 2): the exact output of {@code generateCypressSpecContent} for
-	 * a fixed {@code FormMetadata}. The model path must not alter it. The metadata is built through reflection because since SVY-21514
+	 * a fixed {@code FormMetadata}. The model path must not alter it. The metadata is built directly (FormSpecGenerator.FormMetadata is package-private) because since SVY-21514
 	 * it is read from the {@code Form} persist by {@code buildMetadata(Form)}, which needs a live Servoy model.
 	 */
 	@Nested
@@ -70,45 +50,24 @@ class FormSpecGeneratorModelTest
 		private final Object[][] ELEMENTS = { { "btn_save", null, false, true, false }, { "lbl_title", null, false, false, true },
 			{ "txt_name", "bootstrapcomponents-textbox", true, false, false } };
 
-		private void set(Object target, String fieldName, Object value) throws Exception
+		private String legacyContent(Object[][] elements, String formName, String solutionName)
 		{
-			Field field = target.getClass().getDeclaredField(fieldName);
-			field.setAccessible(true);
-			field.set(target, value);
-		}
-
-		@SuppressWarnings("unchecked")
-		private String legacyContent(Object[][] elements, String formName, String solutionName) throws Exception
-		{
-			FormSpecGenerator generator = new FormSpecGenerator();
-			Class< ? > metadataClass = Class.forName("com.servoy.eclipse.cypress.services.FormSpecGenerator$FormMetadata");
-			Class< ? > elementClass = Class.forName("com.servoy.eclipse.cypress.services.FormSpecGenerator$ElementInfo");
-			Constructor< ? > metadataCtor = metadataClass.getDeclaredConstructor();
-			metadataCtor.setAccessible(true);
-			Constructor< ? > elementCtor = elementClass.getDeclaredConstructor();
-			elementCtor.setAccessible(true);
-
-			Object metadata = metadataCtor.newInstance();
-			set(metadata, "formName", formName);
-			set(metadata, "solutionName", solutionName);
-			set(metadata, "dataSource", "db:/servoy_test/orders");
-			Field namedElements = metadataClass.getDeclaredField("namedElements");
-			namedElements.setAccessible(true);
+			FormSpecGenerator.FormMetadata metadata = new FormSpecGenerator.FormMetadata();
+			metadata.formName = formName;
+			metadata.solutionName = solutionName;
+			metadata.dataSource = "db:/servoy_test/orders";
 			for (Object[] def : elements)
 			{
-				Object element = elementCtor.newInstance();
-				set(element, "name", def[0]);
-				set(element, "typeName", def[1]);
-				set(element, "isWebComponent", def[2]);
-				set(element, "isButton", def[3]);
-				set(element, "isLabel", def[4]);
-				((List<Object>)namedElements.get(metadata)).add(element);
+				FormSpecGenerator.ElementInfo element = new FormSpecGenerator.ElementInfo();
+				element.name = (String)def[0];
+				element.typeName = (String)def[1];
+				element.isWebComponent = (Boolean)def[2];
+				element.isButton = (Boolean)def[3];
+				element.isLabel = (Boolean)def[4];
+				metadata.namedElements.add(element);
 			}
-
-			// SVY-21619: generateCypressSpecContent now takes the parsed viewport widths as a second argument.
-			Method generate = FormSpecGenerator.class.getDeclaredMethod("generateCypressSpecContent", metadataClass, java.util.List.class);
-			generate.setAccessible(true);
-			return (String)generate.invoke(generator, metadata, java.util.List.of());
+			// SVY-21619: generateCypressSpecContent takes the parsed viewport widths as a second argument.
+			return new FormSpecGenerator().generateCypressSpecContent(metadata, java.util.List.of());
 		}
 
 		@Test

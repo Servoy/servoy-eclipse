@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -44,11 +43,8 @@ class CypressTypeScriptRunnerAndDiscoveryTest
 		Files.createFile(scriptsDir.resolve("foo.cy.ts"));
 		Files.createFile(scriptsDir.resolve("bar.cy.ts"));
 
-		// Reflection: collectE2ETestNames is private and the public discover* methods resolve the directory from the live workspace.
-		Method method = CypressTestDiscoveryService.class.getDeclaredMethod("collectE2ETestNames", Path.class, Path.class);
-		method.setAccessible(true);
-		@SuppressWarnings("unchecked")
-		List<String> names = (List<String>)method.invoke(new CypressTestDiscoveryService(), scriptsDir, scriptsDir);
+		// collectE2ETestNames is package-private: the public discover* methods resolve the directory from the live workspace.
+		List<String> names = new CypressTestDiscoveryService().collectE2ETestNames(scriptsDir, scriptsDir);
 
 		assertEquals(1, names.stream().filter("foo"::equals).count(), "foo must be listed once but was " + names);
 		assertTrue(names.contains("bar"), names.toString());

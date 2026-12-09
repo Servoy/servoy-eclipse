@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,26 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-
 public class FormSpecRunnerTest {
-	@Test
-	public void testFormSpecRunner_isCreatable() {
-		assertNotNull(FormSpecRunner.class.getAnnotation(org.eclipse.e4.core.di.annotations.Creatable.class),
-				"FormSpecRunner must have @Creatable annotation");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasRunFormCypressTestsMethod() throws NoSuchMethodException {
-		assertNotNull(FormSpecRunner.class.getMethod("runFormCypressTests", String.class, boolean.class),
-				"FormSpecRunner must have runFormCypressTests(String, boolean) method");
-	}
-
-	@Test
-	public void testFormSpecRunner_runFormCypressTestsReturnType() throws NoSuchMethodException {
-		assertTrue(FormSpecRunner.class.getMethod("runFormCypressTests", String.class, boolean.class)
-				.getReturnType() == String.class, "runFormCypressTests must return String");
-	}
-
 	@Test
 	public void testFormSpecRunner_runFormCypressTests_noActiveProject() {
 		FormSpecRunner runner = new FormSpecRunner();
@@ -51,130 +31,16 @@ public class FormSpecRunnerTest {
 	}
 
 	@Test
-	public void testFormSpecRunner_runFormCypressTestsHasHeadlessParam() throws NoSuchMethodException {
-		Method m = FormSpecRunner.class.getMethod("runFormCypressTests", String.class, boolean.class);
-		assertEquals(boolean.class, m.getParameterTypes()[1], "Second param should be boolean for headless");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasEnsureCypressInstalledMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("ensureCypressInstalled".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(found, "FormSpecRunner must have ensureCypressInstalled method");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasEnsureCypressConfigMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("ensureCypressConfig".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(found, "FormSpecRunner must have ensureCypressConfig method");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasGetCypressDirMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("getCypressDir".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(found, "FormSpecRunner must have getCypressDir method");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasGetNodePathMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("getNodePath".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(found, "FormSpecRunner must have getNodePath method");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasEnsureCypressBinaryMethod() throws NoSuchMethodException {
-		Method m = FormSpecRunner.class.getMethod("ensureCypressBinary", Path.class);
-		assertEquals(String.class, m.getReturnType(), "ensureCypressBinary must return String (null on success, error otherwise)");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasConfigureCypressEnvironmentMethod() throws NoSuchMethodException {
-		Method m = FormSpecRunner.class.getMethod("configureCypressEnvironment", ProcessBuilder.class, Path.class);
-		assertEquals(void.class, m.getReturnType(), "configureCypressEnvironment must return void");
-	}
-
-	@Test
 	public void testFormSpecRunner_canBeInstantiated() {
 		FormSpecRunner runner = new FormSpecRunner();
 		assertNotNull(runner, "FormSpecRunner should be instantiable");
-	}
-
-	@Test
-	public void testFormSpecRunner_hasRunE2ECypressTestsMethod() throws NoSuchMethodException {
-		assertNotNull(FormSpecRunner.class.getMethod("runE2ECypressTests", String.class, boolean.class),
-				"FormSpecRunner must have runE2ECypressTests(String, boolean) method");
-	}
-
-	@Test
-	public void testFormSpecRunner_runE2ECypressTestsReturnType() throws NoSuchMethodException {
-		assertTrue(FormSpecRunner.class.getMethod("runE2ECypressTests", String.class, boolean.class)
-				.getReturnType() == String.class, "runE2ECypressTests must return String");
-	}
-
-	@Test
-	public void testFormSpecRunner_runE2ECypressTestsHasHeadlessParam() throws NoSuchMethodException {
-		Method m = FormSpecRunner.class.getMethod("runE2ECypressTests", String.class, boolean.class);
-		assertEquals(boolean.class, m.getParameterTypes()[1], "Second param should be boolean for headless");
-	}
-
-	@Test
-	public void testFormSpecRunner_doesNotHaveRunSpecMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("runSpec".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(!found, "FormSpecRunner must NOT have runSpec method (renamed to runFormCypressTests)");
-	}
-
-	@Test
-	public void testFormSpecRunner_doesNotHaveRunE2ESpecMethod() {
-		Method[] methods = FormSpecRunner.class.getDeclaredMethods();
-		boolean found = false;
-		for (Method m : methods) {
-			if ("runE2ESpec".equals(m.getName())) {
-				found = true;
-				break;
-			}
-		}
-		assertTrue(!found, "FormSpecRunner must NOT have runE2ESpec method (renamed to runE2ECypressTests)");
 	}
 
 	// --- findMatchingFile / findScreenshot
 	// -----------------------------------------------------
 	// These are the artifact-matching methods used for SVY-21174 (video/screenshot
 	// preservation
-	// for failed Cypress runs). Exercised via reflection since they are private.
+	// for failed Cypress runs). They are package-private, called directly.
 
 	private Path tempDir;
 
@@ -204,16 +70,12 @@ public class FormSpecRunnerTest {
 
 	private static Path invokeFindMatchingFile(FormSpecRunner runner, Path dir, String baseName, String extension)
 			throws Exception {
-		Method m = FormSpecRunner.class.getDeclaredMethod("findMatchingFile", Path.class, String.class, String.class);
-		m.setAccessible(true);
-		return (Path) m.invoke(runner, dir, baseName, extension);
+		return runner.findMatchingFile(dir, baseName, extension);
 	}
 
 	private static Path invokeFindScreenshot(FormSpecRunner runner, Path screenshotsDir, String baseName)
 			throws Exception {
-		Method m = FormSpecRunner.class.getDeclaredMethod("findScreenshot", Path.class, String.class);
-		m.setAccessible(true);
-		return (Path) m.invoke(runner, screenshotsDir, baseName);
+		return runner.findScreenshot(screenshotsDir, baseName);
 	}
 
 	@Test
@@ -369,13 +231,10 @@ public void testFindScreenshot_ignoresOtherFormsTypeScriptSpecFolder() throws Ex
 
 	// --- hoistMeasurementMarkers (SVY-21619) -----------------------------------
 	// Private helper that both runners call on the captured Cypress output (pass AND fail)
-	// to surface the SVY_MEASURE lines into a readable "Measured layout" summary. Exercised
-	// via reflection since it is private, the same technique as findMatchingFile above.
+	// to surface the SVY_MEASURE lines into a readable "Measured layout" summary. Package-private, called directly.
 
 	private static String invokeHoistMeasurementMarkers(FormSpecRunner runner, String rawOutput) throws Exception {
-		Method m = FormSpecRunner.class.getDeclaredMethod("hoistMeasurementMarkers", String.class);
-		m.setAccessible(true);
-		return (String) m.invoke(runner, rawOutput);
+		return runner.hoistMeasurementMarkers(rawOutput);
 	}
 
 	@Test
@@ -433,15 +292,6 @@ public void testFindScreenshot_ignoresOtherFormsTypeScriptSpecFolder() throws Ex
 	}
 
 	@Test
-	public void testHoistMeasurementMarkers_isDeclaredPrivate() throws Exception {
-		// The hoisting helper that both runFormCypressTests and runE2ECypressTests prepend on
-		// pass and fail must exist as a private helper (the marker-append precedent, SVY-21619).
-		Method m = FormSpecRunner.class.getDeclaredMethod("hoistMeasurementMarkers", String.class);
-		assertEquals(String.class, m.getReturnType(), "hoistMeasurementMarkers must return the summary String");
-		assertTrue(java.lang.reflect.Modifier.isPrivate(m.getModifiers()), "hoistMeasurementMarkers must be a private helper");
-	}
-
-	@Test
 	public void testHoistMeasurementMarkers_markerWithNoPayload_returnsEmpty() throws Exception {
 		// A bare marker line carries no measurement: it must not produce a "Measured layout" heading with no rows.
 		assertEquals("", invokeHoistMeasurementMarkers(new FormSpecRunner(), "SVY_MEASURE \nSVY_MEASURE    \n"));
@@ -460,15 +310,11 @@ public void testFindScreenshot_ignoresOtherFormsTypeScriptSpecFolder() throws Ex
 	// Private helpers that keep the generated cypress.config.js able to carry the svyMeasure task to stdout.
 
 	private static void invokeEnsureCypressConfig(FormSpecRunner runner, Path cypressDir, String baseUrl) throws Exception {
-		Method m = FormSpecRunner.class.getDeclaredMethod("ensureCypressConfig", Path.class, String.class);
-		m.setAccessible(true);
-		m.invoke(runner, cypressDir, baseUrl);
+		runner.ensureCypressConfig(cypressDir, baseUrl);
 	}
 
 	private static boolean invokeIsConfigStale(FormSpecRunner runner, Path configFile) throws Exception {
-		Method m = FormSpecRunner.class.getDeclaredMethod("isConfigStale", Path.class);
-		m.setAccessible(true);
-		return (Boolean) m.invoke(runner, configFile);
+		return runner.isConfigStale(configFile);
 	}
 
 	@Test

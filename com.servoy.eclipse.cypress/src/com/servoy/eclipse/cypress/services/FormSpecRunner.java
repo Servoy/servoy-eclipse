@@ -87,7 +87,7 @@ public class FormSpecRunner
 		}
 	}
 
-	private void shutdownFormPreviewClients()
+	void shutdownFormPreviewClients()
 	{
 		try
 		{
@@ -182,7 +182,7 @@ public class FormSpecRunner
 	 * @param rawOutput the captured, merged Cypress stdout/stderr
 	 * @return a "Measured layout" summary block ending in a blank line, or an empty string when no marker was found
 	 */
-	private String hoistMeasurementMarkers(String rawOutput)
+	String hoistMeasurementMarkers(String rawOutput)
 	{
 		if (rawOutput == null || rawOutput.isEmpty())
 		{
@@ -220,7 +220,7 @@ public class FormSpecRunner
 	 * the E2E and form spec filename variants. Returns null if the directory is missing or
 	 * nothing matches.
 	 */
-	private Path findMatchingFile(Path dir, String baseName, String extension)
+	Path findMatchingFile(Path dir, String baseName, String extension)
 	{
 		if (!Files.isDirectory(dir))
 		{
@@ -256,7 +256,7 @@ public class FormSpecRunner
 	 * "mysolution.login.spec.cy.js"/"login.spec.cy.js" for form specs), so we search recursively
 	 * for the first .png under a matching folder. Prefers a "(failed)" screenshot.
 	 */
-	private Path findScreenshot(Path screenshotsDir, String baseName)
+	Path findScreenshot(Path screenshotsDir, String baseName)
 	{
 		if (!Files.isDirectory(screenshotsDir))
 		{
@@ -507,7 +507,7 @@ public class FormSpecRunner
 	 * support file (the old {@code supportFile: false}) made every form spec crash with "cy.measureContainer is not a function" in the form-only
 	 * workflow.
 	 */
-	private void ensureCypressConfig(Path cypressDir, String baseUrl)
+	void ensureCypressConfig(Path cypressDir, String baseUrl)
 	{
 		try
 		{
@@ -550,7 +550,7 @@ public class FormSpecRunner
 	 * @param configFile the cypress.config.js/ts to inspect
 	 * @return {@code true} when the config should be (re)written to the current canonical content
 	 */
-	private boolean isConfigStale(Path configFile)
+	boolean isConfigStale(Path configFile)
 	{
 		try
 		{

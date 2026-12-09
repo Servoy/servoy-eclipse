@@ -51,7 +51,7 @@ class FormSpecModelEmitterTest
 
 	private static String emit(FormSpecModel model)
 	{
-		return FormSpecModelEmitterAccess.emit(URL, model);
+		return FormSpecModelEmitter.emit(URL, model);
 	}
 
 	private static String prefix(String form, String... visibleElementNames)
@@ -196,7 +196,7 @@ class FormSpecModelEmitterTest
 		@DisplayName("a quote and a newline in the url are escaped in cy.visit")
 		void url_isEscaped()
 		{
-			List<String> out = FormSpecModelEmitterAccess.emit("a'b\nc", model(element("btn", Kind.CONTROL))).lines().toList();
+			List<String> out = FormSpecModelEmitter.emit("a'b\nc", model(element("btn", Kind.CONTROL))).lines().toList();
 
 			assertEquals("    cy.visit('a\\'b\\nc');", out.get(3));
 		}
@@ -583,7 +583,7 @@ class FormSpecModelEmitterTest
 		{
 			FormSpecModel model = model(element("a", Kind.CONTROL), element("b", Kind.INPUT), element("c", Kind.STATIC), element("d", Kind.CONTAINER));
 
-			assertEquals(2, FormSpecModelEmitterAccess.countVisibilityAssertions(model));
+			assertEquals(2, FormSpecModelEmitter.countVisibilityAssertions(model));
 		}
 
 		@Test
@@ -594,7 +594,7 @@ class FormSpecModelEmitterTest
 				element("a", Kind.CONTROL, handler("onActionMethodID", Gesture.CLICK), handler("onCellClick", Gesture.NONE)),
 				element("b", Kind.STATIC, new Handler("onActionMethodID", null, null, Gesture.CLICK, true, false, List.of())), element("c", Kind.INPUT));
 
-			assertEquals(3, FormSpecModelEmitterAccess.countHandlerCases(model));
+			assertEquals(3, FormSpecModelEmitter.countHandlerCases(model));
 		}
 	}
 
@@ -605,7 +605,7 @@ class FormSpecModelEmitterTest
 	{
 		private String emitWithWidths(FormSpecModel model, Integer... widths)
 		{
-			return FormSpecModelEmitterAccess.emit(URL, model, List.of(widths));
+			return FormSpecModelEmitter.emit(URL, model, List.of(widths));
 		}
 
 		@Test
@@ -627,9 +627,9 @@ class FormSpecModelEmitterTest
 		{
 			FormSpecModel model = singleButton(Gesture.CLICK);
 
-			assertEquals(FormSpecModelEmitterAccess.emit(URL, model), emitWithWidths(model),
+			assertEquals(FormSpecModelEmitter.emit(URL, model), emitWithWidths(model),
 				"emit(url, model) must equal emit(url, model, []) - the always-on measure line is in both");
-			assertTrue(FormSpecModelEmitterAccess.emit(URL, model).contains("cy.measureContainer('.svy-form');"),
+			assertTrue(FormSpecModelEmitter.emit(URL, model).contains("cy.measureContainer('.svy-form');"),
 				"the 2-arg form must include the always-on measure line");
 		}
 
@@ -691,7 +691,7 @@ class FormSpecModelEmitterTest
 		{
 			FormSpecModel model = singleButton(Gesture.CLICK);
 
-			assertEquals(FormSpecModelEmitterAccess.emit(URL, model), FormSpecModelEmitterAccess.emit(URL, model, null),
+			assertEquals(FormSpecModelEmitter.emit(URL, model), FormSpecModelEmitter.emit(URL, model, null),
 				"null widths must behave exactly like the empty-widths default");
 		}
 	}

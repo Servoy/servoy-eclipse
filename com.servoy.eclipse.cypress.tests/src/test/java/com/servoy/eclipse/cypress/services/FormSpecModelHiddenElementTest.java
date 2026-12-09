@@ -48,7 +48,7 @@ class FormSpecModelHiddenElementTest
 
 	private static String emit(FormSpecModel model)
 	{
-		return FormSpecModelEmitterAccess.emit(URL, model);
+		return FormSpecModelEmitter.emit(URL, model);
 	}
 
 	@Test
@@ -109,8 +109,8 @@ class FormSpecModelHiddenElementTest
 	{
 		FormSpecModel model = model(shown("btn", click("hide")), hidden("secret", click("reveal")));
 
-		assertAll(() -> assertEquals(1, FormSpecModelEmitterAccess.countVisibilityAssertions(model)),
-			() -> assertEquals(2, FormSpecModelEmitterAccess.countHandlerCases(model)));
+		assertAll(() -> assertEquals(1, FormSpecModelEmitter.countVisibilityAssertions(model)),
+			() -> assertEquals(2, FormSpecModelEmitter.countHandlerCases(model)));
 	}
 
 	@Test
