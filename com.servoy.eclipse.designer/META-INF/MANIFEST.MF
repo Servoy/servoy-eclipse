@@ -40,7 +40,9 @@ Export-Package: com.servoy.eclipse.designer;uses:="org.eclipse.jface.resource,or
  com.servoy.eclipse.designer.editor.rfb;x-friends:="com.servoy.eclipse.designer.integration.tests",
  com.servoy.eclipse.designer.editor.rfb.actions;x-friends:="com.servoy.eclipse.designer.integration.tests",
  com.servoy.eclipse.designer.editor.rfb.actions.handlers;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor.rfb.menu;x-friends:="com.servoy.eclipse.designer.integration.tests",
  com.servoy.eclipse.designer.outline;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.preferences;x-friends:="com.servoy.eclipse.designer.integration.tests",
  com.servoy.eclipse.designer.property;x-friends:="com.servoy.eclipse.designer.integration.tests",
  com.servoy.eclipse.designer.util;x-friends:="com.servoy.eclipse.designer.integration.tests"
 Bundle-RequiredExecutionEnvironment: JavaSE-21
