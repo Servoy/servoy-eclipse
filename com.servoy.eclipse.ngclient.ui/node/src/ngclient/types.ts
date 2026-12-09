@@ -1,4 +1,4 @@
-import { IComponentCache, IFormCache } from '@servoy/public';
+import { IComponentCache, IFormCache, PropertyUtils } from '@servoy/public';
 import { IType, TypesRegistry } from '../sablo/types_registry';
 
 export class FormSettings {
@@ -89,8 +89,19 @@ export class FormCache implements IFormCache {
     return cc ? cc : this.getFormComponent(name);
   }
 
-  public getBodyPartLayout(): { [property: string]: string } {
-    return this.getPart('body')?.layout as { [property: string]: string };
+  /**
+   * Returns the layout of the body part, which holds the overflow-x/overflow-y derived from the form's scrollbars property.
+   * A form doesn't have to have a body part (for example a form with only a footer part), in that case (absolute forms only)
+   * the overflow-x/overflow-y are derived from the scrollbars property of the form itself, so callers get the same result (SVY-21655).
+   */
+  public getBodyPartLayout(): Record<string, string> {
+    const bodyLayout = this.getPart('body')?.layout as Record<string, string>;
+    if (bodyLayout || !this.absolute) return bodyLayout;
+
+    const scrollbars = this.getComponent('')?.model?.['scrollbars'];
+    if (typeof scrollbars !== 'number') return undefined as unknown as Record<string, string>;
+    const style = PropertyUtils.getScrollbarsStyleObj(scrollbars);
+    return { 'overflow-x': style['overflowX'], 'overflow-y': style['overflowY'] };
   }
 
   public getLayoutContainer(id: string): StructureCache | undefined {
