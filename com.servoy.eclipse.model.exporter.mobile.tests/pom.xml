@@ -58,6 +58,10 @@
 						     the signed model jar is replaced by its compiled classes too -->
 						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.model</classpathDependencyExclude>
 						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.model</classpathDependencyExclude>
+						<!-- the helpers of model.tests are in that package too: its signed jar (built before this module in a full
+						     reactor build) is replaced by its compiled classes as well -->
+						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.model.tests</classpathDependencyExclude>
+						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.model.tests</classpathDependencyExclude>
 					</classpathDependencyExcludes>
 					<additionalClasspathElements>
 						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.model.exporter.mobile/target/classes</additionalClasspathElement>
