@@ -49,13 +49,14 @@ import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.ScriptNameValidator;
+import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.PersistIdentifier;
 
 /**
  * {@link CreateComponentCommand} for layout containers: dropping a layout spec from the palette on a responsive form or on another container.
  * The container gets the spec and package name, an ordering counter as location (the next one after its siblings, or the slot of the right
- * sibling), and the attributes and children of the config of the spec. The form, the layout specs and the persists are real.
+ * sibling, or on an absolute form the pixel location of the drop), and the attributes and children of the config of the spec. The form, the layout specs and the persists are real.
  */
 class CreateComponentCommandLayoutTest
 {
@@ -179,5 +180,33 @@ class CreateComponentCommandLayoutTest
 		CreateComponentOptions options = CreateComponentOptions.fromJson(new JSONObject().put("name", "row").put("packageName", "other").put("x", 0).put("y", 0));
 
 		assertAll(() -> assertEquals(null, create(options)), () -> assertNotNull(form));
+	}
+
+	@Test
+	@DisplayName("a composite layout makes the container of its layout name with the attributes of its config, and the children of the config in it")
+	void compositeConfig() throws Exception
+	{
+		IPersist[] created = create(drop(DesignerTestSolution.COMPOSITE, null));
+
+		LayoutContainer row = (LayoutContainer)created[0];
+		LayoutContainer column = (LayoutContainer)created[1];
+		WebComponent button = (WebComponent)created[2];
+		assertAll(() -> assertEquals(3, created.length), () -> assertEquals(DesignerTestSolution.ROW, row.getSpecName()),
+			() -> assertEquals("row", row.getAttribute("class")), () -> assertSame(row, column.getParent()),
+			() -> assertEquals(DesignerTestSolution.COLUMN, column.getSpecName()), () -> assertEquals("col", column.getAttribute("class")),
+			() -> assertEquals(new Point(1, 1), column.getLocation()), () -> assertSame(row, button.getParent()),
+			() -> assertEquals(DesignerTestSolution.BUTTON, button.getTypeName()), () -> assertEquals("Button", button.getProperty("text")));
+	}
+
+	@Test
+	@DisplayName("on an absolute form a layout container keeps the pixel location of the drop")
+	void absoluteFormKeepsTheDropLocation() throws Exception
+	{
+		form.setResponsiveLayout(false);
+		JSONObject json = new JSONObject().put("name", DesignerTestSolution.ROW).put("packageName", DesignerTestSolution.PACKAGE).put("x", 40).put("y", 70);
+
+		LayoutContainer row = (LayoutContainer)create(CreateComponentOptions.fromJson(json))[0];
+
+		assertEquals(new Point(40, 70), row.getLocation());
 	}
 }

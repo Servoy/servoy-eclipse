@@ -62,6 +62,8 @@ import com.servoy.j2db.persistence.ISupportBounds;
 import com.servoy.j2db.persistence.RectShape;
 import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.persistence.Portal;
+import com.servoy.j2db.persistence.Tab;
 import com.servoy.j2db.persistence.TabPanel;
 import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.persistence.WebCustomType;
@@ -386,5 +388,48 @@ class CreateComponentCommandTest {
 		command(new CreateComponentOptions(new JSONObject()), selection).execute();
 
 		assertAll(() -> assertTrue(fired.isEmpty()), () -> assertEquals("old", selection[0].getFirstElement()));
+	}
+
+	@Test
+	@DisplayName("undo deletes what the command created and tells the model about it")
+	void undo() throws Exception {
+		CreateComponentCommand command = command(drop("servoydefault-label", 1, 2, 0, 0), null);
+		command.execute();
+		IPersist label = form.getAllObjectsAsList().get(0);
+
+		command.undo();
+
+		assertAll(() -> assertEquals(0, form.getAllObjectsAsList().size()), () -> assertEquals(2, fired.size()),
+				() -> assertEquals(List.of(label), fired.get(1)));
+	}
+
+	@Test
+	@DisplayName("a tab ghost dropped on a tab panel becomes a new tab of that panel, with a unique text and the location of the drop")
+	void tabOnTabPanel() throws Exception {
+		TabPanel panel = form.createNewTabPanel("tabs");
+		CreateComponentOptions options = new CreateComponentOptions(new JSONObject());
+		options.setType("tab");
+		options.setDropTarget(PersistIdentifier.fromPersist(panel));
+		options.setLocation(new Point(7, 8));
+
+		IPersist[] created = create(options);
+
+		Tab tab = assertInstanceOf(Tab.class, created[0]);
+		assertAll(() -> assertEquals(1, created.length), () -> assertSame(panel, tab.getParent()),
+				() -> assertTrue(tab.getText().startsWith("tab_"), tab.getText()),
+				() -> assertEquals(new Point(7, 8), tab.getLocation()));
+	}
+
+	@Test
+	@DisplayName("a web component dropped on a portal is created in the portal as a component of the dropped spec")
+	void webComponentInPortal() throws Exception {
+		Portal portal = form.createNewPortal("portal", new Point(0, 0));
+		CreateComponentOptions options = drop(DesignerTestSolution.BUTTON, 3, 4, 50, 20);
+		options.setDropTarget(PersistIdentifier.fromPersist(portal));
+
+		WebComponent button = assertInstanceOf(WebComponent.class, single(options));
+
+		assertAll(() -> assertSame(portal, button.getParent()), () -> assertEquals(DesignerTestSolution.BUTTON, button.getTypeName()),
+				() -> assertEquals(1, portal.getAllObjectsAsList().size()), () -> assertEquals(1, form.getAllObjectsAsList().size()));
 	}
 }

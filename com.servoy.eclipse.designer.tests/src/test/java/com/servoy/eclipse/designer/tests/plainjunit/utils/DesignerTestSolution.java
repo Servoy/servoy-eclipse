@@ -193,7 +193,7 @@ public final class DesignerTestSolution
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
 		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
 		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: formcomponent/formcomponent.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n" + "\n" + "Name: row/row.spec\n" +
-		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n";
+		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n" + "\n" + "Name: composite/composite.spec\n" + "Web-Layout: True\n";
 
 	/**
 	 * the table of bootstrapcomponents, trimmed: two properties the designer shows in its "autoshow" wizard (columns and the foundset) and a
@@ -224,6 +224,17 @@ public final class DesignerTestSolution
 
 	private static final String COLUMN_SPEC = "{\n" + "  \"name\": \"column\",\n" + "  \"displayName\": \"Column\",\n" + "  \"contains\": [\"row\", \"*\"],\n" +
 		"  \"model\": {}\n" + "}";
+
+	/**
+	 * a composite layout of the palette (like the row with columns of 12grid): its config makes a row with a class attribute, a column and a button
+	 * in it
+	 */
+	public static final String COMPOSITE = "composite";
+
+	private static final String COMPOSITE_SPEC = "{\n" + "  \"name\": \"composite\",\n" + "  \"displayName\": \"Row with column\",\n" +
+		"  \"definition\": \"composite/composite.json\",\n" + "  \"contains\": [\"column\"],\n" + "  \"model\": {}\n" + "}";
+
+	private static final String COMPOSITE_CONFIG = "{ \"layoutName\": \"row\", \"class\": \"row\", \"children\": [ { \"layoutName\": \"column\", \"model\": { \"class\": \"col\" } }, { \"componentName\": \"test-button\" } ] }";
 
 	/** a list with exactly one property the designer shows in its "autoshow" wizard */
 	public static final String LIST = "test-list";
@@ -275,6 +286,8 @@ public final class DesignerTestSolution
 		files.put("list/list.spec", LIST_SPEC);
 		files.put("row/row.spec", ROW_SPEC);
 		files.put("column/column.spec", COLUMN_SPEC);
+		files.put("composite/composite.spec", COMPOSITE_SPEC);
+		files.put("composite/composite.json", COMPOSITE_CONFIG);
 		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
 	}
 
