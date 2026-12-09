@@ -19,6 +19,11 @@ public final class FakeRuntime {
 		return System.getProperty("os.name").toLowerCase().contains("win");
 	}
 
+	/** Creates the fake executable named {@code name} in {@code dir}. */
+	public static Path create(Path dir, String name) throws IOException {
+		return create(dir, name, false);
+	}
+
 	/**
 	 * Creates the fake executable named {@code name} in {@code dir}; when
 	 * {@code sleep} the script waits a few seconds first.

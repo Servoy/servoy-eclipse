@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.eclipse.model.war.exporter.ITiNGExportModel;
-import com.servoy.eclipse.ngclient.ui.Activator;
 import com.servoy.eclipse.ngclient.ui.WebPackagesListener.PackageCheckerJob;
 import com.servoy.eclipse.ngclient.ui.tests.utils.FakePackageCheckerEnvironment;
 import com.servoy.eclipse.ngclient.ui.tests.utils.GeneratedProject;
