@@ -11,7 +11,7 @@
 	<version>2027.3.0-SNAPSHOT</version>
 	<properties>
 		<tycho.version>5.0.3</tycho.version>
-		<surefire-plugin-version>3.5.6</surefire-plugin-version>
+		<surefire-plugin-version>3.6.1</surefire-plugin-version>
 		<jacoco.version>0.8.12</jacoco.version>
 		<!-- Default so a plain surefire execution that does NOT go through jacoco:prepare-agent
 		     (or a module where coverage is skipped) still has a valid, empty argLine token. The

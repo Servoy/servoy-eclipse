@@ -46,7 +46,6 @@ import com.servoy.eclipse.cypress.actions.RunCypressFormTestHandler;
  * (plain surefire run without Xvfb).
  */
 @ExtendWith(DialogGuardRule.class)
-@DisplayName("RunCypressFormTestHandler (PDE)")
 public class RunCypressFormTestHandlerIntegrationTest {
 
 	@Test
