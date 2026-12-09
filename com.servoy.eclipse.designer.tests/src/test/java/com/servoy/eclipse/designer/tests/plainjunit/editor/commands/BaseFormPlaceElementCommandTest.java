@@ -70,7 +70,8 @@ import com.servoy.j2db.util.UUID;
  * {@link BaseFormPlaceElementCommand} through {@link FormPlaceElementCommand}: placing a label on a form and pasting a dragged component. The developer
  * model is replaced with {@link ServoyModelManager#setModelForTests}, so the commands run on a real solution, form and elements without a
  * workspace: the new element is created at the next location, resized to the requested size, the model is told about the change, a paste is
- * moved to the drop location, a dragged persist that is not found changes nothing, and a deleted persist is found in the commands of an editor.
+ * moved to the drop location, a dragged persist that is not found changes nothing, a deleted persist is found in the commands of an editor,
+ * layout containers are pasted where their spec allows them, a tab goes into a tab panel and a dragged form becomes a tab panel.
  */
 class BaseFormPlaceElementCommandTest
 {
@@ -389,5 +390,107 @@ class BaseFormPlaceElementCommandTest
 		final int tabsFound = tabCount;
 		assertAll(() -> assertEquals("place tabpanel", command.getLabel()), () -> assertEquals("tabs", panel.getName()), () -> assertEquals(1, tabsFound),
 			() -> assertEquals(new java.awt.Point(10, 10), panel.getLocation()));
+	}
+
+	private com.servoy.j2db.persistence.LayoutContainer container(com.servoy.j2db.persistence.AbstractContainer parent, String specName)
+		throws Exception
+	{
+		com.servoy.j2db.persistence.LayoutContainer container = parent.createNewLayoutContainer();
+		container.setPackageName(DesignerTestSolution.PACKAGE);
+		container.setSpecName(specName);
+		return container;
+	}
+
+	private static int count(Object[] models)
+	{
+		return models == null ? 0 : models.length;
+	}
+
+	@Test
+	@DisplayName("in a responsive form a top container (a row) is pasted, a container that is not a top container (a column) is not")
+	void responsiveFormContainers() throws Exception
+	{
+		form.setResponsiveLayout(true);
+		com.servoy.j2db.persistence.LayoutContainer row = container(form, DesignerTestSolution.ROW);
+		com.servoy.j2db.persistence.LayoutContainer column = container(row, DesignerTestSolution.COLUMN);
+		FormPlaceElementCommand pasteRow = place(new Object[] { new PersistDragData("sol", row.getUUID(), IRepository.LAYOUTCONTAINERS, 0, 0, 0) },
+			"paste", new Point(0, 0), null);
+		FormPlaceElementCommand pasteColumn = place(new Object[] { new PersistDragData("sol", column.getUUID(), IRepository.LAYOUTCONTAINERS, 0, 0, 0) },
+			"paste", new Point(0, 0), null);
+
+		pasteRow.execute();
+		pasteColumn.execute();
+
+		com.servoy.j2db.persistence.LayoutContainer copy = (com.servoy.j2db.persistence.LayoutContainer)pasteRow.getModels()[0];
+		assertAll(() -> assertEquals(1, count(pasteRow.getModels())), () -> assertTrue(copy != row), () -> assertSame(form, copy.getParent()),
+			() -> assertEquals(DesignerTestSolution.ROW, copy.getSpecName()), () -> assertEquals(0, count(pasteColumn.getModels())));
+	}
+
+	@Test
+	@DisplayName("a container only takes the children its spec allows: a column goes into a row, a component into a column but not into a row")
+	void containerChildren() throws Exception
+	{
+		form.setResponsiveLayout(true);
+		com.servoy.j2db.persistence.LayoutContainer row = container(form, DesignerTestSolution.ROW);
+		com.servoy.j2db.persistence.LayoutContainer column = container(row, DesignerTestSolution.COLUMN);
+		com.servoy.j2db.persistence.LayoutContainer otherRow = container(form, DesignerTestSolution.ROW);
+		WebComponent inColumn = column.createNewWebComponent("in_column", DesignerTestSolution.BUTTON);
+		PersistDragData draggedColumn = new PersistDragData("sol", column.getUUID(), IRepository.LAYOUTCONTAINERS, 0, 0, 0);
+		PersistDragData draggedComponent = new PersistDragData("sol", inColumn.getUUID(), IRepository.ELEMENTS, 0, 0, 0);
+		FormPlaceElementCommand columnInRow = new FormPlaceElementCommand(null, otherRow, new Object[] { draggedColumn }, "paste", null, null,
+			new Point(0, 0), null, form);
+		FormPlaceElementCommand componentInColumn = new FormPlaceElementCommand(null, column, new Object[] { draggedComponent }, "paste", null, null,
+			new Point(0, 0), null, form);
+		FormPlaceElementCommand componentInRow = new FormPlaceElementCommand(null, otherRow, new Object[] { draggedComponent }, "paste", null, null,
+			new Point(0, 0), null, form);
+
+		columnInRow.execute();
+		componentInColumn.execute();
+		componentInRow.execute();
+
+		assertAll(() -> assertEquals(1, count(columnInRow.getModels())), () -> assertSame(otherRow, ((IPersist)columnInRow.getModels()[0]).getParent()),
+			() -> assertEquals(1, count(componentInColumn.getModels())), () -> assertSame(column, ((IPersist)componentInColumn.getModels()[0]).getParent()),
+			() -> assertEquals(0, count(componentInRow.getModels())),
+			() -> assertTrue(BaseFormPlaceElementCommand.isComponentAllowedForPaste(column, inColumn)),
+			() -> assertFalse(BaseFormPlaceElementCommand.isComponentAllowedForPaste(otherRow, inColumn)),
+			() -> assertTrue(BaseFormPlaceElementCommand.isComponentAllowedForPaste(otherRow, column)),
+			() -> assertFalse(BaseFormPlaceElementCommand.isComponentAllowedForPaste(otherRow, otherRow), "a row is not allowed in a row"));
+	}
+
+	@Test
+	@DisplayName("a tab is pasted into a tab panel; pasted on the form it goes into the tab panel it came from")
+	void pasteTab() throws Exception
+	{
+		com.servoy.j2db.persistence.TabPanel panel = form.createNewTabPanel("panel");
+		Form shown = solution.createNewForm(VALIDATOR, null, "shown", null, false, new Dimension(100, 100));
+		com.servoy.j2db.persistence.Tab tab = panel.createNewTab("first", null, shown);
+		com.servoy.j2db.persistence.TabPanel otherPanel = form.createNewTabPanel("other");
+		PersistDragData dragged = new PersistDragData("sol", tab.getUUID(), IRepository.TABS, 0, 0, 0);
+		FormPlaceElementCommand intoOther = new FormPlaceElementCommand(null, otherPanel, new Object[] { dragged }, "paste", null, null, new Point(0, 0),
+			null, form);
+		FormPlaceElementCommand onForm = place(new Object[] { dragged }, "paste", new Point(0, 0), null);
+
+		intoOther.execute();
+		onForm.execute();
+
+		assertAll(() -> assertEquals(1, count(intoOther.getModels())), () -> assertSame(otherPanel, ((IPersist)intoOther.getModels()[0]).getParent()),
+			() -> assertEquals(1, count(onForm.getModels())), () -> assertSame(panel, ((IPersist)onForm.getModels()[0]).getParent()),
+			() -> assertEquals("paste component", onForm.getLabel()));
+	}
+
+	@Test
+	@DisplayName("a form dragged on another form becomes a tab panel that shows it")
+	void pasteForm() throws Exception
+	{
+		Form shown = solution.createNewForm(VALIDATOR, null, "shown", null, false, new Dimension(100, 100));
+		FormPlaceElementCommand command = place(new Object[] { new PersistDragData("sol", shown.getUUID(), IRepository.FORMS, 0, 0, 0) }, "paste",
+			new Point(15, 25), null);
+
+		command.execute();
+
+		com.servoy.j2db.persistence.TabPanel panel = form.getTabPanels().next();
+		com.servoy.j2db.persistence.Tab tab = (com.servoy.j2db.persistence.Tab)panel.getTabs().next();
+		assertAll(() -> assertEquals("tab_shown", panel.getName()), () -> assertEquals(shown.getUUID().toString(), tab.getContainsFormID()),
+			() -> assertEquals(new java.awt.Point(15, 25), panel.getLocation()));
 	}
 }
