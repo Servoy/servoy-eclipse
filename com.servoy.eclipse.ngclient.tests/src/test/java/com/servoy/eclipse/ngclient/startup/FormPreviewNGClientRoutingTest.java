@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.plainjunit;
+package com.servoy.eclipse.ngclient.startup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.sablo.eventthread.IEventDispatcher;
 
-import com.servoy.eclipse.ngclient.startup.FormPreviewNGClient;
 
 class FormPreviewNGClientRoutingTest
 {

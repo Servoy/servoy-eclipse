@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.plainjunit;
+package com.servoy.eclipse.ngclient.startup;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,8 +22,6 @@ import org.mockito.MockedStatic;
 import org.sablo.eventthread.IEventDispatcher;
 import org.sablo.websocket.WebsocketSessionKey;
 
-import com.servoy.eclipse.ngclient.startup.FormPreviewNGClient;
-import com.servoy.eclipse.ngclient.startup.NGClientWebsocketSessionFactory;
 import com.servoy.j2db.dataprocessing.IClientHost;
 import com.servoy.j2db.plugins.IPluginManagerInternal;
 import com.servoy.j2db.server.ngclient.NGClient;

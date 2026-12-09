@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.plainjunit;
+package com.servoy.eclipse.ngclient.startup;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -20,9 +20,6 @@ import org.sablo.filter.SeparateSessionFilter;
 import org.sablo.websocket.IWebsocketSessionFactory;
 import org.sablo.websocket.WebsocketSessionManager;
 
-import com.servoy.eclipse.ngclient.startup.Activator;
-import com.servoy.eclipse.ngclient.startup.NGClientWebsocketSessionFactory;
-import com.servoy.eclipse.ngclient.startup.ServicesProvider;
 import com.servoy.eclipse.ngclient.startup.resourceprovider.DeveloperMediaResourcesServlet;
 import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 import com.servoy.j2db.server.ngclient.NGClientEntryFilter;

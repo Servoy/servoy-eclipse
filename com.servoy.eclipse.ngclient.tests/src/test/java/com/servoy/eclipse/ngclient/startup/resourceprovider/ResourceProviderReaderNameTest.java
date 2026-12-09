@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.startup.resourceprovider.plainjunit;
+package com.servoy.eclipse.ngclient.startup.resourceprovider;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
@@ -18,7 +18,6 @@ import org.sablo.specification.Package.IPackageReader;
 import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.specification.WebServiceSpecProvider;
 
-import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 
 class ResourceProviderReaderNameTest
 {
