@@ -97,13 +97,14 @@ public class SystemVisualFormEditorDesignPage extends RfbVisualFormEditorDesignP
 	@Override
 	protected void showUrl(String url)
 	{
-		if (!browser.isDisposed()) browser.setUrl(url); // + "&replacewebsocket=true");
+		// the browser is null when it could not be created (no browser on the system, see createBrowser)
+		if (browser != null && !browser.isDisposed()) browser.setUrl(url); // + "&replacewebsocket=true");
 	}
 
 	@Override
 	public void setFocus()
 	{
-		browser.setFocus();
+		if (browser != null && !browser.isDisposed()) browser.setFocus();
 	}
 
 	/*
