@@ -48,9 +48,9 @@ export class FileUploadWindowComponent {
   genericError = 'File upload error';
 
   uploadFiles: File[] = [];
-  progress = 0;
-  errorText = '';
-  isUploading = false;
+  readonly progress = signal(0);
+  readonly errorText = signal('');
+  readonly isUploading = signal(false);
   onCloseCallback!: () => void;
 
   private readonly http = inject(HttpClient);
@@ -163,9 +163,9 @@ export class FileUploadWindowComponent {
       return;
     }
 
-    this.isUploading = true;
-    this.progress = 0;
-    this.errorText = '';
+    this.isUploading.set(true);
+    this.progress.set(0);
+    this.errorText.set('');
     const formData = new FormData();
 
     // Only include valid files (not oversized) in the upload
@@ -177,32 +177,33 @@ export class FileUploadWindowComponent {
       (data) => {
         const r: any = data as any;
         if (r.type === HttpEventType.UploadProgress) {
-          const current = (100.0 * r.loaded) / r.total;
-          if (current < this.progress) {
-            // unsubscribe ?
-            //$scope.upload.abort();
-          } else this.progress = current;
+          if (typeof r.total === 'number' && r.total > 0) {
+            const current = (100.0 * r.loaded) / r.total;
+            if (current >= this.progress()) this.progress.set(current);
+          }
         } else if (data instanceof HttpResponse) {
           setTimeout(() => {
-            this.isUploading = false;
+            this.isUploading.set(false);
             this.dismiss();
           }, 2000);
         }
       },
       (err: HttpErrorResponse) => {
-        this.errorText = err.message ? err.message : this.genericError;
+        this.errorText.set(err.message ? err.message : this.genericError);
+        this.isUploading.set(false);
       },
     );
     //    .add(() => this.uploadBtn.nativeElement.disabled = false);//teardown
   }
 
   getProgress(postFix: string): string {
-    if (this.progress) return Math.round(this.progress) + postFix;
+    const current = this.progress();
+    if (current) return Math.round(current) + postFix;
     return '';
   }
 
   dismiss(): void {
-    if (!this.isUploading && this.onCloseCallback) this.onCloseCallback();
+    if (!this.isUploading() && this.onCloseCallback) this.onCloseCallback();
   }
 
   public setOnCloseCallback(callback: () => void) {

@@ -27,6 +27,54 @@ describe('FormCache.getBodyPartLayout (SVY-21655)', () => {
 
     expect(formCache.getBodyPartLayout()).toEqual(bodyLayout);
   });
+
+  describe('without a body part', () => {
+    const NEVER_NEVER = 32 + 4; // HORIZONTAL_SCROLLBAR_NEVER + VERTICAL_SCROLLBAR_NEVER
+
+    // the form's own properties are the model of the unnamed ('') component
+    const addFormModel = (formCache: FormCache, model: Record<string, unknown>) => {
+      formCache.add(new ComponentCache('', 'form', undefined!, [], {}, typesRegistryMock()).initForDesigner(model));
+    };
+
+    it('should derive the layout from the form scrollbars when the form only has a footer part', () => {
+      const formCache = createFormCache();
+      addFormModel(formCache, { scrollbars: NEVER_NEVER });
+      formCache.addPart(new PartCache('footer', ['svy-footer'], otherLayout));
+
+      expect(formCache.getBodyPartLayout()).toEqual({ 'overflow-x': 'hidden', 'overflow-y': 'hidden' });
+    });
+
+    it('should derive auto overflow from default form scrollbars', () => {
+      const formCache = createFormCache();
+      addFormModel(formCache, { scrollbars: 0 });
+      formCache.addPart(new PartCache('footer', ['svy-footer'], otherLayout));
+
+      expect(formCache.getBodyPartLayout()).toEqual({ 'overflow-x': 'auto', 'overflow-y': 'auto' });
+    });
+
+    it('should prefer the body part layout over the form scrollbars', () => {
+      const formCache = createFormCache();
+      addFormModel(formCache, { scrollbars: 0 });
+      formCache.addPart(new PartCache('body', ['svy-body'], bodyLayout));
+
+      expect(formCache.getBodyPartLayout()).toEqual(bodyLayout);
+    });
+
+    it('should return undefined when the form model has no scrollbars', () => {
+      const formCache = createFormCache();
+      addFormModel(formCache, {});
+      formCache.addPart(new PartCache('footer', ['svy-footer'], otherLayout));
+
+      expect(formCache.getBodyPartLayout()).toBeUndefined();
+    });
+
+    it('should return undefined for a responsive form', () => {
+      const formCache = new FormCache('testform', { width: 640, height: 490 }, true, '', {} as any);
+      addFormModel(formCache, { scrollbars: NEVER_NEVER });
+
+      expect(formCache.getBodyPartLayout()).toBeUndefined();
+    });
+  });
 });
 
 describe('ComponentCache', () => {
