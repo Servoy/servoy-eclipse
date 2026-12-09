@@ -16,6 +16,7 @@ Require-Bundle: com.servoy.eclipse.designer,
  org.eclipse.jface,
  org.eclipse.swt,
  org.eclipse.ui,
+ org.eclipse.ui.ide,
  org.eclipse.ui.views,
  org.eclipse.ui.workbench
 Import-Package: org.junit.jupiter.api;version="[6.0.0,7.0.0)",
