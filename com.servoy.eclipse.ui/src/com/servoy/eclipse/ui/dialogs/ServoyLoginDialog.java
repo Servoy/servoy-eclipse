@@ -159,11 +159,12 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		}
 		else if (loginTokenResponse.status == LoginTokenResponse.Status.LOGIN_ERROR)
 		{
-			clearSavedInfo();
+			// the login store node of this login, the same one clearSavedInfo() clears
+			node.clear();
 			this.errorMessage = "Login failed, invalid credentials";
 			this.lastStatus = loginTokenResponse.status;
 
-			Display.getDefault().asyncExec(() -> doLogin(onLogin));
+			uiExecutor.execute(() -> doLogin(onLogin));
 		}
 		else
 		{
@@ -240,7 +241,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		return override != null ? override : CROWD_URL;
 	}
 
-	private CompletableFuture<LoginTokenResponse> getLoginToken(String username, String password)
+	CompletableFuture<LoginTokenResponse> getLoginToken(String username, String password)
 	{
 		String auth = username + ":" + password;
 		byte[] encodedAuth = Base64.encodeBase64(auth.getBytes(Charset.forName("ISO-8859-1")));
@@ -523,11 +524,17 @@ public class ServoyLoginDialog extends TitleAreaDialog
 	/** Set to {@code true} once the first login attempt (success or failure) has completed. */
 	private static volatile boolean loginComplete = false;
 
-	private static volatile boolean cloudReachable = true;
+	static volatile boolean cloudReachable = true;
 
-	private static volatile java.util.concurrent.ScheduledExecutorService retryExecutor;
+	static volatile java.util.concurrent.ScheduledExecutorService retryExecutor;
 
-	private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> cloudRestoredListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+	static final java.util.concurrent.CopyOnWriteArrayList<Runnable> cloudRestoredListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	/**
+	 * Runs UI work (the cloud restored listeners, the new login prompt after invalid credentials) on the UI thread; package-private so a test can
+	 * run it directly instead of needing an SWT event loop.
+	 */
+	static java.util.concurrent.Executor uiExecutor = runnable -> Display.getDefault().asyncExec(runnable);
 
 	public static boolean isCloudReachable()
 	{
@@ -539,13 +546,13 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		if (listener != null) cloudRestoredListeners.add(listener);
 	}
 
-	private static void notifyCloudRestored()
+	static void notifyCloudRestored()
 	{
 		for (Runnable listener : cloudRestoredListeners)
 		{
 			try
 			{
-				Display.getDefault().asyncExec(listener);
+				uiExecutor.execute(listener);
 			}
 			catch (Exception ex)
 			{
@@ -554,7 +561,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		}
 	}
 
-	private static void scheduleCloudRetry()
+	static void scheduleCloudRetry()
 	{
 		if (retryExecutor != null) return;
 		retryExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
