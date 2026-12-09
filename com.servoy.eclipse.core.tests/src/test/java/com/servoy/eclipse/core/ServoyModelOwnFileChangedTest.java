@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
-import java.lang.reflect.Constructor;
+import java.awt.Dimension;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -29,15 +29,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.servoy.base.query.IQueryConstants;
 import com.servoy.eclipse.core.ServoyModel.OwnFileChange;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.j2db.persistence.Form;
-import com.servoy.j2db.persistence.IRepository;
-import com.servoy.j2db.persistence.ISupportChilds;
 import com.servoy.j2db.persistence.Relation;
+import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.persistence.SolutionMetaData;
-import com.servoy.j2db.util.UUID;
 
 /**
  * SVY-21576: unit tests for the own-file classification helper
@@ -64,7 +62,7 @@ import com.servoy.j2db.util.UUID;
  *
  * <p>
  * These are pure path-logic tests: the helper is fed fabricated
- * {@code changedFilePaths} sets and a reflectively-built
+ * {@code changedFilePaths} sets and a
  * {@code Solution}/{@code Form} - no OSGi runtime or workspace is needed. The
  * paths are composed with exactly the same base-dir convention
  * ({@code solutionParentDir} + {@link SolutionSerializer#getRelativeFilePath})
@@ -80,37 +78,27 @@ class ServoyModelOwnFileChangedTest
 	 * The parent folder of the solution project, used as the resolution base for
 	 * relative serialized paths.
 	 */
+	private static final ScriptNameValidator VALIDATOR = new ScriptNameValidator();
+
 	private static final File SOLUTION_PARENT_DIR = new File(System.getProperty("java.io.tmpdir"), "svy21576-ws");
 
 	private static Solution newSolution(String name) throws Exception
 	{
-		SolutionMetaData metaData = new SolutionMetaData(UUID.randomUUID(), name, 0, 0, 0);
+		Solution solution = CoreTestSolution.newSolution(name);
 		// a current (>= VERSION_38) file version so Form/Relation count as
 		// composites-with-items
-		metaData.setFileVersion(SolutionSerializer.VERSION_38);
-		Constructor<Solution> ctor = Solution.class.getDeclaredConstructor(IRepository.class, SolutionMetaData.class);
-		ctor.setAccessible(true);
-		return ctor.newInstance(null, metaData);
+		solution.getSolutionMetaData().setFileVersion(SolutionSerializer.VERSION_38);
+		return solution;
 	}
 
 	private static Form newForm(Solution solution, String name) throws Exception
 	{
-		Constructor<Form> ctor = Form.class.getDeclaredConstructor(ISupportChilds.class, UUID.class);
-		ctor.setAccessible(true);
-		Form form = ctor.newInstance(solution, UUID.randomUUID());
-		form.setName(name);
-		solution.internalAddChild(form);
-		return form;
+		return solution.createNewForm(VALIDATOR, null, name, null, false, new Dimension(300, 200));
 	}
 
 	private static Relation newRelation(Solution solution, String name) throws Exception
 	{
-		Constructor<Relation> ctor = Relation.class.getDeclaredConstructor(ISupportChilds.class, UUID.class);
-		ctor.setAccessible(true);
-		Relation relation = ctor.newInstance(solution, UUID.randomUUID());
-		relation.setName(name);
-		solution.internalAddChild(relation);
-		return relation;
+		return solution.createNewRelation(VALIDATOR, name, null, null, IQueryConstants.INNER_JOIN);
 	}
 
 	/**
