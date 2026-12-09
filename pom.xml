@@ -715,6 +715,7 @@
 				<module>com.servoy.eclipse.integration.support</module>
 				<module>com.servoy.eclipse.core.tests</module>
 				<module>com.servoy.eclipse.model.tests</module>
+				<module>com.servoy.eclipse.model.exporter.mobile.tests</module>
 				<module>com.servoy.eclipse.ui.tests</module>
 				<module>com.servoy.eclipse.ui.tweaks.tests</module>
 				<module>com.servoy.eclipse.designer.tests</module>

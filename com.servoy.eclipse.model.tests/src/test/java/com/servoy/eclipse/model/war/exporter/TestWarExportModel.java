@@ -11,7 +11,6 @@ import java.util.TreeSet;
 
 import javax.crypto.Cipher;
 
-import com.servoy.eclipse.model.war.exporter.ServerConfiguration;
 
 /**
  * Minimal concrete subclass of {@link AbstractWarExportModel} for plain unit tests: every abstract method from

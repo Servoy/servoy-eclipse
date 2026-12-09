@@ -23,7 +23,6 @@ import static org.mockito.Mockito.when;
 import com.servoy.eclipse.model.extensions.IServoyEnvironmentProvider;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.j2db.IServiceProvider;
-import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
@@ -96,19 +95,6 @@ public final class ModelTestAccess
 	 * its package). itemCreated() is no alternative: it ignores items while the uuid cache is still empty.
 	 */
 	/** {@link DeveloperPersistIndex#getFormsByDatasource(String, boolean)} is package-private. */
-	public static java.util.Set<com.servoy.j2db.persistence.Form> formsByDatasource(DeveloperPersistIndex index, String datasource, boolean includeNone)
-	{
-		return index.getFormsByDatasource(datasource, includeNone);
-	}
-
-	public static void putInCache(DeveloperPersistIndex index, IPersist persist)
-	{
-		index.putInCache(persist);
-	}
-
-	/**
-	 * Removes what the install methods put in place.
-	 */
 	public static void reset()
 	{
 		ServoyModelFinder.setServoyModelProvider(null);
