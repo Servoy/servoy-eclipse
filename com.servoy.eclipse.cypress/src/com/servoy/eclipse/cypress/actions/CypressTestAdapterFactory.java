@@ -16,7 +16,17 @@ public class CypressTestAdapterFactory implements IAdapterFactory
 {
 	private static final Class< ? >[] ADAPTERS = new Class[] { CypressFormTestTarget.class };
 
-	private final CypressTestDiscoveryService discoveryService = new CypressTestDiscoveryService();
+	private final CypressTestDiscoveryService discoveryService;
+
+	public CypressTestAdapterFactory()
+	{
+		this(new CypressTestDiscoveryService());
+	}
+
+	CypressTestAdapterFactory(CypressTestDiscoveryService discoveryService)
+	{
+		this.discoveryService = discoveryService;
+	}
 
 	@Override
 	public <T> T getAdapter(Object adaptableObject, Class<T> adapterType)

@@ -15,7 +15,16 @@ public class CypressTestDiscoveryService {
 	private static final String E2E_CY_JS_EXTENSION = ".cy.js";
 	private static final String E2E_CY_TS_EXTENSION = ".cy.ts";
 
-	private final FormSpecGenerator specGenerator = new FormSpecGenerator();
+	private final FormSpecGenerator specGenerator;
+
+	public CypressTestDiscoveryService() {
+		this(new FormSpecGenerator());
+	}
+
+	/** The generator decides where the form specs (and so the tests) are looked up; tests pass their own. */
+	public CypressTestDiscoveryService(FormSpecGenerator specGenerator) {
+		this.specGenerator = specGenerator;
+	}
 
 	public TestType getTestType(String formName) {
 		if (hasFormTest(formName)) {
@@ -138,7 +147,7 @@ public class CypressTestDiscoveryService {
 	 * {@link FormSpecRunner#runE2ECypressTests(String, boolean)}, which resolves
 	 * them against it.
 	 */
-	private List<String> collectE2ETestNames(Path baseDir, Path scanRoot) {
+	List<String> collectE2ETestNames(Path baseDir, Path scanRoot) {
 		try (Stream<Path> walk = Files.walk(scanRoot)) {
 			return walk.filter(p -> {
 				String name = p.getFileName().toString();

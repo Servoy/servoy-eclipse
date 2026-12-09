@@ -1,11 +1,10 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.servoy.eclipse.core.resource.PersistEditorInput;
-import com.servoy.eclipse.cypress.actions.CypressEditorInputPropertyTester;
 import com.servoy.eclipse.cypress.services.CypressTestDiscoveryService;
 import com.servoy.eclipse.cypress.services.FormSpecGenerator;
 
@@ -33,7 +31,6 @@ public class CypressEditorInputPropertyTesterTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		tester = new CypressEditorInputPropertyTester();
 		tempDir = Files.createTempDirectory("cypress-editor-tester");
 		injectMockDiscoveryService(tempDir);
 	}
@@ -58,20 +55,13 @@ public class CypressEditorInputPropertyTesterTest {
 	}
 
 	private void injectMockDiscoveryService(Path formsDir) throws Exception {
-		CypressTestDiscoveryService mockService = new CypressTestDiscoveryService();
 		FormSpecGenerator mockGenerator = new FormSpecGenerator() {
 			@Override
 			public Path getFormSpecDir() {
 				return formsDir;
 			}
 		};
-		Field genField = CypressTestDiscoveryService.class.getDeclaredField("specGenerator");
-		genField.setAccessible(true);
-		genField.set(mockService, mockGenerator);
-
-		Field serviceField = CypressEditorInputPropertyTester.class.getDeclaredField("discoveryService");
-		serviceField.setAccessible(true);
-		serviceField.set(tester, mockService);
+		tester = new CypressEditorInputPropertyTester(new CypressTestDiscoveryService(mockGenerator));
 	}
 
 	@Nested

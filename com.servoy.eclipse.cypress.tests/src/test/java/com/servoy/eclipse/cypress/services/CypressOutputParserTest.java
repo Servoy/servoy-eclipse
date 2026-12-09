@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.services;
+﻿package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,8 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import com.servoy.eclipse.cypress.actions.CypressTestResult.TestStatus;
-import com.servoy.eclipse.cypress.services.CypressOutputParser;
-import com.servoy.eclipse.cypress.services.FormSpecRunner;
 
 @DisplayName("CypressOutputParser")
 class CypressOutputParserTest {

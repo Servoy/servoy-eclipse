@@ -7,7 +7,17 @@ import com.servoy.eclipse.cypress.services.CypressTestDiscoveryService;
 import com.servoy.eclipse.model.util.ServoyLog;
 
 public class CypressEditorInputPropertyTester extends PropertyTester {
-	private final CypressTestDiscoveryService discoveryService = new CypressTestDiscoveryService();
+	private final CypressTestDiscoveryService discoveryService;
+
+	public CypressEditorInputPropertyTester()
+	{
+		this(new CypressTestDiscoveryService());
+	}
+
+	CypressEditorInputPropertyTester(CypressTestDiscoveryService discoveryService)
+	{
+		this.discoveryService = discoveryService;
+	}
 
 	@Override
 	public boolean test(Object receiver, String property, Object[] args, Object expectedValue) {

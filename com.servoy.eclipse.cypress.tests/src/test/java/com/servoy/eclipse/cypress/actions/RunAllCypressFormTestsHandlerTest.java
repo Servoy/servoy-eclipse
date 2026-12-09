@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -9,9 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,12 +28,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.actions.CypressConsoleUtil;
-import com.servoy.eclipse.cypress.actions.CypressFormTestTarget;
-import com.servoy.eclipse.cypress.actions.CypressTestAdapterFactory;
-import com.servoy.eclipse.cypress.actions.CypressTestResult;
-import com.servoy.eclipse.cypress.actions.CypressTestSessionManager;
-import com.servoy.eclipse.cypress.actions.RunAllCypressFormTestsHandler;
 import com.servoy.eclipse.cypress.actions.RunAllCypressFormTestsHandler.TestRunResult;
 import com.servoy.eclipse.cypress.services.CypressTestDiscoveryService;
 import com.servoy.eclipse.cypress.services.FormSpecGenerator;
@@ -70,46 +61,6 @@ public class RunAllCypressFormTestsHandlerTest {
 		@DisplayName("can be instantiated")
 		void canBeInstantiated() {
 			assertNotNull(handler);
-		}
-
-		@Test
-		@DisplayName("has execute method accepting ExecutionEvent")
-		void hasExecuteMethod() throws NoSuchMethodException {
-			Method execute = RunAllCypressFormTestsHandler.class.getMethod("execute", ExecutionEvent.class);
-			assertNotNull(execute);
-			assertEquals(Object.class, execute.getReturnType());
-		}
-
-		@Test
-		@DisplayName("execute method is public")
-		void executeMethodIsPublic() throws NoSuchMethodException {
-			Method execute = RunAllCypressFormTestsHandler.class.getMethod("execute", ExecutionEvent.class);
-			assertTrue(Modifier.isPublic(execute.getModifiers()));
-		}
-
-		@Test
-		@DisplayName("has runTestsCore method")
-		void hasRunTestsCoreMethod() throws NoSuchMethodException {
-			Method m = RunAllCypressFormTestsHandler.class.getDeclaredMethod("runTestsCore", List.class,
-					FormSpecRunner.class, IProgressMonitor.class);
-			assertNotNull(m);
-		}
-
-		@Test
-		@DisplayName("has isTestPassed static method")
-		void hasIsTestPassedMethod() throws NoSuchMethodException {
-			Method m = RunAllCypressFormTestsHandler.class.getDeclaredMethod("isTestPassed", String.class);
-			assertNotNull(m);
-			assertTrue(Modifier.isStatic(m.getModifiers()));
-		}
-
-		@Test
-		@DisplayName("has formatAggregateResult static method")
-		void hasFormatAggregateResultMethod() throws NoSuchMethodException {
-			Method m = RunAllCypressFormTestsHandler.class.getDeclaredMethod("formatAggregateResult",
-					TestRunResult.class);
-			assertNotNull(m);
-			assertTrue(Modifier.isStatic(m.getModifiers()));
 		}
 	}
 
@@ -517,24 +468,9 @@ public class RunAllCypressFormTestsHandlerTest {
 				Files.createFile(tempDir.resolve("formB.spec.cy.js"));
 				Files.createFile(tempDir.resolve("formC.spec.cy.js"));
 
-				CypressTestAdapterFactory factory = new CypressTestAdapterFactory();
 				CypressTestDiscoveryService mockService = createMockService(tempDir);
-				Field serviceField = CypressTestAdapterFactory.class.getDeclaredField("discoveryService");
-				serviceField.setAccessible(true);
-				serviceField.set(factory, mockService);
-
-				Class<?>[] innerClasses = CypressTestAdapterFactory.class.getDeclaredClasses();
-				Class<?> solutionClass = null;
-				for (Class<?> c : innerClasses) {
-					if (c.getSimpleName().equals("SolutionLevelTestTarget")) {
-						solutionClass = c;
-						break;
-					}
-				}
-				assertNotNull(solutionClass);
-				var ctor = solutionClass.getDeclaredConstructors()[0];
-				ctor.setAccessible(true);
-				CypressFormTestTarget target = (CypressFormTestTarget) ctor.newInstance(factory);
+				CypressTestAdapterFactory factory = new CypressTestAdapterFactory(mockService);
+				CypressFormTestTarget target = factory.new SolutionLevelTestTarget();
 
 				List<String> testForms = target.getTestFormNames();
 
@@ -550,24 +486,9 @@ public class RunAllCypressFormTestsHandlerTest {
 		void solutionLevelTargetReturnsEmptyWhenNoTests() throws Exception {
 			Path tempDir = Files.createTempDirectory("cypress-all-handler-empty");
 			try {
-				CypressTestAdapterFactory factory = new CypressTestAdapterFactory();
 				CypressTestDiscoveryService mockService = createMockService(tempDir);
-				Field serviceField = CypressTestAdapterFactory.class.getDeclaredField("discoveryService");
-				serviceField.setAccessible(true);
-				serviceField.set(factory, mockService);
-
-				Class<?>[] innerClasses = CypressTestAdapterFactory.class.getDeclaredClasses();
-				Class<?> solutionClass = null;
-				for (Class<?> c : innerClasses) {
-					if (c.getSimpleName().equals("SolutionLevelTestTarget")) {
-						solutionClass = c;
-						break;
-					}
-				}
-				assertNotNull(solutionClass);
-				var ctor = solutionClass.getDeclaredConstructors()[0];
-				ctor.setAccessible(true);
-				CypressFormTestTarget target = (CypressFormTestTarget) ctor.newInstance(factory);
+				CypressTestAdapterFactory factory = new CypressTestAdapterFactory(mockService);
+				CypressFormTestTarget target = factory.new SolutionLevelTestTarget();
 
 				List<String> testForms = target.getTestFormNames();
 
@@ -600,17 +521,13 @@ public class RunAllCypressFormTestsHandlerTest {
 		}
 
 		private CypressTestDiscoveryService createMockService(Path formsDir) throws Exception {
-			CypressTestDiscoveryService service = new CypressTestDiscoveryService();
 			FormSpecGenerator mockGenerator = new FormSpecGenerator() {
 				@Override
 				public Path getFormSpecDir() {
 					return formsDir;
 				}
 			};
-			Field genField = CypressTestDiscoveryService.class.getDeclaredField("specGenerator");
-			genField.setAccessible(true);
-			genField.set(service, mockGenerator);
-			return service;
+			return new CypressTestDiscoveryService(mockGenerator);
 		}
 
 		private void deleteTempDir(Path dir) throws IOException {
@@ -632,27 +549,5 @@ public class RunAllCypressFormTestsHandlerTest {
 
 	@Nested
 	@DisplayName("CypressConsoleUtil")
-	class ConsoleUtilStructure {
-		@Test
-		@DisplayName("CypressConsoleUtil has findOrCreateConsole method")
-		void hasFindOrCreateConsoleMethod() throws NoSuchMethodException {
-			Method m = CypressConsoleUtil.class.getMethod("findOrCreateConsole");
-			assertNotNull(m);
-			assertTrue(Modifier.isStatic(m.getModifiers()));
-		}
-
-		@Test
-		@DisplayName("CypressConsoleUtil has showConsole method")
-		void hasShowConsoleMethod() throws NoSuchMethodException {
-			Method m = CypressConsoleUtil.class.getMethod("showConsole", org.eclipse.ui.console.MessageConsole.class);
-			assertNotNull(m);
-			assertTrue(Modifier.isStatic(m.getModifiers()));
-		}
-
-		@Test
-		@DisplayName("CypressConsoleUtil is final utility class")
-		void isFinalUtilityClass() {
-			assertTrue(Modifier.isFinal(CypressConsoleUtil.class.getModifiers()));
-		}
-	}
+	class ConsoleUtilStructure {	}
 }

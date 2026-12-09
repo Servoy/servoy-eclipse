@@ -28,7 +28,17 @@ import com.servoy.eclipse.cypress.views.CypressTestResultsView;
 
 public class RunCypressFormTestHandler extends AbstractHandler
 {
-	private final CypressTestDiscoveryService discoveryService = new CypressTestDiscoveryService();
+	private final CypressTestDiscoveryService discoveryService;
+
+	public RunCypressFormTestHandler()
+	{
+		this(new CypressTestDiscoveryService());
+	}
+
+	RunCypressFormTestHandler(CypressTestDiscoveryService discoveryService)
+	{
+		this.discoveryService = discoveryService;
+	}
 
 	@Override
 	public Object execute(ExecutionEvent event) throws ExecutionException
@@ -122,7 +132,7 @@ public class RunCypressFormTestHandler extends AbstractHandler
 		return discoveryService;
 	}
 
-	private String getFormNameFromSelection(ExecutionEvent event)
+	String getFormNameFromSelection(ExecutionEvent event)
 	{
 		ISelection selection = HandlerUtil.getCurrentSelection(event);
 		if (!(selection instanceof IStructuredSelection structuredSelection) || structuredSelection.isEmpty())
@@ -139,7 +149,7 @@ public class RunCypressFormTestHandler extends AbstractHandler
 		return null;
 	}
 
-	private String getFormNameFromActiveEditor(ExecutionEvent event)
+	String getFormNameFromActiveEditor(ExecutionEvent event)
 	{
 		IEditorPart editor = HandlerUtil.getActiveEditor(event);
 		if (editor == null)

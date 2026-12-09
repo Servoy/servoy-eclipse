@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.services;
+﻿package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,8 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.eclipse.cypress.services.CypressTestDiscoveryService;
-import com.servoy.eclipse.cypress.services.FormSpecGenerator;
 
 @DisplayName("CypressTestDiscoveryService")
 public class CypressTestDiscoveryServiceTest
@@ -37,7 +33,6 @@ public class CypressTestDiscoveryServiceTest
 	void setUp() throws Exception
 	{
 		tempDir = Files.createTempDirectory("cypress-discovery-test");
-		service = new CypressTestDiscoveryService();
 		injectMockSpecGenerator(tempDir);
 	}
 
@@ -75,9 +70,7 @@ public class CypressTestDiscoveryServiceTest
 				return formsDir;
 			}
 		};
-		Field field = CypressTestDiscoveryService.class.getDeclaredField("specGenerator");
-		field.setAccessible(true);
-		field.set(service, mockGenerator);
+		service = new CypressTestDiscoveryService(mockGenerator);
 	}
 
 	@Nested
@@ -592,13 +585,9 @@ void ignoresSetupFilesAndArtifacts() throws IOException
 	@DisplayName("collectE2ETestNames")
 	class CollectE2ETestNames
 	{
-		@SuppressWarnings("unchecked")
 		private List<String> invoke(Path baseDir, Path scanRoot) throws Exception
 		{
-			Method method = CypressTestDiscoveryService.class.getDeclaredMethod("collectE2ETestNames", Path.class,
-				Path.class);
-			method.setAccessible(true);
-			return (List<String>)method.invoke(service, baseDir, scanRoot);
+			return service.collectE2ETestNames(baseDir, scanRoot);
 		}
 
 		@Test

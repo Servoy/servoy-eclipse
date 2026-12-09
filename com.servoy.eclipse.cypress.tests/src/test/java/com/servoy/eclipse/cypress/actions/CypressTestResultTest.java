@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import com.servoy.eclipse.cypress.actions.CypressTestResult;
 import com.servoy.eclipse.cypress.actions.CypressTestResult.TestStatus;
 import com.servoy.eclipse.cypress.actions.CypressTestResult.TestType;
 

@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.headless;
+﻿package com.servoy.eclipse.cypress.headless;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,7 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.headless.CypressFormTestArgumentChest;
 
 @DisplayName("CypressFormTestArgumentChest")
 public class CypressFormTestArgumentChestTest { // suite-visible

@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,8 +15,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.servoy.eclipse.cypress.actions.CypressFormTestTarget;
-import com.servoy.eclipse.cypress.actions.CypressTestPropertyTester;
 
 @DisplayName("CypressTestPropertyTester")
 public class CypressTestPropertyTesterTest {

@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,8 +18,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.actions.CypressTestResult;
-import com.servoy.eclipse.cypress.actions.CypressTestSessionManager;
 import com.servoy.eclipse.cypress.actions.CypressTestResult.TestStatus;
 import com.servoy.eclipse.cypress.actions.CypressTestResult.TestType;
 

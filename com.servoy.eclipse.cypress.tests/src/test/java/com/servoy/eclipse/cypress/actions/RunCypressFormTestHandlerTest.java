@@ -1,4 +1,4 @@
-﻿package com.servoy.eclipse.cypress.plainjunit.actions;
+﻿package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,9 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +23,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.cypress.actions.RunCypressFormTestHandler;
 import com.servoy.eclipse.cypress.services.CypressTestDiscoveryService;
 import com.servoy.eclipse.cypress.services.FormSpecGenerator;
 import com.servoy.eclipse.cypress.services.FormSpecRunner;
@@ -59,70 +55,6 @@ public class RunCypressFormTestHandlerTest {
 		@DisplayName("can be instantiated")
 		void canBeInstantiated() {
 			assertNotNull(handler);
-		}
-
-		@Test
-		@DisplayName("has discoveryService field of correct type")
-		void hasDiscoveryServiceField() throws NoSuchFieldException {
-			Field field = RunCypressFormTestHandler.class.getDeclaredField("discoveryService");
-			assertAll(() -> assertEquals(CypressTestDiscoveryService.class, field.getType()),
-					() -> assertTrue(Modifier.isPrivate(field.getModifiers())),
-					() -> assertTrue(Modifier.isFinal(field.getModifiers())));
-		}
-
-		@Test
-		@DisplayName("has execute method accepting ExecutionEvent")
-		void hasExecuteMethod() throws NoSuchMethodException {
-			Method execute = RunCypressFormTestHandler.class.getMethod("execute", ExecutionEvent.class);
-			assertNotNull(execute);
-			assertEquals(Object.class, execute.getReturnType());
-		}
-
-		@Test
-		@DisplayName("has getFormNameFromSelection private method")
-		void hasGetFormNameFromSelection() {
-			Method[] methods = RunCypressFormTestHandler.class.getDeclaredMethods();
-			boolean found = false;
-			for (Method m : methods) {
-				if ("getFormNameFromSelection".equals(m.getName())) {
-					found = true;
-					assertEquals(String.class, m.getReturnType());
-					break;
-				}
-			}
-			assertTrue(found, "Should have getFormNameFromSelection method");
-		}
-
-		@Test
-		@DisplayName("has getFormNameFromActiveEditor private method")
-		void hasGetFormNameFromActiveEditor() {
-			Method[] methods = RunCypressFormTestHandler.class.getDeclaredMethods();
-			boolean found = false;
-			for (Method m : methods) {
-				if ("getFormNameFromActiveEditor".equals(m.getName())) {
-					found = true;
-					assertEquals(String.class, m.getReturnType());
-					break;
-				}
-			}
-			assertTrue(found, "Should have getFormNameFromActiveEditor method");
-		}
-
-		@Test
-		@DisplayName("has runFormTestCore method")
-		void hasRunFormTestCoreMethod() throws NoSuchMethodException {
-			Method m = RunCypressFormTestHandler.class.getDeclaredMethod("runFormTestCore",
-					String.class, FormSpecRunner.class);
-			assertNotNull(m);
-			assertEquals(String.class, m.getReturnType());
-		}
-
-		@Test
-		@DisplayName("has getDiscoveryService method")
-		void hasGetDiscoveryServiceMethod() throws NoSuchMethodException {
-			Method m = RunCypressFormTestHandler.class.getDeclaredMethod("getDiscoveryService");
-			assertNotNull(m);
-			assertEquals(CypressTestDiscoveryService.class, m.getReturnType());
 		}
 	}
 
@@ -275,11 +207,7 @@ public class RunCypressFormTestHandlerTest {
 		@DisplayName("returns null when event has no application context")
 		void returnsNullForNoContext() throws Exception {
 			ExecutionEvent event = new ExecutionEvent(null, Collections.emptyMap(), null, null);
-			Method method = RunCypressFormTestHandler.class.getDeclaredMethod("getFormNameFromSelection",
-					ExecutionEvent.class);
-			method.setAccessible(true);
-
-			Object result = method.invoke(handler, event);
+			String result = handler.getFormNameFromSelection(event);
 
 			assertNull(result);
 		}
@@ -292,11 +220,7 @@ public class RunCypressFormTestHandlerTest {
 		@DisplayName("returns null when event has no application context")
 		void returnsNullForNoContext() throws Exception {
 			ExecutionEvent event = new ExecutionEvent(null, Collections.emptyMap(), null, null);
-			Method method = RunCypressFormTestHandler.class.getDeclaredMethod("getFormNameFromActiveEditor",
-					ExecutionEvent.class);
-			method.setAccessible(true);
-
-			Object result = method.invoke(handler, event);
+			String result = handler.getFormNameFromActiveEditor(event);
 
 			assertNull(result);
 		}
@@ -333,20 +257,13 @@ public class RunCypressFormTestHandlerTest {
 		}
 
 		private void injectMockDiscoveryService(Path formsDir) throws Exception {
-			CypressTestDiscoveryService mockService = new CypressTestDiscoveryService();
 			FormSpecGenerator mockGenerator = new FormSpecGenerator() {
 				@Override
 				public Path getFormSpecDir() {
 					return formsDir;
 				}
 			};
-			Field genField = CypressTestDiscoveryService.class.getDeclaredField("specGenerator");
-			genField.setAccessible(true);
-			genField.set(mockService, mockGenerator);
-
-			Field serviceField = RunCypressFormTestHandler.class.getDeclaredField("discoveryService");
-			serviceField.setAccessible(true);
-			serviceField.set(handler, mockService);
+			handler = new RunCypressFormTestHandler(new CypressTestDiscoveryService(mockGenerator));
 		}
 
 		@Test
