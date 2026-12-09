@@ -55,7 +55,9 @@ public class SystemVisualFormEditorDesignPage extends RfbVisualFormEditorDesignP
 		}
 		catch (SWTError e)
 		{
-			ServoyLog.logError(e);
+			// logged without the SWTError itself: the workbench treats every logged SWTError as fatal and opens the
+			// "An SWT error has occurred ... exit the workbench?" dialog; without a browser the design page just stays empty
+			ServoyLog.logError("No browser available for the form designer: " + e.getMessage(), null);
 			return;
 		}
 
