@@ -53,8 +53,6 @@ import org.mockito.MockedStatic;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.Version;
 
-import com.servoy.eclipse.ngclient.ui.tests.utils.StartedActivator;
-
 /**
  * SVY-21834 - the start of the Activator, its accessors, the console and the
  * default suppliers that tests normally replace.

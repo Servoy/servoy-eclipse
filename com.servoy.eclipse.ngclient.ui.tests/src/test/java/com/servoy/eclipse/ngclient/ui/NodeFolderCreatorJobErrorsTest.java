@@ -39,7 +39,6 @@ import org.junit.jupiter.api.io.TempDir;
 import com.servoy.eclipse.ngclient.ui.tests.utils.TestConsole;
 import com.servoy.eclipse.ngclient.ui.tests.utils.FakeNodeFolderEnvironment;
 import com.servoy.eclipse.ngclient.ui.tests.utils.ProjectFiles;
-import com.servoy.eclipse.ngclient.ui.tests.utils.StartedActivator;
 
 /**
  * SVY-21834 - the error paths of NodeFolderCreatorJob.run(): failing deletes,

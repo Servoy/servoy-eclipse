@@ -1,4 +1,4 @@
-package com.servoy.eclipse.ngclient.ui.tests.utils;
+package com.servoy.eclipse.ngclient.ui;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.doReturn;
@@ -7,7 +7,6 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 
 import java.io.File;
-import java.lang.reflect.Field;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -23,7 +22,6 @@ import org.mockito.MockedStatic;
 import org.osgi.framework.Bundle;
 
 import com.servoy.eclipse.model.ServoyModelFinder;
-import com.servoy.eclipse.ngclient.ui.Activator;
 
 /**
  * A started {@link Activator} for plain tests: a spy (so the final Plugin accessors that need a running bundle can be
@@ -129,17 +127,10 @@ public final class StartedActivator implements AutoCloseable {
 	}
 
 	/**
-	 * Reflection is the last resort here: Activator#start (Activator.java, first statement) stores 'this' in the private
-	 * static field 'plugin' and no public API ever clears it or replaces it again (stop() leaves it alone), while a stale
-	 * instance would leak into every later test that expects Activator.getInstance() to be null.
+	 * Activator#start stores 'this' as the shared instance and nothing else ever clears it again (stop() leaves it alone),
+	 * while a stale instance would leak into every later test that expects Activator.getInstance() to be null.
 	 */
 	private static void setInstance(Activator instance) {
-		try {
-			Field field = Activator.class.getDeclaredField("plugin");
-			field.setAccessible(true);
-			field.set(null, instance);
-		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException(e);
-		}
+		Activator.setInstance(instance);
 	}
 }

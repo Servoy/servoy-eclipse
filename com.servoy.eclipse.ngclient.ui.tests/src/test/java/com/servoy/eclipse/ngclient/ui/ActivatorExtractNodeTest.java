@@ -53,7 +53,6 @@ import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.ngpackages.BaseNGPackageManager;
 import com.servoy.eclipse.ngclient.ui.tests.utils.TestArchives;
-import com.servoy.eclipse.ngclient.ui.tests.utils.StartedActivator;
 
 /**
  * SVY-21834 - Activator#extractNode (configured runtime / extraction job), the

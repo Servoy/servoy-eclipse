@@ -88,6 +88,15 @@ public class Activator extends Plugin
 		return plugin;
 	}
 
+	/**
+	 * Replaces (or clears, with null) the shared instance that {@link #start(BundleContext)} sets. Only for the unit tests
+	 * in this package: nothing else ever resets it.
+	 */
+	static void setInstance(Activator instance)
+	{
+		plugin = instance;
+	}
+
 	@Override
 	public void start(BundleContext context) throws Exception
 	{
