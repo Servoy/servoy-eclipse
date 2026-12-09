@@ -84,6 +84,7 @@ class AddContainerCommandExecuteTest
 
 	private MockedStatic<ServoyModelFinder> finderStatic;
 	private IDeveloperServoyModel model;
+	private Solution solution;
 	private Form form;
 	private WebComponent panel;
 	private CommandStack stack;
@@ -111,7 +112,7 @@ class AddContainerCommandExecuteTest
 	@BeforeEach
 	void setUp() throws Exception
 	{
-		Solution solution = DesignerTestSolution.newSolution("sol");
+		solution = DesignerTestSolution.newSolution("sol");
 		form = solution.createNewForm(VALIDATOR, null, "f1", null, false, new Dimension(300, 200));
 		form.setResponsiveLayout(true);
 		panel = form.createNewWebComponent("panel", DesignerTestSolution.TABPANEL);
@@ -314,5 +315,31 @@ class AddContainerCommandExecuteTest
 		assertNull(command(editor).execute(event()));
 
 		assertAll(() -> assertFalse(stack.canUndo()), () -> assertTrue(afterCreated.isEmpty()), () -> assertEquals(0, templateDialogs));
+	}
+
+	@Test
+	@DisplayName("a container added in a container that the form inherits goes into an override of that container in the form, and the form is refreshed fully")
+	void addsInInheritedContainer() throws Exception
+	{
+		Form base = solution.createNewForm(VALIDATOR, null, "base", null, false, new Dimension(300, 200));
+		base.setResponsiveLayout(true);
+		LayoutContainer row = base.createNewLayoutContainer();
+		row.setPackageName(DesignerTestSolution.PACKAGE);
+		row.setSpecName(DesignerTestSolution.ROW);
+		LayoutContainer existing = row.createNewLayoutContainer();
+		existing.setPackageName(DesignerTestSolution.PACKAGE);
+		existing.setSpecName(DesignerTestSolution.COLUMN);
+		form.setExtendsID(base.getUUID().toString());
+		outlineSelection = PersistContext.create(row, form);
+
+		command(editor).execute(event(PREFIX + "add.spec", DesignerTestSolution.COLUMN, PREFIX + "add.package", DesignerTestSolution.PACKAGE, PREFIX + "add.config",
+			"{\"class\":\"col\"}"));
+
+		LayoutContainer created = (LayoutContainer)afterCreated.get(2);
+		LayoutContainer override = (LayoutContainer)created.getParent();
+		assertAll(() -> assertTrue(override != row, "the container goes into an override, not into the container of the base form"),
+			() -> assertEquals(row.getUUID().toString(), override.getExtendsID()), () -> assertEquals(form, override.getParent()),
+			() -> assertEquals(List.of(existing), children(row).stream().filter(p -> p != created).toList()),
+			() -> assertEquals(true, afterCreated.get(0), "a full refresh, the override has more than one child"));
 	}
 }

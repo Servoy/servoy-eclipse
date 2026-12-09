@@ -193,7 +193,7 @@ public final class DesignerTestSolution
 	private static final String MANIFEST = "Manifest-Version: 1.0\n" + "Bundle-Name: Designer test components\n" + "Bundle-SymbolicName: testcomponents\n" +
 		"\n" + "Name: tabpanel/tabpanel.spec\n" + "Web-Component: True\n" + "\n" + "Name: button/button.spec\n" + "Web-Component: True\n" + "\n" +
 		"Name: table/table.spec\n" + "Web-Component: True\n" + "\n" + "Name: formcomponent/formcomponent.spec\n" + "Web-Component: True\n" + "\n" + "Name: list/list.spec\n" + "Web-Component: True\n" + "\n" + "Name: row/row.spec\n" +
-		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n" + "\n" + "Name: composite/composite.spec\n" + "Web-Layout: True\n";
+		"Web-Layout: True\n" + "\n" + "Name: column/column.spec\n" + "Web-Layout: True\n" + "\n" + "Name: composite/composite.spec\n" + "Web-Layout: True\n" + "\n" + "Name: grid/grid.spec\n" + "Web-Component: True\n";
 
 	/**
 	 * the table of bootstrapcomponents, trimmed: two properties the designer shows in its "autoshow" wizard (columns and the foundset) and a
@@ -235,6 +235,19 @@ public final class DesignerTestSolution
 		"  \"definition\": \"composite/composite.json\",\n" + "  \"contains\": [\"column\"],\n" + "  \"model\": {}\n" + "}";
 
 	private static final String COMPOSITE_CONFIG = "{ \"layoutName\": \"row\", \"class\": \"row\", \"children\": [ { \"layoutName\": \"column\", \"model\": { \"class\": \"col\" } }, { \"componentName\": \"test-button\" } ] }";
+
+	/**
+	 * a grid like the one of the nggrids package, trimmed: an array of columns whose id must be unique when a column is copied (the wizard tag
+	 * unique) and whose header has an initial value
+	 */
+	public static final String GRID = "test-grid";
+
+	private static final String GRID_SPEC = "{\n" + "  \"name\": \"test-grid\",\n" + "  \"displayName\": \"Grid\",\n" + "  \"version\": 1,\n" +
+		"  \"definition\": \"test/grid/grid.js\",\n" + "  \"libraries\": [],\n" + "  \"model\": {\n" +
+		"    \"columns\": { \"type\": \"gridcolumn[]\", \"droppable\": true },\n" + "    \"visible\": \"visible\"\n" + "  },\n" +
+		"  \"handlers\": {},\n" + "  \"api\": {},\n" + "  \"types\": { \"gridcolumn\": {\n" +
+		"    \"id\": { \"type\": \"string\", \"tags\": { \"wizard\": { \"unique\": true } } },\n" +
+		"    \"headerTitle\": { \"type\": \"string\", \"initialValue\": \"Header\" }\n" + "  } }\n" + "}";
 
 	/** a list with exactly one property the designer shows in its "autoshow" wizard */
 	public static final String LIST = "test-list";
@@ -288,6 +301,7 @@ public final class DesignerTestSolution
 		files.put("column/column.spec", COLUMN_SPEC);
 		files.put("composite/composite.spec", COMPOSITE_SPEC);
 		files.put("composite/composite.json", COMPOSITE_CONFIG);
+		files.put("grid/grid.spec", GRID_SPEC);
 		WebComponentSpecProvider.init(new IPackageReader[] { new InMemPackageReader(MANIFEST, files) }, DefaultComponentPropertiesProvider.instance);
 	}
 

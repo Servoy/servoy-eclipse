@@ -46,7 +46,7 @@ import com.servoy.j2db.persistence.WebCustomType;
 /**
  * {@link AddContainerCommand#addCustomType}: adds a custom type (a tab, a column) to a property of a component. A new one goes to the end of the
  * array, or at the given index; its type name is the simple name of the type in the spec; it can copy the properties of a template. For a
- * nested object whose type the spec does not declare nothing is added. The component and the spec are real.
+ * nested object whose type the spec does not declare nothing is added. A copy gets a unique value for a property that the spec tags unique. The component and the spec are real.
  */
 class AddContainerCommandCustomTypeTest
 {
@@ -125,5 +125,22 @@ class AddContainerCommandCustomTypeTest
 		WebObjectSpecification spec = WebComponentSpecProvider.getSpecProviderState().getWebObjectSpecification(DesignerTestSolution.TABPANEL);
 
 		assertNull(AddContainerCommand.addCustomType(spec, tab, "x", "n", -1, null));
+	}
+
+	@Test
+	@DisplayName("a new column gets the initial value of its type; a copied column gets a unique id when its id is tagged unique, its other values as they are")
+	void uniqueIdAndInitialValue() throws Exception
+	{
+		WebComponent grid = panel.getParent() instanceof Form form ? form.createNewWebComponent("grid", DesignerTestSolution.GRID) : null;
+		WebCustomType first = AddContainerCommand.addCustomType(grid, "columns", "first", -1, null);
+		first.setProperty("id", "name");
+		first.setProperty("headerTitle", "Name");
+
+		WebCustomType copy = AddContainerCommand.addCustomType(grid, "columns", "copy", -1, first);
+		WebCustomType secondCopy = AddContainerCommand.addCustomType(grid, "columns", "copy2", -1, first);
+
+		assertAll(() -> assertEquals("Header", AddContainerCommand.addCustomType(grid, "columns", "new", -1, null).getProperty("headerTitle")),
+			() -> assertEquals("name_c", copy.getProperty("id")), () -> assertEquals("name_c_c", secondCopy.getProperty("id")),
+			() -> assertEquals("Name", copy.getProperty("headerTitle")), () -> assertEquals("gridcolumn", copy.getTypeName()));
 	}
 }
