@@ -727,6 +727,7 @@
 				<module>com.servoy.eclipse.cypress.integration.tests</module>
 				<module>com.servoy.eclipse.ngclient.ui.integration.tests</module>
 				<module>com.servoy.eclipse.model.integration.tests</module>
+				<module>com.servoy.eclipse.designer.integration.tests</module>
 			</modules>
 			<build>
 			 <plugins>

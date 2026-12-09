@@ -33,7 +33,16 @@ Require-Bundle: org.eclipse.core.databinding,
  com.servoy.eclipse.notification,
  com.equo.chromium;resolution:=optional
 Bundle-ActivationPolicy: lazy
-Export-Package: com.servoy.eclipse.designer;uses:="org.eclipse.jface.resource,org.eclipse.ui.plugin,org.osgi.framework"
+Export-Package: com.servoy.eclipse.designer;uses:="org.eclipse.jface.resource,org.eclipse.ui.plugin,org.osgi.framework",
+ com.servoy.eclipse.designer.actions;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor.commands;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor.rfb;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor.rfb.actions;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.editor.rfb.actions.handlers;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.outline;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.property;x-friends:="com.servoy.eclipse.designer.integration.tests",
+ com.servoy.eclipse.designer.util;x-friends:="com.servoy.eclipse.designer.integration.tests"
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: com.servoy.eclipse.designer
 Import-Package: com.servoy.eclipse.ngclient.ui,

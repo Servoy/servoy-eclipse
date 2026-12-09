@@ -206,7 +206,7 @@ pipeline {
                     ]) {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                             // -fae: a failing .tests project must not SKIP the remaining ones
-                            sh 'mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl com.servoy.eclipse.model.tests,com.servoy.eclipse.designer.tests,com.servoy.eclipse.ui.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests -am $SERVOY_INSTALL_TARBALL_FOR_APPSERVER_ARG $SERVOY_TEST_HTTP_PORT_ARG $SERVOY_TEST_SHUTDOWN_PORT_ARG'
+                            sh 'mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl com.servoy.eclipse.model.tests,com.servoy.eclipse.ui.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests,com.servoy.eclipse.designer.integration.tests -am $SERVOY_INSTALL_TARBALL_FOR_APPSERVER_ARG $SERVOY_TEST_HTTP_PORT_ARG $SERVOY_TEST_SHUTDOWN_PORT_ARG'
                         }
                     }
                 }
