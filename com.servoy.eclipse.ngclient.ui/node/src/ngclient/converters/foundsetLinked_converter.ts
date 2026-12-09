@@ -174,6 +174,7 @@ class FSLinkedInternalState extends FoundsetViewportState {
           const singleValue = serverSentData.sv !== undefined ? serverSentData.sv : serverSentData.svu;
 
           if (!this.singleValueState) this.singleValueState = new SingleValueState(this.sabloService, this);
+          else this.singleValueState.registerForFoundsetSizeChanges(); // foundset instance might have been replaced, or listener removed, since the state was created
           this.recordLinked = false;
 
           wholeViewport = this.singleValueState.generateWholeViewportFromOneValue(singleValue, this.forFoundset()?.viewPort.size, serverSentData._T as string);
@@ -259,24 +260,39 @@ class SingleValueState implements IUIDestroyAwareValue {
   private singleValue!: any;
   private conversionInfo: ConversionInfoFromServerForViewport | undefined;
   private viewportSizeChangedListener: (() => void) | undefined;
+  /** the foundset instance the size listener is currently registered on */
+  private listenedFoundset: IFoundset | undefined;
 
   constructor(
-    sabloService: SabloService,
+    private sabloService: SabloService,
     private iS: FSLinkedInternalState,
   ) {
-    // add a listener for foundset prop. size to regenerate the viewport when that changes - fill it up again fully with single values
-    sabloService.addIncomingMessageHandlingDoneTask(() => {
-      // do it after all incomming properties have been converted so we are sure to have the forFoundset prop. ready
-      const fs: IFoundset = iS.forFoundset();
-      if (fs) {
-        const cl = ((event: FoundsetChangeEvent) => {
-          if (event.viewPortSizeChanged || event.fullValueChanged) {
-            this.checkFoundsetSizeAndRegenerateIfNeeded();
-          }
-        }) as unknown as IInternalReferenceBetweenPropertyImpls & FoundsetChangeListener;
-        cl.internalReferenceBetweenPropertyImpls = true; // this is only a marker for debugging-in-developer purposes - finding memory leaks
+    this.registerForFoundsetSizeChanges();
+  }
 
-        this.viewportSizeChangedListener = fs.addChangeListener(cl);
+  /**
+   * Makes sure the foundset prop. size listener is registered on the foundset that is current right now (SVY-21864). It is a no-op if the listener is already
+   * on the current foundset; it re-registers if the foundset instance was replaced (foundset prop. went through undefined and a new value was created), or if
+   * the listener was removed in the meantime. It is safe to call it multiple times (for example for each single value update from server).
+   */
+  public registerForFoundsetSizeChanges() {
+    // add a listener for foundset prop. size to regenerate the viewport when that changes - fill it up again fully with single values
+    this.sabloService.addIncomingMessageHandlingDoneTask(() => {
+      // do it after all incomming properties have been converted so we are sure to have the forFoundset prop. ready
+      const fs: IFoundset = this.iS.forFoundset();
+      if (fs !== this.listenedFoundset || (fs && !this.viewportSizeChangedListener)) {
+        this.dispose(); // remove the listener from the old foundset instance, if any
+        if (fs) {
+          const cl = ((event: FoundsetChangeEvent) => {
+            if (event.viewPortSizeChanged || event.fullValueChanged) {
+              this.checkFoundsetSizeAndRegenerateIfNeeded();
+            }
+          }) as unknown as IInternalReferenceBetweenPropertyImpls & FoundsetChangeListener;
+          cl.internalReferenceBetweenPropertyImpls = true; // this is only a marker for debugging-in-developer purposes - finding memory leaks
+
+          this.viewportSizeChangedListener = fs.addChangeListener(cl);
+        }
+        this.listenedFoundset = fs;
       }
 
       // if both foundset and foundset linked come in the same json from server, it might
@@ -302,11 +318,13 @@ class SingleValueState implements IUIDestroyAwareValue {
       this.viewportSizeChangedListener();
       this.viewportSizeChangedListener = undefined;
     }
+    this.listenedFoundset = undefined;
   }
 
   public uiDestroyed(afterNgOnDestroyOfChildrenPotentialRunner?: (f: () => void) => void, debugLocator?: string): void {
-    this.dispose();
-
+    // do NOT dispose() the foundset size listener here (SVY-21864): the form's model (and this SingleValueState instance) is kept when the UI is destroyed
+    // and reused when the form is shown again, and nothing would register the listener again - so the generated single-value viewport would stop following the foundset size.
+    // The listener only references model objects (no DOM/UI), so it is not a UI leak; it is removed in dispose() when this state is discarded.
     if (instanceOfUIDestroyAwareValue(this.singleValue)) this.singleValue.uiDestroyed(afterNgOnDestroyOfChildrenPotentialRunner, debugLocator);
   }
 
