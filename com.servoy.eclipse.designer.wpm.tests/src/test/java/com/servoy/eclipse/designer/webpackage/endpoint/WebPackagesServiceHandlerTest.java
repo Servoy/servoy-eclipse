@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit.endpoint;
+package com.servoy.eclipse.designer.webpackage.endpoint;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,10 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.designer.webpackage.endpoint.GetAllInstalledPackages;
-import com.servoy.eclipse.designer.webpackage.endpoint.IDeveloperService;
-import com.servoy.eclipse.designer.webpackage.endpoint.WebPackagesServiceHandler;
-import com.servoy.eclipse.designer.webpackage.endpoint.WpmTestAccess;
 
 /**
  * {@link WebPackagesServiceHandler}: a message from the web package manager page goes to the service of its method, and the answer is wrapped
@@ -62,7 +58,7 @@ class WebPackagesServiceHandlerTest
 		services.put(GetAllInstalledPackages.CLIENT_SERVER_METHOD, packages);
 		services.put("install", install);
 		services.put("getRepositories", other);
-		handler = WpmTestAccess.serviceHandler(services);
+		handler = new WebPackagesServiceHandler(services);
 	}
 
 	private static String message(String method)

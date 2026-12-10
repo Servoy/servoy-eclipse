@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit;
+package com.servoy.eclipse.designer.webpackage;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -33,8 +33,6 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.designer.webpackage.ServicesProvider;
-import com.servoy.eclipse.designer.webpackage.WebPackageManagerResourcesServlet;
 import com.servoy.eclipse.designer.webpackage.endpoint.WebPackageManagerEndpoint;
 
 import jakarta.servlet.ServletOutputStream;

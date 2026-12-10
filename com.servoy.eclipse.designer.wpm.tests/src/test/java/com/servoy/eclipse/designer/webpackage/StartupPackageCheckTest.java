@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit;
+package com.servoy.eclipse.designer.webpackage;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,12 +25,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.runtime.IStatus;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -42,8 +44,6 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.sablo.specification.Package.IPackageReader;
 
-import com.servoy.eclipse.designer.webpackage.Startup;
-import com.servoy.eclipse.designer.webpackage.StartupTestAccess;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
@@ -126,9 +126,9 @@ class StartupPackageCheckTest
 		installed("button", "Buttons", "2.0.0");
 		JSONArray packages = new JSONArray().put(index("grid", "1.5.0", "1.2.0")).put(index("button", "2.0.0")).put(index("notused", "9.0.0"));
 
-		StartupTestAccess first = new StartupTestAccess(notifications, packages, false);
+		RecordingStartup first = new RecordingStartup(notifications, packages, false);
 		first.check(project);
-		StartupTestAccess second = new StartupTestAccess(notifications, packages, false);
+		RecordingStartup second = new RecordingStartup(notifications, packages, false);
 		second.check(project);
 
 		assertAll(() -> assertEquals(List.of("Grid - 1.2.0 -> 1.5.0\n"), first.notified), () -> assertEquals(List.of(), second.notified),
@@ -143,9 +143,9 @@ class StartupPackageCheckTest
 		installed("button", "Buttons", "2.0.0");
 		JSONArray packages = new JSONArray().put(index("grid", "1.5.0", "1.2.0")).put(index("button", "2.1.0", "2.0.0"));
 
-		StartupTestAccess yes = new StartupTestAccess(notifications, packages, true);
+		RecordingStartup yes = new RecordingStartup(notifications, packages, true);
 		yes.check(project);
-		StartupTestAccess no = new StartupTestAccess(notifications, packages, false);
+		RecordingStartup no = new RecordingStartup(notifications, packages, false);
 		no.check(project);
 
 		assertAll(() -> assertEquals(List.of("Grid - 0.9.0\n"), yes.asked), () -> assertEquals(List.of("grid"), yes.installed),
@@ -164,10 +164,69 @@ class StartupPackageCheckTest
 		File gone = new File(notifications, "deletedSolution");
 		Files.writeString(gone.toPath(), "grid=1.0.0");
 
-		StartupTestAccess check = new StartupTestAccess(notifications, new JSONArray().put(index("grid", "1.5.0")), true);
+		RecordingStartup check = new RecordingStartup(notifications, new JSONArray().put(index("grid", "1.5.0")), true);
 		check.check(project);
 
 		assertAll(() -> assertTrue(check.asked.isEmpty()), () -> assertTrue(check.notified.isEmpty()), () -> assertFalse(gone.exists()),
 			() -> assertTrue(new File(notifications, "sol").exists()));
+	}
+
+	/**
+	 * A startup whose notifications directory, package list, update question and installer are given by the test, and which records what it
+	 * asked, installed and notified.
+	 */
+	private static final class RecordingStartup
+	{
+		private final File notificationsDir;
+		private final JSONArray packages;
+		private final boolean answerYes;
+
+		final List<String> asked = new ArrayList<>();
+		final List<String> installed = new ArrayList<>();
+		final List<String> notified = new ArrayList<>();
+
+		RecordingStartup(File notificationsDir, JSONArray packages, boolean answerYes)
+		{
+			this.notificationsDir = notificationsDir;
+			this.packages = packages;
+			this.answerYes = answerYes;
+		}
+
+		IStatus check(ServoyProject project)
+		{
+			return new Startup()
+			{
+				@Override
+				protected File getNotificationsDir()
+				{
+					return notificationsDir;
+				}
+
+				@Override
+				protected JSONArray getAllInstalledPackages()
+				{
+					return packages;
+				}
+
+				@Override
+				protected boolean askToUpdate(ServoyProject servoyProject, String mustUpdatePackagesNames)
+				{
+					asked.add(mustUpdatePackagesNames);
+					return answerYes;
+				}
+
+				@Override
+				protected void installPackage(JSONObject pck) throws IOException
+				{
+					installed.add(pck.getString("name"));
+				}
+
+				@Override
+				protected void showUpdateNotification(ServoyProject servoyProject, String updatedPackagesNames)
+				{
+					notified.add(updatedPackagesNames);
+				}
+			}.checkForUpdatedPackagesNow(project);
+		}
 	}
 }

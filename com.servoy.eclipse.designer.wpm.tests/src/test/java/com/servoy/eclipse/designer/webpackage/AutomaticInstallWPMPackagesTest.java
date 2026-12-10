@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit;
+package com.servoy.eclipse.designer.webpackage;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -49,10 +49,9 @@ import org.sablo.specification.WebComponentSpecProvider;
 import org.sablo.specification.WebServiceSpecProvider;
 
 import com.servoy.eclipse.core.IDeveloperServoyModel;
-import com.servoy.eclipse.designer.webpackage.AutomaticInstallWPMPackages;
 import com.servoy.eclipse.designer.webpackage.endpoint.WpmTestAccess;
 import com.servoy.eclipse.designer.webpackage.endpoint.WpmTestAccess.RecordingInstallEnvironment;
-import com.servoy.eclipse.designer.webpackage.tests.plainjunit.utils.PackageIndexServer;
+import com.servoy.eclipse.designer.webpackage.tests.utils.PackageIndexServer;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyNGPackageProject;
 import com.servoy.eclipse.model.nature.ServoyProject;

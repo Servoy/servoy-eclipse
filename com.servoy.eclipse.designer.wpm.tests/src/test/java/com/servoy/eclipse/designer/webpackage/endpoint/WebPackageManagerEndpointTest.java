@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit.endpoint;
+package com.servoy.eclipse.designer.webpackage.endpoint;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -31,9 +31,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.designer.webpackage.endpoint.WebPackageManagerEndpoint;
-import com.servoy.eclipse.designer.webpackage.endpoint.WebPackagesServiceHandler;
-import com.servoy.eclipse.designer.webpackage.endpoint.WpmTestAccess;
 
 import jakarta.websocket.RemoteEndpoint;
 import jakarta.websocket.Session;
@@ -53,7 +50,7 @@ class WebPackageManagerEndpointTest
 	void setUp() throws Exception
 	{
 		handler = mock(WebPackagesServiceHandler.class);
-		endpoint = WpmTestAccess.endpoint(e -> handler);
+		endpoint = new WebPackageManagerEndpoint(e -> handler);
 		session = mock(Session.class);
 		remote = mock(RemoteEndpoint.Basic.class);
 		when(session.getBasicRemote()).thenReturn(remote);

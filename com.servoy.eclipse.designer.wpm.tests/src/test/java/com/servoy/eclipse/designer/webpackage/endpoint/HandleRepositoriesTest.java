@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.webpackage.tests.plainjunit.endpoint;
+package com.servoy.eclipse.designer.webpackage.endpoint;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,8 +38,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.osgi.service.prefs.Preferences;
 
-import com.servoy.eclipse.designer.webpackage.endpoint.GetAllInstalledPackages;
-import com.servoy.eclipse.designer.webpackage.endpoint.HandleRepositories;
 
 /**
  * {@link HandleRepositories}: the repositories of the web package manager. The Servoy default index is always listed first, added repositories

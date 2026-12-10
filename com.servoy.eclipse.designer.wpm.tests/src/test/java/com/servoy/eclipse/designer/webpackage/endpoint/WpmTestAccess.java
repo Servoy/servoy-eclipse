@@ -21,25 +21,19 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import org.json.JSONArray;
 
 import com.servoy.eclipse.ui.wizards.NewSolutionWizard.SolutionPackageInstallInfo;
 
 /**
- * Test-side access to the package private constructors of the web package manager endpoint classes (this test bundle is a fragment of the wpm
- * bundle): a service handler with given services and an endpoint with a given service handler.
+ * Test-side access to the package private install environment and web package index selection of this package, for the tests in other
+ * packages of this fragment (AutomaticInstallWPMPackagesTest) and a recording install environment shared by the install tests.
  */
 public final class WpmTestAccess
 {
 	private WpmTestAccess()
 	{
-	}
-
-	public static WebPackagesServiceHandler serviceHandler(Map<String, IDeveloperService> services)
-	{
-		return new WebPackagesServiceHandler(services);
 	}
 
 	/**
@@ -114,10 +108,5 @@ public final class WpmTestAccess
 	public static void resetSelectedWebPackageIndex()
 	{
 		GetAllInstalledPackages.selectWebPackageIndex(GetAllInstalledPackages.MAIN_WEBPACKAGEINDEX);
-	}
-
-	public static WebPackageManagerEndpoint endpoint(Function<WebPackageManagerEndpoint, WebPackagesServiceHandler> serviceHandlerFactory)
-	{
-		return new WebPackageManagerEndpoint(serviceHandlerFactory);
 	}
 }
