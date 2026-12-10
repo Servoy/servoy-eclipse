@@ -28,9 +28,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.servoy.j2db.dataprocessing.IDataSet;
+import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IUserManager;
 import com.servoy.j2db.server.shared.IUserManagerInternal;
 import com.servoy.j2db.util.UUID;
@@ -44,6 +47,18 @@ class SwitchableEclipseUserManagerTest
 	private static final String CLIENT = "client";
 
 	private final IUserManager other = mock(IUserManager.class, withSettings().extraInterfaces(IUserManagerInternal.class));
+
+	/**
+	 * ApplicationServerRegistry.get() waits until an application server is set, unless the registry is destroyed (then it is
+	 * null). The workspace user manager calls it (for instance in dispose()), so without this the test hangs when it runs
+	 * before any other test that destroyed the registry.
+	 */
+	@BeforeEach
+	@AfterEach
+	void noApplicationServer()
+	{
+		ApplicationServerRegistry.destroy();
+	}
 
 	@Test
 	void aUserManagerToSwitchToMustAlsoBeInternal()
