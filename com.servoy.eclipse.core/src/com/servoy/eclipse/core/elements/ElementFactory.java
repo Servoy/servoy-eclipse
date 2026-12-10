@@ -387,7 +387,7 @@ public class ElementFactory
 
 	public static IPersist createImage(ISupportFormElements parent, Media media, Point location) throws RepositoryException
 	{
-		FlattenedSolution flattenedSolution = ModelUtils.getEditingFlattenedSolution(parent);
+		FlattenedSolution flattenedSolution = ServoyModelManager.getServoyModelManager().getServoyModel().getEditingFlattenedSolution(parent);
 		ImageIcon ii = ImageLoader.getIcon(ComponentFactory.loadIcon(flattenedSolution, media.getUUID().toString()), -1, -1, true);
 		if (ii == null) return null;
 
@@ -1310,7 +1310,7 @@ public class ElementFactory
 			location = Utils.getBounds(persists.iterator()).getLocation();
 		}
 
-		FlattenedSolution flattenedSolution = ModelUtils.getEditingFlattenedSolution(form);
+		FlattenedSolution flattenedSolution = ServoyModelManager.getServoyModelManager().getServoyModel().getEditingFlattenedSolution(form);
 
 		JSONObject json = new JSONObject();
 		if (templateType == StringResource.FORM_TEMPLATE)
@@ -1679,7 +1679,8 @@ public class ElementFactory
 						}
 					}
 
-					return new Object[] { new FormElementGroup(groupName, ModelUtils.getEditingFlattenedSolution(parent), (Form)parent) };
+					return new Object[] { new FormElementGroup(groupName,
+						ServoyModelManager.getServoyModelManager().getServoyModel().getEditingFlattenedSolution(parent), (Form)parent) };
 				}
 			}
 		}
@@ -1825,7 +1826,7 @@ public class ElementFactory
 	public static JSONObject resolveCleanedProperties(Form form, JSONObject object) throws RepositoryException, JSONException
 	{
 		// replace method names with their UUIDs
-		FlattenedSolution flattenedSolution = ModelUtils.getEditingFlattenedSolution(form);
+		FlattenedSolution flattenedSolution = ServoyModelManager.getServoyModelManager().getServoyModel().getEditingFlattenedSolution(form);
 		Form flattenedForm = flattenedSolution.getFlattenedForm(form);
 		Iterator<String> keys = object.keys();
 		while (keys.hasNext())

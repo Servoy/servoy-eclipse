@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 
 import com.servoy.base.query.IQueryConstants;
 import com.servoy.eclipse.core.ServoyModel.OwnFileChange;
+import com.servoy.eclipse.core.tests.utils.CoreTestSolution;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.Relation;

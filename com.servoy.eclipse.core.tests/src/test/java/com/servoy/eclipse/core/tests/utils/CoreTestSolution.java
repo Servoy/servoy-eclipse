@@ -15,13 +15,15 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.core;
+package com.servoy.eclipse.core.tests.utils;
 
+import java.rmi.RemoteException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Properties;
 
+import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.AbstractRepository;
 import com.servoy.j2db.persistence.ChangeHandler;
 import com.servoy.j2db.persistence.ContentSpec;
@@ -32,14 +34,15 @@ import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.RootObjectMetaData;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.StaticContentSpecLoader;
+import com.servoy.j2db.persistence.Template;
 import com.servoy.j2db.util.UUID;
 
 /**
- * A real, empty solution for the plain tests of this bundle, built through the public API: an in-memory repository that
- * creates the solution with a change handler, so forms and relations can be created with createNewForm / createNewRelation
- * (the constructors of Solution, Form and Relation are not public).
+ * Real, empty root objects for the plain tests of this bundle, built through the public API: an in-memory repository that
+ * creates a solution with a change handler, so forms and relations can be created with createNewForm / createNewRelation
+ * (the constructors of Solution, Form and Relation are not public), and templates with a given content.
  */
-final class CoreTestSolution
+public final class CoreTestSolution
 {
 	private CoreTestSolution()
 	{
@@ -128,5 +131,24 @@ final class CoreTestSolution
 		Solution solution = (Solution)repository.createNewRootObject(name, IRepository.SOLUTIONS, UUID.randomUUID());
 		solution.setChangeHandler(new ChangeHandler(repository));
 		return solution;
+	}
+
+	/** a template with the given (json) content */
+	public static Template newTemplate(String name, String content) throws RepositoryException
+	{
+		Template template = (Template)new Repository().createNewRootObject(name, IRepository.TEMPLATES, UUID.randomUUID());
+		template.setContent(content);
+		return template;
+	}
+
+	/** a flattened solution over the solution alone */
+	public static FlattenedSolution flattened(Solution solution) throws RemoteException
+	{
+		return new FlattenedSolution()
+		{
+			{
+				setSolutionAndModules(solution.getName(), new Solution[] { solution });
+			}
+		};
 	}
 }
