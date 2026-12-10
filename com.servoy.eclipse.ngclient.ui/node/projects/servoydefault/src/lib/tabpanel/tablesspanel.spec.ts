@@ -135,8 +135,9 @@ describe( 'ServoyDefaultTabpanel', () => {
                 expect( style['border' + s + 'Color'] ).toBe( 'red' );
             } );
             const computed = getComputedStyle( outer( fixture ) );
-            expect( computed.borderTopWidth ).toBe( '1px' );
-            expect( computed.borderLeftWidth ).toBe( '4px' );
+            // the browser snaps computed widths to device pixels (e.g. 1px becomes 0.666667px at 150% display scaling), so compare with a tolerance
+            expect( parseFloat( computed.borderTopWidth ) ).toBeCloseTo( 1, 0 );
+            expect( parseFloat( computed.borderLeftWidth ) ).toBeCloseTo( 4, 0 );
         } ) );
 
         it( 'should apply a Line border on all sides and keep it after change detection', fakeAsync(() => {
