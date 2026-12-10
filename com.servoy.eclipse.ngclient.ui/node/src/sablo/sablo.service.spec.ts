@@ -148,6 +148,75 @@ describe('SabloService', () => {
       const service = createService();
       expect(service.getWindowUrl('my window')).toBe('index.html?windowname=my%20window&clientnr=5');
     });
+
+    describe('in-memory clientnr fallback', () => {
+      let messageHandlers: ((msg: any) => void)[];
+
+      const connectService = () => {
+        messageHandlers = [];
+        websocketService.connect.mockReturnValue({ onMessageObject: (h: any) => messageHandlers.push(h) });
+        const service = createService();
+        service.connect('ctx', {}, 'wsUri');
+        return service;
+      };
+
+      it('returns the value from a clientnr message after storage and URL are empty', () => {
+        const service = connectService();
+        messageHandlers[0]({ clientnr: '11' });
+        delete sessionData['clientnr'];
+        expect(service.getClientnr()).toBe('11');
+      });
+
+      it('writes the fallback value back to session storage', () => {
+        const service = connectService();
+        messageHandlers[0]({ clientnr: '11' });
+        delete sessionData['clientnr'];
+        service.getClientnr();
+        expect(sessionData['clientnr']).toBe('11');
+      });
+
+      it('keeps the value captured at connect time', () => {
+        sessionData['clientnr'] = '5';
+        const service = connectService();
+        delete sessionData['clientnr'];
+        expect(service.getClientnr()).toBe('5');
+      });
+
+      it('getWindowUrl uses the fallback value', () => {
+        const service = connectService();
+        messageHandlers[0]({ clientnr: '11' });
+        delete sessionData['clientnr'];
+        expect(service.getWindowUrl('w')).toBe('index.html?windowname=w&clientnr=11');
+      });
+
+      it('a windownr-only message after a wipe does not set null path arguments', () => {
+        const service = connectService();
+        websocketService.setConnectionPathArguments.mockClear();
+        messageHandlers[0]({ windownr: '3' });
+        expect(websocketService.setConnectionPathArguments).not.toHaveBeenCalledWith([null, expect.anything(), expect.anything()]);
+        expect(service.getClientnr()).toBeFalsy();
+      });
+
+      it('a fresh service instance with a stale lock does not reuse an old value', () => {
+        const first = connectService();
+        messageHandlers[0]({ clientnr: '11' });
+        sessionData['svy_session_lock'] = '1';
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          providers: [
+            SabloService,
+            { provide: WindowRefService, useFactory: () => windowRef },
+            { provide: SessionStorageService, useFactory: () => sessionStorage },
+            { provide: WebsocketService, useFactory: () => websocketService },
+            { provide: ConverterService, useValue: {} },
+            LoggerFactory,
+          ],
+        });
+        const second = TestBed.inject(SabloService);
+        expect(second).not.toBe(first);
+        expect(second.getClientnr()).toBeFalsy();
+      });
+    });
   });
 
   describe('expectFormToShowOnClient', () => {
