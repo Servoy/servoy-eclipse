@@ -49,7 +49,7 @@ describe('ServoyDefaultTextField', () => {
   });
 
   it('should use start edit directive', () => {
-      textField.triggerEventHandler('focus', null);
+      textField.triggerEventHandler('focus', { target: textField.nativeElement });
       expect(component.servoyApi.startEdit).toHaveBeenCalled();
   });
 
@@ -74,10 +74,10 @@ describe('ServoyDefaultTextField', () => {
       component.onFocusGainedMethodID = jasmine.createSpy('onFocusGainedMethodID');
       component.onFocusLostMethodID = jasmine.createSpy('onFocusLostMethodID');
       component.attachFocusListeners(component.getFocusElement());
-      textField.triggerEventHandler('focus', null);
+      textField.triggerEventHandler('focus', { target: textField.nativeElement });
       expect(component.onFocusGainedMethodID).toHaveBeenCalled();
       expect(component.onFocusLostMethodID).toHaveBeenCalledTimes(0);
-      textField.triggerEventHandler('blur', null);
+      textField.triggerEventHandler('blur', { target: textField.nativeElement });
       expect(component.onFocusLostMethodID).toHaveBeenCalledTimes(1);
   });
 });
