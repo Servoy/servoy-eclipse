@@ -49,7 +49,8 @@ public class DBIQuickFixCreateInfoForColumn extends TableDifferenceQuickFix
 
 	private static DBIQuickFixCreateInfoForColumn instance;
 
-	private DBIQuickFixCreateInfoForColumn()
+	// package visible so a test can replace the preference lookups (getDbiSortingKey)
+	DBIQuickFixCreateInfoForColumn()
 	{
 	}
 
@@ -109,7 +110,7 @@ public class DBIQuickFixCreateInfoForColumn extends TableDifferenceQuickFix
 						if (c != null)
 						{
 							TableDef tableInfo = DatabaseUtils.deserializeTableInfo(dbiFileContent, false);
-							String dbiSortingKey = new DbiPreferences().getDbiSortingKey();
+							String dbiSortingKey = getDbiSortingKey();
 							// add the column information
 							ArrayList<String> colNames = new ArrayList<String>();
 							difference.getTable().getColumns().forEach(col -> colNames.add(col.getName()));

@@ -53,7 +53,8 @@ public class DBIQuickFixUpdateInfoFromColumn extends TableDifferenceQuickFix
 
 	private static DBIQuickFixUpdateInfoFromColumn instance;
 
-	private DBIQuickFixUpdateInfoFromColumn()
+	// package visible so a test can replace the preference lookups (getDbiSortingKey)
+	DBIQuickFixUpdateInfoFromColumn()
 	{
 	}
 
@@ -119,7 +120,7 @@ public class DBIQuickFixUpdateInfoFromColumn extends TableDifferenceQuickFix
 							int creationOrderIndex = colNames.indexOf(cid.name);
 							if (creationOrderIndex >= 0)
 							{
-								cid.creationOrderIndex = DbiPreferences.DBI_SORT_BY_INDEX.equals(new DbiPreferences().getDbiSortingKey()) ? creationOrderIndex
+								cid.creationOrderIndex = DbiPreferences.DBI_SORT_BY_INDEX.equals(getDbiSortingKey()) ? creationOrderIndex
 									: -1;
 							}
 							if (cid.name.equals(difference.getColumnName()))

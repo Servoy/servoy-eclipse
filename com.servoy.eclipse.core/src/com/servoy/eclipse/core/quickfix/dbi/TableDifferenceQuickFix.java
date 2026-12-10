@@ -32,6 +32,7 @@ import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.UIUtils;
 import com.servoy.eclipse.model.builder.ServoyBuilder;
+import com.servoy.eclipse.model.preferences.DbiPreferences;
 import com.servoy.eclipse.model.repository.DataModelManager;
 import com.servoy.eclipse.model.repository.DataModelManager.TableDifference;
 import com.servoy.eclipse.model.util.ServoyLog;
@@ -166,6 +167,14 @@ public abstract class TableDifferenceQuickFix extends WorkbenchMarkerResolution 
 	public Image getImage()
 	{
 		return null;
+	}
+
+	/**
+	 * The sort order of the columns in .dbi files that the user chose in the preferences (one of the DbiPreferences.DBI_SORT_* keys).
+	 */
+	protected String getDbiSortingKey()
+	{
+		return new DbiPreferences().getDbiSortingKey();
 	}
 
 	protected final void storeException(Exception e)
