@@ -38,7 +38,7 @@
 				<executions>
 					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
 					<execution>
-						<id>plainjunit-tests</id>
+						<id>unit-tests</id>
 						<phase>test</phase>
 						<goals>
 							<goal>test</goal>
@@ -52,15 +52,22 @@
 					     pom is loaded, before prepare-agent runs, so the fork got the empty default and no
 					     jacoco.exec was ever written. -->
 					<argLine>@{jacocoArgLine}</argLine>
-					<!-- only the SWT fragment of the OS the build runs on (see the swt-* profiles) -->
+					<!-- only the SWT fragment of the OS the build runs on (see the swt-* profiles);
+					     and test against the host bundle's compiled classes, not its signed jar (same as com.servoy.eclipse.model.tests):
+					     a test in the package of the class it tests would otherwise be refused ("signer information does not match") -->
 					<classpathDependencyExcludes>
 						<classpathDependencyExclude>${swt.exclude.1}</classpathDependencyExclude>
 						<classpathDependencyExclude>${swt.exclude.2}</classpathDependencyExclude>
 						<classpathDependencyExclude>${swt.exclude.3}</classpathDependencyExclude>
 						<classpathDependencyExclude>${swt.exclude.4}</classpathDependencyExclude>
+						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.designer</classpathDependencyExclude>
+						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.designer</classpathDependencyExclude>
 					</classpathDependencyExcludes>
+					<additionalClasspathElements>
+						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.designer/target/classes</additionalClasspathElement>
+					</additionalClasspathElements>
 					<includes>
-						<include>**/plainjunit/**/*.java</include>
+						<include>**/*.java</include>
 					</includes>
 				</configuration>
 			</plugin>
