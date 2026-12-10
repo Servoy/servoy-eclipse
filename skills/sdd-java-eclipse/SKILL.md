@@ -1,6 +1,6 @@
 ---
 name: sdd-java-eclipse
-description: "Spec-Driven Development pipeline for Servoy Java / Eclipse-OSGi repositories (Tycho plugins and plain-Java-OSGi libs): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command, 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a Java repo."
+description: "Spec-Driven Development pipeline for Servoy Java / Eclipse-OSGi repositories (Tycho plugins and plain-Java-OSGi libs): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command, 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a Java repo. A repo whose /sdd command names sdd-java-eclipse-next (today: servoy-eclipse, whose Java tests follow the current Java test rules) uses that skill instead."
 ---
 
 # SDD — Spec-Driven Development Pipeline (Java / Eclipse-OSGi)

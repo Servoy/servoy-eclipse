@@ -229,8 +229,8 @@ pipeline {
             }
         }
 
-        // JaCoCo report for ALL Java tests (plainjunit + integrationpde), same recipe as Servoy-Copilot.
-        // Runs AFTER 'Integration Tests' on purpose: 'Build with Tycho' wrote target/jacoco.exec (plainjunit) in
+        // JaCoCo report for ALL Java tests (unit + integration), same recipe as Servoy-Copilot.
+        // Runs AFTER 'Integration Tests' on purpose: 'Build with Tycho' wrote target/jacoco.exec (unit tests) in
         // every .tests module, the integration run wrote target/jacoco-it.exec. The jacoco 'report' goal can only
         // analyze the current module's own classes, so it runs in each PRODUCTION bundle (-Pcoverage-report, root
         // pom), which first merges the exec files of all .tests modules into target/jacoco-merged.exec and then
@@ -324,7 +324,7 @@ pipeline {
                         reportTitles: 'TiNG,Designer RFB,WPM'
                     ])
                     
-                    // Java (JaCoCo) code coverage of the plainjunit + integrationpde tests (merged), one
+                    // Java (JaCoCo) code coverage of the unit + integration tests (merged), one
                     // jacoco.xml per production bundle written by the 'Coverage Report' stage, aggregated
                     // here into a single Java coverage trend. EVERY_BUILD keeps the sources so the Coverage
                     // view shows covered/missed lines per .java file.

@@ -34,7 +34,6 @@ in the **same package as the class it tests**:
   a plain plugin without tests; the integration projects `Require-Bundle` it
 - Only for what a unit test cannot cover (see "Unit test or integration test")
 - Uses the public API only: never reflection, never package-private access
-- Runs in the nightly build only (`-Pintegration`), not on every commit
 - Run with: `eclipse-pde_runJUnitPluginTests`, passing the shared saved launch configuration
   as `launcherName` (named in AGENTS.md) plus `projectName` and `packageName`/`className`
 - These start a full Servoy Developer; expect 60–120 s+ startup. If the call times out, poll
@@ -204,8 +203,18 @@ Use `eclipse-ide_listProjects` to find the test projects.
   (`ClassNotFoundException` in Surefire).
 - **Integration test:** the integration project of the plugin whose flow it starts
   (`<plugin>.integration.tests`), in the package `<package of the class whose flow it starts>.integration`.
-- Never put a new test in a `plainjunit` / `integrationpde` package: those are the old layout and
-  are emptied by the migration.
+- Never create a `plainjunit` / `integrationpde` package: that is the old layout.
+
+**Shared test helpers** (classes without test annotations) follow the same placement:
+- A helper used by tests in several packages of the fragment: in `<plugin>.tests.utils`
+  (e.g. `com.servoy.eclipse.designer.tests.utils.DesignerTestSolution`).
+- A test that needs package-private members of another package of its host: a small
+  `XxxTestAccess` class in the fragment, in that package (e.g. `ModelTestAccess` in
+  `com.servoy.eclipse.model`); never reflection.
+- A helper of another fragment: a fragment cannot be named in `Require-Bundle`. The fragment that
+  owns the helper exports its package (`Export-Package`), the one that uses it imports it
+  (`Import-Package`), and its `pom.xml` replaces that fragment's signed jar by its `target/classes`
+  as it does for the host (see Maven wiring). Check PROJECT CONTEXT for an existing case first.
 
 If the unit fragment does not exist yet, create it following the repo's convention:
 
@@ -224,12 +233,15 @@ Then add the module to the root `pom.xml` (plugins profile) and import it:
 If the plugin's integration project does not exist, do not create one: **stop and ask** in your Output.
 
 **Maven wiring.** The test configuration is written once in the repo's parent pom, per project
-type; a test project repeats none of it. Copy the `pom.xml` of an existing sibling `.tests`
-fragment that already uses it: no `<includes>` / `<excludes>` of its own (the parent selects
-`**/*.java` and JUnit finds the tests by their annotations), and the host plugin's `target/classes` on the test classpath instead of its signed
-jar (otherwise a test in a production package fails with `signer information does not match`).
-If the sibling pom still has its own includes or no host `target/classes`, stop and ask: the
-module has not been migrated yet.
+type; a test project repeats none of it (PROJECT CONTEXT says how the repo does it). Copy the
+`pom.xml` of an existing sibling project of the same type and change only its names: no
+`<includes>` / `<excludes>` of its own (the parent selects `**/*.java` and JUnit finds the tests by
+their annotations), and the host plugin's `target/classes` on the test classpath instead of its
+signed jar comes from the parent (otherwise a test in a production package fails with
+`signer information does not match`). If the sibling pom configures the test run itself (its own
+includes, argLine, classpath), stop and ask: the repo's tests have not been converted yet.
+A new integration project also has to be added to the list of integration projects the build runs
+(named in PROJECT CONTEXT); a project missing from it is never run.
 
 **Reaching the code under test — reflection only as the last resort.** Test the code the way
 production code uses it:

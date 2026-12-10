@@ -5,7 +5,8 @@ as a multi-module Maven/Tycho project consisting of ~40+ OSGi plugin bundles.
 
 ## SDD variant
 
-This repo uses the **sdd-java-eclipse** shared skill (Java / Eclipse-OSGi pipeline).
+This repo uses the **sdd-java-eclipse-next** shared skill: the Java / Eclipse-OSGi pipeline with the
+current Java test rules (its Java tests have been converted to them).
 
 ## Technology stack
 
@@ -76,27 +77,59 @@ If creating a new plugin bundle:
 
 ## Testing
 
-- Each `<plugin>.tests` project (`com.servoy.eclipse.cypress.tests`,
-  `com.servoy.eclipse.ngclient.ui.tests`, `com.servoy.eclipse.ui.tests`, ...) splits its tests by
-  **package**, not by class-name suffix (the Maven surefire includes match every class under
-  the package):
-  - Plain JUnit (pure logic, no OSGi/workspace): package `<base>.plainjunit[.*]`, run with
-    `eclipse-ide_runJUnitTests`.
-  - PDE integration (needs OSGi/workspace/`ServoyModel`/`Display`, or code that transitively
-    needs them, e.g. `Activator.getInstance()`): package `<base>.integrationpde[.*]`, run with
-    `eclipse-pde_runJUnitPluginTests` and `launcherName` =
-    `/com.servoy.eclipse.integration.support/PDEIntegrationTestsBase.launch` (starts a full Servoy
-    Developer; poll with `eclipse-pde_getOperationStatus`). Pass `junitVersion` ("6") if tests
-    aren't found.
-  - Never mix the two kinds in one package; no `@Suite`/`AllXxxTests` classes.
+- Two kinds of test projects per plugin, separated by **project**; in both, a test class
+  is in the package of the class it tests:
+  - **Unit tests** (the default, no OSGi / workspace; those dependencies are mocked): the plugin's
+    fragment `<plugin>.tests` (`Fragment-Host:` that plugin), e.g. `com.servoy.eclipse.designer.tests`
+    holds `com.servoy.eclipse.designer.util.DesignerUtilAllowedChildrenTest`. Run with
+    `eclipse-ide_runJUnitTests` (`projectName` + `packageName`/`className`, the production package).
+    Fragments: `com.servoy.eclipse.{core,model,model.exporter.mobile,ui,ui.tweaks,designer,designer.rfb,designer.wpm,ngclient,ngclient.ui,cypress,jsunit}.tests`, `j2db_documentation.tests`.
+  - **Integration tests** (a complete flow or the bindings between components, full Servoy Developer
+    workbench, public API only): the plugin's project `<plugin>.integration.tests`, in
+    `<package of the class under test>.integration`. Run with `eclipse-pde_runJUnitPluginTests` and
+    `launcherName` = `/com.servoy.eclipse.integration.support/PDEIntegrationTestsBase.launch`
+    (starts a full Servoy Developer; poll with `eclipse-pde_getOperationStatus`). Pass `junitVersion`
+    ("6") if tests aren't found. Projects: `com.servoy.eclipse.{core,model,ui,designer,cypress,ngclient.ui}.integration.tests`.
+  - No `plainjunit` / `integrationpde` packages any more; no `@Suite`/`AllXxxTests` classes.
+- Maven (the test configuration is written once in the root `pom.xml`; a test project repeats none of it):
+  - A `.tests` fragment's `pom.xml` only sets `<test.host>` (its host plugin) and names
+    `maven-surefire-plugin`; the parent's `pluginManagement` does the rest (execution `unit-tests`,
+    `**/*.java` — JUnit finds the tests by their annotations —, `-ea`, JaCoCo, the host's
+    `target/classes` instead of its signed jar). Copy `com.servoy.eclipse.designer.rfb.tests/pom.xml`.
+    The unit tests run in every build: `mvn clean verify -pl <project> -am`.
+  - A `.integration.tests` project's `pom.xml` only has an `integration` profile that sets
+    `servoy.pde.tests.skip` to false (and adds `com.servoy.eclipse.extension.compatibility` to the
+    test runtime); the workbench run, the Servoy install and the JaCoCo agent are configured in the
+    parent. Copy `com.servoy.eclipse.core.integration.tests/pom.xml`. Run: `mvn verify -Pintegration -pl <project> -am`
+    (on macOS the Maven run fails at SWT startup, `Invalid thread access`: run them from Eclipse
+    with the launcher above).
+  - The integration projects the build runs are listed in the root `pom.xml`, property
+    `integration.test.projects`; the Jenkinsfile stage "Integration Tests" reads it for
+    `-pl ... -am` and fails when a `*.integration.tests` project of the repo is missing from it.
+    A new integration project goes in the modules of the `plugins` profile AND in that list.
+- Shared test helpers (no test annotations): a helper used in several packages of a fragment lives in
+  `<plugin>.tests.utils` (e.g. `DesignerTestSolution`, `RfbTestSolution`, model.tests'
+  `RepositoryFixture`, `TestPersists`); a helper that needs package-private members of another
+  package of the host is a `XxxTestAccess` class in that package (`ModelTestAccess` in
+  `com.servoy.eclipse.model`, `WpmTestAccess`). `com.servoy.eclipse.model.exporter.mobile.tests`
+  uses model.tests' helpers: model.tests exports `com.servoy.eclipse.model.tests.utils`, mobile.tests
+  imports it (a fragment cannot be `Require-Bundle`d), and its `pom.xml` also replaces the signed jars
+  of `com.servoy.eclipse.model` and `com.servoy.eclipse.model.tests` by their `target/classes`.
+- Persistence objects (`Solution`, `Form`, `LayoutContainer`, `Relation`, …) in a unit test: never
+  `new` and never their constructors by reflection. Use the fragment's in-memory solution helper
+  (`CoreTestSolution` in core.tests, `DesignerTestSolution` in designer.tests, `RfbTestSolution` in
+  designer.rfb.tests; model.tests: `RepositoryFixture` / `TestPersists`): `newSolution(name)`, then
+  `solution.createNewForm(new ScriptNameValidator(), null, name, null, false, new Dimension(300, 200))`,
+  `form.createNewLayoutContainer()`, `createNewCSSPositionLayoutContainer()`,
+  `solution.createNewRelation(validator, name, null, null, IQueryConstants.INNER_JOIN)`. The objects
+  are real children of their parent. The validator rejects Servoy and JavaScript keywords as names
+  (e.g. `currentForm`): use plain names such as `base`, `sub`, `f1`.
 - Mockito 5 is in the target platform. A test bundle that uses it imports `org.mockito` (and
   `org.mockito.stubbing`) in its MANIFEST.MF; add the import if it is missing. Mockito 5 uses the inline mock maker by default,
   so `mockStatic` / `mockConstruction` (static classes, `final` classes, objects created with
   `new`) need no extra setup.
-- Maven: default build runs only `**/plainjunit/**/*.java`; `-Pintegration` runs
-  `**/integrationpde/**/*.java` in a full workbench (Jenkinsfile "Integration Tests" stage).
-- Integration test classes must delete the workspace projects they use in `@BeforeAll`/
-  `@BeforeClass` — the workspace is reused between runs for node/cypress caches.
+- Integration test classes must delete the workspace projects they use in `@BeforeAll`
+  — the workspace is reused between runs for node/cypress caches.
 - Shared PDE test infrastructure (`TestUtilitiesClass` — `pumpEventsUntil`,
   `waitForWorkspaceBuildJobs`, `waitForAppServer`; `ServoyRunnerTestBase`, `DialogGuardRule`,
   `RunOnDisplayThreadExtension`) lives in `com.servoy.eclipse.integration.support` (a plain

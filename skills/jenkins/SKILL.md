@@ -87,7 +87,7 @@ $xml = (Invoke-WebRequest -Uri "$base/artifact/com.servoy.eclipse.model/target/s
 
 What the builds archive (the artifact path is the workspace-relative path, hence `<module>/target/...`):
 - **servoy-eclipse** (`<line>/servoy-eclipse`): `<bundle>/target/site/jacoco/jacoco.xml`, one per
-  production bundle (Java, plainjunit + integrationpde merged), plus the Angular Vitest
+  production bundle (Java, unit + integration tests merged), plus the Angular Vitest
   `com.servoy.eclipse.ngclient.ui/target/coverage/combined/cobertura-coverage.xml`,
   `com.servoy.eclipse.designer.rfb/target/coverage/combined/cobertura-coverage.xml`,
   `com.servoy.eclipse.designer.wpm/target/coverage/cobertura-coverage.xml`.
