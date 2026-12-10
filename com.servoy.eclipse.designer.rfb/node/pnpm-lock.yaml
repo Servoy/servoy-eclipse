@@ -1487,15 +1487,15 @@ packages:
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
 
   '@servoy/designer@file:../../com.servoy.eclipse.ngclient.ui/node/dist-designer/servoy-designer.tgz':
-    resolution: {integrity: sha512-UTe0F2fSgsHUFQlH+vNX5rCyXt/kWSDo6KoY9/ZHq7okHIziWCl9xU/OQnfmfae+qtYJmLf1u4JuhBaSou8yeg==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-designer/servoy-designer.tgz}
+    resolution: {integrity: sha512-N2N0A3uFj4pldXUA6kyYCUCOaRf8pCAy/lVXviyFG25vlfOUwg4/pd8bIJQrgBEKxLGCIzwnzSz/YPy2HfLlnQ==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-designer/servoy-designer.tgz}
     version: 2026.9.1
 
   '@servoy/public@file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz':
-    resolution: {integrity: sha512-4tqUso7sosWm6eoI/hLIa5LebXsY5xSbBTHV2Ty43BtPoUV2PjN1qNa89Hyem6xUGNr/C8h1s6IUsObgfctXWw==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz}
+    resolution: {integrity: sha512-cx93UwxO/C6wwNdhLexsf7OlcFu+QREdrTKr+vjNNiSG2rzjaG485LFD13Uu6sX5R90PD5ehMeGvIyC3xpYhzA==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz}
     version: 2026.9.5
 
   '@servoy/sablo@file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz':
-    resolution: {integrity: sha512-vy9yksN18gInBNN9S4Ix6Hs5a9iUghO29KV4N5DmBAdI4HuYmMunw68mh3J25PwT/iyzN5ygcPF4hmim3yVekw==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz}
+    resolution: {integrity: sha512-HK75a9SVE3AVVodwu5upuy6icYHmWpMQIQGRwZGxVE2ezOceIOu6cVIT50geGBP64m6CD9xdW5pEDTkyToWIuQ==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz}
     version: 2026.9.1
 
   '@standard-schema/spec@1.1.0':
