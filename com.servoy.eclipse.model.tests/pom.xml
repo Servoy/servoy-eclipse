@@ -11,75 +11,19 @@
 		<version>2027.3.0-SNAPSHOT</version>
 	</parent>
 	<artifactId>com.servoy.eclipse.model.tests</artifactId>
+	<!-- The unit tests of com.servoy.eclipse.model: a fragment of it, each test in the package of the class it tests (SVY-21819). -->
 	<packaging>eclipse-test-plugin</packaging>
+	<properties>
+		<!-- the plugin these unit tests belong to: the test run is configured once in the parent pom (maven-surefire-plugin) -->
+		<test.host>com.servoy.eclipse.model</test.host>
+	</properties>
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
-			<!-- the unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>${surefire-plugin-version}</version>
-				<dependencies>
-					<dependency>
-						<groupId>org.apache.maven.surefire</groupId>
-						<artifactId>surefire-junit-platform</artifactId>
-						<version>${surefire-plugin-version}</version>
-					</dependency>
-				</dependencies>
-				<executions>
-					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
-					<execution>
-						<id>unit-tests</id>
-						<phase>test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-					</execution>
-				</executions>
-				<configuration>
-					<!-- @{jacocoArgLine} is set by jacoco:prepare-agent (parent pom); it instruments
-					     the classes under test as this JVM loads them and writes target/jacoco.exec.
-					     Late @{...} evaluation is required: a ${jacocoArgLine} reference is resolved when the
-					     pom is loaded, before prepare-agent runs, so the fork got the empty default and no
-					     jacoco.exec was ever written. -->
-					<argLine>@{jacocoArgLine}</argLine>
-					<includes>
-						<include>**/*.java</include>
-					</includes>
-					<!-- Test against the host bundle's compiled CLASSES, not its packaged jar (same as
-					     Servoy-Copilot opencode.tests). The parent pom signs every module's jar
-					     (maven-jarsigner-plugin), and the tests live in the host's own packages (this is a
-					     fragment) to use package-private members without reflection. An unsigned test class
-					     in a package whose other classes come from the signed jar is refused by the JVM
-					     ("signer information does not match"), and JaCoCo would not see the host's classes
-					     as the ones it reports on. The host is built before this module in the reactor, so
-					     target/classes exists. -->
-					<!-- Tycho adds the host as com.servoy:... in a reactor build and as p2.eclipse.plugin:... (resolved from the target
-					     platform / local repo) when this module is built on its own: exclude both. -->
-					<classpathDependencyExcludes>
-						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.model</classpathDependencyExclude>
-						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.model</classpathDependencyExclude>
-					</classpathDependencyExcludes>
-					<additionalClasspathElements>
-						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.model/target/classes</additionalClasspathElement>
-					</additionalClasspathElements>
-				</configuration>
-			</plugin>
-			<!-- tycho-surefire always starts an OSGi runtime; the PDE integration tests live in com.servoy.eclipse.model.integration.tests -->
-			<plugin>
-				<groupId>org.eclipse.tycho</groupId>
-				<artifactId>tycho-surefire-plugin</artifactId>
-				<version>${tycho.version}</version>
-				<configuration>
-					<skip>true</skip>
-                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
-                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
-                         automatic framework detection would otherwise pick the junit4 provider
-                         and report "No tests found" for these pure-Jupiter tests. -->
-                    <providerHint>junit6</providerHint>
-				</configuration>
 			</plugin>
 		</plugins>
 	</build>

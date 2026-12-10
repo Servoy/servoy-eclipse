@@ -205,8 +205,24 @@ pipeline {
                         configFile(fileId: 'maven_toolchain', variable: 'TOOLCHAIN')
                     ]) {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                            // The integration test projects are listed in the root pom.xml (property integration.test.projects).
+                            // A <plugin>.integration.tests project of the repository (tracked by git: a stale directory left in
+                            // the workspace does not count) that is missing from that list fails the stage, so it cannot stay unrun.
                             // -fae: a failing .tests project must not SKIP the remaining ones
-                            sh 'mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl com.servoy.eclipse.ui.integration.tests,com.servoy.eclipse.core.integration.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests,com.servoy.eclipse.designer.integration.tests -am $SERVOY_INSTALL_TARBALL_FOR_APPSERVER_ARG $SERVOY_TEST_HTTP_PORT_ARG $SERVOY_TEST_SHUTDOWN_PORT_ARG'
+                            sh '''
+                                set -e
+                                PROJECTS=$(mvn -B -q -N -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" help:evaluate -Dexpression=integration.test.projects -DforceStdout)
+                                echo "Integration test projects: $PROJECTS"
+                                MISSING=""
+                                for p in $(git ls-files '*.integration.tests/pom.xml' | cut -d/ -f1); do
+                                    case ",$PROJECTS," in *",$p,"*) ;; *) MISSING="$MISSING $p" ;; esac
+                                done
+                                if [ -n "$MISSING" ]; then
+                                    echo "ERROR: not listed in integration.test.projects of the root pom.xml:$MISSING"
+                                    exit 1
+                                fi
+                                mvn -B -fae -s "$MAVEN_SETTINGS" -t "$TOOLCHAIN" verify -Pintegration -pl "$PROJECTS" -am $SERVOY_INSTALL_TARBALL_FOR_APPSERVER_ARG $SERVOY_TEST_HTTP_PORT_ARG $SERVOY_TEST_SHUTDOWN_PORT_ARG
+                            '''
                         }
                     }
                 }

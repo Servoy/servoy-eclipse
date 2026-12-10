@@ -28,6 +28,27 @@
 		     integration tests does not clash with other Servoy/tomcat processes on the build agent (each repo uses its own set) -->
 		<servoy.test.http.port>14080</servoy.test.http.port>
 		<servoy.test.shutdown.port>14006</servoy.test.shutdown.port>
+		<!-- The integration test projects (<plugin>.integration.tests) run by the Jenkinsfile stage "Integration Tests":
+		         mvn verify -Pintegration -pl <this list> -am
+		     A new integration project is added here (and to the modules of the plugins profile); the Jenkinsfile fails the
+		     stage when a <plugin>.integration.tests project of the repository is missing from this list. -->
+		<integration.test.projects>com.servoy.eclipse.ui.integration.tests,com.servoy.eclipse.core.integration.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests,com.servoy.eclipse.designer.integration.tests</integration.test.projects>
+		<!-- The tycho-surefire (OSGi / workbench) run of an eclipse-test-plugin, and the preparation it needs (Servoy install,
+		     JaCoCo agent): skipped, except in a .integration.tests project built with -Pintegration (its integration profile sets
+		     it to false). -->
+		<servoy.pde.tests.skip>true</servoy.pde.tests.skip>
+		<!-- the Servoy application server the integration tests start, extracted by prepare-servoy-install (below) -->
+		<servoy_install>${project.basedir}/testresources/servoy_lts_extracted</servoy_install>
+		<!-- tycho/jacoco double indirection: holds the literal ${tycho.testArgLine}, expanded only when the tycho-surefire argLine
+		     dereferences ${additionalTestArgLine}, after jacoco-prepare-agent-it (below) has set tycho.testArgLine. A direct
+		     reference would be resolved too early and stay empty. -->
+		<additionalTestArgLine>${tycho.testArgLine}</additionalTestArgLine>
+		<!-- SWT fragments removed from the flat classpath of the unit tests; the .tests projects that need SWT set them per OS
+		     (see their swt-* profiles), the others exclude nothing -->
+		<swt.exclude.1>none:none</swt.exclude.1>
+		<swt.exclude.2>none:none</swt.exclude.2>
+		<swt.exclude.3>none:none</swt.exclude.3>
+		<swt.exclude.4>none:none</swt.exclude.4>
 <!--        <chromium>https://dl.equoplatform.com/chromium-swt-ee/servoy/p2/swt/80.0.15/repository/</chromium>
         <chromium.cef>https://dl.equoplatform.com/chromium-swt-ee/servoy/p2/cef/80.0.11/repository/</chromium.cef>
 -->
@@ -90,6 +111,21 @@
 				<artifactId>tycho-surefire-plugin</artifactId>
 				<version>${tycho.version}</version>
 				<configuration>
+					<skip>${servoy.pde.tests.skip}</skip>
+					<!-- Force the JUnit Platform (junit6) provider: the Eclipse target platform always contributes org.junit
+					     (JUnit 4), so the automatic detection would pick the junit4 provider and report "No tests found". -->
+					<providerHint>junit6</providerHint>
+					<!-- the integration tests: every class of the project is handed to JUnit, which finds the tests by their @Test
+					     annotations, in a full Servoy Developer workbench -->
+					<includes>
+						<include>**/*.java</include>
+					</includes>
+					<useUIHarness>true</useUIHarness>
+					<useUIThread>false</useUIThread>
+					<product>com.servoy.eclipse.core.ide</product>
+					<application>org.eclipse.ui.ide.workbench</application>
+					<argLine>${additionalTestArgLine} -Xms256m -Xmx2048m -ea --add-exports=java.base/sun.security.x509=ALL-UNNAMED -Dorg.osgi.framework.system.packages.extra=sun.security.x509 -Dservoy.cloud.skipCheckout=true -Dservoy.application_server.dir=${servoy_install}/application_server -Dproperty-file=${project.basedir}/../com.servoy.eclipse.integration.support/testresources/servoy.properties -Dchromium.integration.eclipse.disable=true -Dorg.eclipse.ui.testing=true</argLine>
+					<deleteOsgiDataDirectory>false</deleteOsgiDataDirectory>
 					<statelessTestsetReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
 						<usePhrasedFileName>false</usePhrasedFileName>
 						<usePhrasedTestSuiteClassName>false</usePhrasedTestSuiteClassName>
@@ -97,6 +133,98 @@
 						<usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
 					</statelessTestsetReporter>
 				</configuration>
+			</plugin>
+			<!-- The preparation of the integration tests, skipped like them outside a .integration.tests project built with -Pintegration -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.1.0</version>
+				<executions>
+					<execution>
+						<id>create-artifacts-xml</id>
+						<phase>pre-integration-test</phase>
+						<goals><goal>run</goal></goals>
+						<configuration>
+							<skip>${servoy.pde.tests.skip}</skip>
+							<target>
+								<mkdir dir="${project.build.directory}/work"/>
+								<touch file="${project.build.directory}/work/artifacts.xml"/>
+							</target>
+						</configuration>
+					</execution>
+					<execution>
+						<id>prepare-servoy-install</id>
+						<phase>generate-test-resources</phase>
+						<goals><goal>run</goal></goals>
+						<configuration>
+							<skip>${servoy.pde.tests.skip}</skip>
+							<target xmlns:if="ant:if" xmlns:unless="ant:unless">
+								<property name="tarball" value="${servoy.install.tarball.for.appserver}"/>
+								<property name="extract_dir" value="${project.basedir}/testresources/servoy_lts_extracted"/>
+								<property name="timestamp_file" value="${project.basedir}/testresources/servoy_lts_extracted.timestamp"/>
+
+								<!-- Only act if the tarball exists (i.e. we are on Jenkins) -->
+								<available file="${tarball}" property="tarball_exists"/>
+
+								<!-- Check if the timestamp file is at least as new as the tarball -->
+								<uptodate property="extraction_current"
+									srcfile="${tarball}" targetfile="${timestamp_file}"
+									if:set="tarball_exists"/>
+
+								<!-- If tarball exists but extraction is stale/missing: re-extract -->
+								<sequential if:set="tarball_exists" unless:set="extraction_current">
+									<delete dir="${extract_dir}" quiet="true"/>
+									<delete file="${timestamp_file}" quiet="true"/>
+									<mkdir dir="${extract_dir}"/>
+									<untar src="${tarball}" dest="${extract_dir}" compression="gzip">
+										<patternset>
+											<include name="application_server/**"/>
+											<exclude name="application_server/postgres_db/**"/>
+										</patternset>
+									</untar>
+									<!-- Stamp timestamp_file with tarball's own mtime -->
+									<exec executable="touch">
+										<arg value="-r"/>
+										<arg value="${tarball}"/>
+										<arg value="${timestamp_file}"/>
+									</exec>
+								</sequential>
+
+								<!-- Use non-default tomcat ports so the developer started by the tests does not clash with
+								     another Servoy/tomcat already bound to 8080/8006 on the Jenkins agent.
+								     Only done when the tarball is present (Jenkins), and then mandatory: the build fails if the
+								     ports cannot be changed. Applied on every run, also when the extraction is up-to-date. -->
+								<property name="server_xml" value="${extract_dir}/application_server/server/conf/server.xml"/>
+								<available file="${server_xml}" property="server_xml_exists"/>
+								<fail message="Cannot set the tomcat test ports: ${server_xml} does not exist"
+									if:set="tarball_exists" unless:set="server_xml_exists"/>
+								<sequential if:set="tarball_exists">
+									<replaceregexp file="${server_xml}"
+										match="(?&lt;=&lt;Connector\s{1,10}port=&quot;)\d+(?=&quot;\s+protocol=&quot;HTTP/1\.1&quot;)"
+										replace="${servoy.test.http.port}"/>
+									<replaceregexp file="${server_xml}"
+										match="(?&lt;=&lt;Server\s{1,10}port=&quot;)\d+(?=&quot;)"
+										replace="${servoy.test.shutdown.port}"/>
+									<loadfile property="server_xml_content" srcFile="${server_xml}"/>
+									<fail message="Failed to set the tomcat http port to ${servoy.test.http.port} in ${server_xml}">
+										<condition>
+											<not>
+												<matches string="${server_xml_content}" pattern="(?s).*&lt;Connector\s+port=&quot;${servoy.test.http.port}&quot;\s+protocol=&quot;HTTP/1\.1&quot;.*"/>
+											</not>
+										</condition>
+									</fail>
+									<fail message="Failed to set the tomcat shutdown port to ${servoy.test.shutdown.port} in ${server_xml}">
+										<condition>
+											<not>
+												<matches string="${server_xml_content}" pattern="(?s).*&lt;Server\s+port=&quot;${servoy.test.shutdown.port}&quot;.*"/>
+											</not>
+										</condition>
+									</fail>
+								</sequential>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -132,8 +260,8 @@
 			     prepare-agent sets the jacocoArgLine property (the -javaagent that instruments classes
 			     as the test JVM loads them); each .tests module's plain-surefire execution injects it
 			     as @{jacocoArgLine} (late evaluation, a ${...} reference would freeze the empty default)
-			     and writes target/jacoco.exec. The integrationpde PDE tests get their own agent in each
-			     .tests integration profile (target/jacoco-it.exec).
+			     and writes target/jacoco.exec. The integration tests get their own agent (jacoco-prepare-agent-it
+			     below, target/jacoco-it.exec).
 			     The report is NOT generated here: the classes exercised by a .tests module belong to
 			     the production bundles, and the report goal only analyzes the current module's own
 			     classes. See the coverage-report profile below, run after the integration tests. -->
@@ -153,11 +281,75 @@
 							<propertyName>jacocoArgLine</propertyName>
 						</configuration>
 					</execution>
+					<!-- the agent of the integration tests: for an eclipse-test-plugin prepare-agent sets tycho.testArgLine by default
+					     (read through additionalTestArgLine); only the destFile is redirected. Flushed on the workbench JVM's clean
+					     shutdown. -->
+					<execution>
+						<id>jacoco-prepare-agent-it</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+						<configuration>
+							<skip>${servoy.pde.tests.skip}</skip>
+							<destFile>${project.build.directory}/jacoco-it.exec</destFile>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 		</plugins>
 		<pluginManagement>
 			<plugins>
+				<!-- The unit tests of a .tests project (a fragment of the plugin it tests, each test in the package of the class it
+				     tests). A .tests project only sets the property test.host to its host plugin and names this plugin; nothing else.
+				     They run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime, in every build. -->
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-surefire-plugin</artifactId>
+					<version>${surefire-plugin-version}</version>
+					<dependencies>
+						<dependency>
+							<groupId>org.apache.maven.surefire</groupId>
+							<artifactId>surefire-junit-platform</artifactId>
+							<version>${surefire-plugin-version}</version>
+						</dependency>
+					</dependencies>
+					<executions>
+						<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
+						<execution>
+							<id>unit-tests</id>
+							<phase>test</phase>
+							<goals>
+								<goal>test</goal>
+							</goals>
+						</execution>
+					</executions>
+					<configuration>
+						<!-- @{jacocoArgLine}: the JaCoCo agent set by jacoco:prepare-agent (above), late-evaluated: a ${jacocoArgLine}
+						     reference is resolved when the pom is loaded, before prepare-agent runs, and would stay empty -->
+						<argLine>@{jacocoArgLine} -ea</argLine>
+						<!-- every class of the module is handed to JUnit, which finds the tests by their @Test annotations, not by
+						     the name of the class -->
+						<includes>
+							<include>**/*.java</include>
+						</includes>
+						<!-- Test against the host plugin's compiled classes, not its signed jar: a test class in a production package
+						     is unsigned, and the JVM refuses to mix it with the signed classes of that package ("signer information
+						     does not match"). Tycho adds the host as com.servoy:... in a reactor build and as p2.eclipse.plugin:...
+						     when the project is built on its own: exclude both. The swt.exclude.N keep only the SWT fragment of the
+						     OS the build runs on, for the projects that set them. -->
+						<classpathDependencyExcludes>
+							<classpathDependencyExclude>com.servoy:${test.host}</classpathDependencyExclude>
+							<classpathDependencyExclude>p2.eclipse.plugin:${test.host}</classpathDependencyExclude>
+							<classpathDependencyExclude>${swt.exclude.1}</classpathDependencyExclude>
+							<classpathDependencyExclude>${swt.exclude.2}</classpathDependencyExclude>
+							<classpathDependencyExclude>${swt.exclude.3}</classpathDependencyExclude>
+							<classpathDependencyExclude>${swt.exclude.4}</classpathDependencyExclude>
+						</classpathDependencyExcludes>
+						<additionalClasspathElements>
+							<additionalClasspathElement>${project.basedir}/../${test.host}/target/classes</additionalClasspathElement>
+						</additionalClasspathElements>
+					</configuration>
+				</plugin>
 				<!--This plugin's configuration is used to store Eclipse m2e settings only. It has no influence on the Maven build itself.-->
 				<plugin>
 					<groupId>org.eclipse.m2e</groupId>
@@ -258,8 +450,8 @@
 	</build>
 
 	<profiles>
-		<!-- JaCoCo report step, run after a build that executed the plainjunit tests (target/jacoco.exec in
-		     each .tests module) and optionally the -Pintegration PDE tests (target/jacoco-it.exec):
+		<!-- JaCoCo report step, run after a build that executed the unit tests (target/jacoco.exec in
+		     each .tests module) and optionally the -Pintegration tests (target/jacoco-it.exec):
 		       mvn -Pplugins,coverage-report org.jacoco:jacoco-maven-plugin:merge org.jacoco:jacoco-maven-plugin:report \
 		           -pl '!org.eclipse.jface,!<every *.tests module>'
 		     (-Pplugins is required: activating any profile of this pom deactivates the activeByDefault one.)

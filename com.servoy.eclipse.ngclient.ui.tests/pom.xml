@@ -11,87 +11,23 @@
 		<version>2027.3.0-SNAPSHOT</version>
 	</parent>
 	<artifactId>com.servoy.eclipse.ngclient.ui.tests</artifactId>
+	<!-- The unit tests of com.servoy.eclipse.ngclient.ui: a fragment of it, each test in the package of the class it tests (SVY-21819). -->
 	<packaging>eclipse-test-plugin</packaging>
 	<properties>
-		<!-- fallback for an OS that matches none of the swt-* profiles below: excludes nothing -->
-		<swt.exclude.1>none:none</swt.exclude.1>
-		<swt.exclude.2>none:none</swt.exclude.2>
-		<swt.exclude.3>none:none</swt.exclude.3>
-		<swt.exclude.4>none:none</swt.exclude.4>
+		<!-- the plugin these unit tests belong to: the test run is configured once in the parent pom (maven-surefire-plugin) -->
+		<test.host>com.servoy.eclipse.ngclient.ui</test.host>
 	</properties>
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
-			<!-- Unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime: every test of the
-			     module (found by its @Test annotations), in the package of the class it tests (SVY-21819). -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>${surefire-plugin-version}</version>
-				<dependencies>
-					<dependency>
-						<groupId>org.apache.maven.surefire</groupId>
-						<artifactId>surefire-junit-platform</artifactId>
-						<version>${surefire-plugin-version}</version>
-					</dependency>
-				</dependencies>
-				<executions>
-					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
-					<execution>
-						<id>unit-tests</id>
-						<phase>test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-					</execution>
-				</executions>
-				<configuration>
-					<!-- @{jacocoArgLine} is set by jacoco:prepare-agent (parent pom); it instruments
-					     the classes under test as this JVM loads them and writes target/jacoco.exec.
-					     Late @{...} evaluation is required: a ${jacocoArgLine} reference is resolved when the
-					     pom is loaded, before prepare-agent runs, so the fork got the empty default and no
-					     jacoco.exec was ever written. -->
-					<argLine>@{jacocoArgLine} -ea</argLine>
-					<!-- every class of the module is handed to JUnit, which finds the tests by their @Test annotations, not by the name of the class -->
-					<includes>
-						<include>**/*.java</include>
-					</includes>
-					<!-- Test against the host bundle's compiled classes, not its signed jar: a test class in a production
-					     package is unsigned, and the JVM refuses to mix it with the signed classes of that package
-					     ("signer information does not match"). Tycho adds the host as com.servoy:... in a reactor build and
-					     as p2.eclipse.plugin:... when this module is built on its own: exclude both. -->
-					<classpathDependencyExcludes>
-						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.ngclient.ui</classpathDependencyExclude>
-						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.ngclient.ui</classpathDependencyExclude>
-						<!-- only the SWT fragment of the OS the build runs on (see the swt-* profiles) -->
-						<classpathDependencyExclude>${swt.exclude.1}</classpathDependencyExclude>
-						<classpathDependencyExclude>${swt.exclude.2}</classpathDependencyExclude>
-						<classpathDependencyExclude>${swt.exclude.3}</classpathDependencyExclude>
-						<classpathDependencyExclude>${swt.exclude.4}</classpathDependencyExclude>
-					</classpathDependencyExcludes>
-					<additionalClasspathElements>
-						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.ngclient.ui/target/classes</additionalClasspathElement>
-					</additionalClasspathElements>
-				</configuration>
-			</plugin>
-			<!-- tycho-surefire always starts an OSGi runtime; it is only used by the integration profile -->
-			<plugin>
-				<groupId>org.eclipse.tycho</groupId>
-				<artifactId>tycho-surefire-plugin</artifactId>
-				<version>${tycho.version}</version>
-				<configuration>
-					<skip>true</skip>
-                    <!-- Force the JUnit Platform (junit6) provider. The Eclipse target platform
-                         always contributes org.junit (JUnit 4) to the test runtime, so Tycho's
-                         automatic framework detection would otherwise pick the junit4 provider
-                         and report "No tests found" for these pure-Jupiter tests. -->
-                    <providerHint>junit6</providerHint>
-				</configuration>
 			</plugin>
 		</plugins>
 	</build>
-<profiles>
+	<profiles>
 		<!-- The unit tests run on a flat classpath that Tycho builds from the target platform resolved for ALL environments
 		     (see the root pom), so the SWT fragments of every platform end up on it, win32 first. SWT then loads the win32
 		     Platform class on Linux/mac and calls System.exit (RfbSelectionListenerTest crashed the surefire fork on Jenkins).

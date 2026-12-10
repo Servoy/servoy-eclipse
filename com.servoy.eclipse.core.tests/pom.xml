@@ -10,61 +10,17 @@
 	<artifactId>com.servoy.eclipse.core.tests</artifactId>
 	<!-- The unit tests of com.servoy.eclipse.core: a fragment of it, each test in the package of the class it tests (SVY-21819). -->
 	<packaging>eclipse-test-plugin</packaging>
+	<properties>
+		<!-- the plugin these unit tests belong to: the test run is configured once in the parent pom (maven-surefire-plugin) -->
+		<test.host>com.servoy.eclipse.core</test.host>
+	</properties>
 	<build>
 		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
 		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
 		<plugins>
-			<!-- Unit tests run on a flat classpath (like Eclipse "Run as JUnit"), without an OSGi runtime: every test of the
-			     module (found by its @Test annotations), in the package of the class it tests (SVY-21819). -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>${surefire-plugin-version}</version>
-				<dependencies>
-					<dependency>
-						<groupId>org.apache.maven.surefire</groupId>
-						<artifactId>surefire-junit-platform</artifactId>
-						<version>${surefire-plugin-version}</version>
-					</dependency>
-				</dependencies>
-				<executions>
-					<!-- the eclipse-test-plugin lifecycle only binds tycho-surefire:test, so bind plain surefire explicitly -->
-					<execution>
-						<id>unit-tests</id>
-						<phase>test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-					</execution>
-				</executions>
-				<configuration>
-					<!-- @{jacocoArgLine}: JaCoCo agent set by jacoco:prepare-agent (parent pom), late-evaluated -->
-					<argLine>@{jacocoArgLine} -ea</argLine>
-					<!-- every class of the module is handed to JUnit, which finds the tests by their @Test annotations, not by the name of the class -->
-					<includes>
-						<include>**/*.java</include>
-					</includes>
-					<!-- Test against the host bundle's compiled classes, not its signed jar: a test class in a production
-					     package is unsigned, and the JVM refuses to mix it with the signed classes of that package
-					     ("signer information does not match"). Tycho adds the host as com.servoy:... in a reactor build and
-					     as p2.eclipse.plugin:... when this module is built on its own: exclude both. -->
-					<classpathDependencyExcludes>
-						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.core</classpathDependencyExclude>
-						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.core</classpathDependencyExclude>
-					</classpathDependencyExcludes>
-					<additionalClasspathElements>
-						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.core/target/classes</additionalClasspathElement>
-					</additionalClasspathElements>
-				</configuration>
-			</plugin>
-			<!-- tycho-surefire always starts an OSGi runtime; this module has no integration tests -->
-			<plugin>
-				<groupId>org.eclipse.tycho</groupId>
-				<artifactId>tycho-surefire-plugin</artifactId>
-				<version>${tycho.version}</version>
-				<configuration>
-					<skip>true</skip>
-				</configuration>
 			</plugin>
 		</plugins>
 	</build>
