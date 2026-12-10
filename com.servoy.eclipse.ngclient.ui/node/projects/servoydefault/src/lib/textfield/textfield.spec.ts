@@ -57,7 +57,7 @@ describe('ServoyDefaultTextField', () => {
   });
 
   it('should use start edit directive', () => {
-      textField.triggerEventHandler('focus', null);
+      textField.triggerEventHandler('focus', { target: textField.nativeElement });
       expect(component.servoyApi().startEdit).toHaveBeenCalled();
   });
 
@@ -82,11 +82,11 @@ describe('ServoyDefaultTextField', () => {
       fixture.componentRef.setInput('onFocusGainedMethodID', vi.fn());
       fixture.componentRef.setInput('onFocusLostMethodID', vi.fn());
       component.attachFocusListeners(component.getFocusElement());
-      textField.triggerEventHandler('focus', null);
+      textField.triggerEventHandler('focus', { target: textField.nativeElement });
       expect(component.onFocusGainedMethodID()).toHaveBeenCalled();
       expect(component.onFocusLostMethodID()).toHaveBeenCalledTimes(0);
-      // textField.triggerEventHandler('blur', null);
-      // expect(component.onFocusLostMethodID).toHaveBeenCalledTimes(1);
+      textField.triggerEventHandler('blur', { target: textField.nativeElement });
+      expect(component.onFocusLostMethodID()).toHaveBeenCalledTimes(1);
   });
 
   describe('onModelChange', () => {

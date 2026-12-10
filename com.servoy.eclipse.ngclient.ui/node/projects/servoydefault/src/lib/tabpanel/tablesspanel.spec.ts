@@ -276,8 +276,9 @@ describe('ServoyDefaultTablesspanel borderType (SVY-21792)', () => {
             expect((style as any)['border' + s + 'Style']).toBe('solid');
             expect((style as any)['border' + s + 'Color']).toBe('red');
         });
-        expect(getComputedStyle(outer()).borderTopWidth).toBe('1px');
-        expect(getComputedStyle(outer()).borderLeftWidth).toBe('4px');
+        // the browser snaps computed widths to device pixels (e.g. 1px becomes 0.666667px at 150% display scaling), so compare with a tolerance
+        expect(parseFloat(getComputedStyle(outer()).borderTopWidth)).toBeCloseTo(1, 0);
+        expect(parseFloat(getComputedStyle(outer()).borderLeftWidth)).toBeCloseTo(4, 0);
     });
 
     it('should apply a Line border on all sides', async () => {
