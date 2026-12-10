@@ -906,6 +906,7 @@
 				<module>com.servoy.eclipse.cypress</module>
 				<module>com.servoy.eclipse.integration.support</module>
 				<module>com.servoy.eclipse.core.tests</module>
+				<module>com.servoy.eclipse.cloud.tests</module>
 				<module>com.servoy.eclipse.model.tests</module>
 				<module>com.servoy.eclipse.model.exporter.mobile.tests</module>
 				<module>com.servoy.eclipse.ui.tests</module>

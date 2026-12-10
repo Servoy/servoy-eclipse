@@ -1,0 +1,27 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>com.servoy</groupId>
+		<artifactId>servoy-eclipse</artifactId>
+		<version>2027.3.0-SNAPSHOT</version>
+	</parent>
+	<artifactId>com.servoy.eclipse.cloud.tests</artifactId>
+	<!-- The unit tests of com.servoy.eclipse.cloud: a fragment of it, each test in the package of the class it tests (SVY-21819). -->
+	<packaging>eclipse-test-plugin</packaging>
+	<properties>
+		<!-- the plugin these unit tests belong to: the test run is configured once in the parent pom (maven-surefire-plugin) -->
+		<test.host>com.servoy.eclipse.cloud</test.host>
+	</properties>
+	<build>
+		<!-- Tycho compiles src/test/java (source.. in build.properties) into target/classes; plain surefire looks in target/test-classes by default -->
+		<testOutputDirectory>${project.build.directory}/classes</testOutputDirectory>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+</project>

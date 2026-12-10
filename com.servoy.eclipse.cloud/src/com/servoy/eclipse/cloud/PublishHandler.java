@@ -13,6 +13,7 @@ import org.eclipse.core.resources.IResourceChangeListener;
 import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IPath;
+import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jgit.api.CommitCommand;
@@ -35,8 +36,15 @@ public class PublishHandler extends AbstractHandler implements IResourceChangeLi
     Repository repository = null;
     
     public PublishHandler() {
+    	this(ResourcesPlugin.getWorkspace());
+    }
+
+    /**
+     * A handler for the given workspace (the constructor without arguments uses the workspace of the developer).
+     */
+    PublishHandler(IWorkspace workspace) {
     	try {
-    		workspace = ResourcesPlugin.getWorkspace();
+    		this.workspace = workspace;
     		workspace.addResourceChangeListener(this);
     		IPath workspaceRoot = workspace.getRoot().getLocation();
     		repository = new  RepositoryBuilder().setWorkTree(workspaceRoot.toFile()).build(); 
@@ -54,26 +62,33 @@ public class PublishHandler extends AbstractHandler implements IResourceChangeLi
 			String commitMessage = askForCommitMessage();
         	if (commitMessage != null) {
         		Job.create("Publish to ServoyCloud", (monitor) -> {
-            		try (Git git = new Git(repository);) {
-            			monitor.beginTask("Pull from repository", 100);
-                        git.pull().call(); //pull from remote
-           		        commitChanges(git, commitMessage);
-           		        monitor.subTask(commitMessage);
-           		        git.push().call(); //push to remote   
-           		        isCleanGit.set(isCleanGitRepo());
-            			fireHandlerChanged(new HandlerEvent(this, true, false));
-            			monitor.done(); 
-                    } catch (GitAPIException e) {
-                        ServoyLog.logError(e);
-                    }
+        			publish(commitMessage, monitor);
              	}).schedule();
         	}
 		}
 		return null;
 	}
-   
 
-    private String askForCommitMessage() {
+    /**
+     * Pulls from the remote repository, commits all changes of the workspace with the message and pushes them.
+     */
+    void publish(String commitMessage, IProgressMonitor monitor) {
+    	try (Git git = new Git(repository);) {
+    		monitor.beginTask("Pull from repository", 100);
+    		git.pull().call(); //pull from remote
+    		commitChanges(git, commitMessage);
+    		monitor.subTask(commitMessage);
+    		git.push().call(); //push to remote
+    		isCleanGit.set(isCleanGitRepo());
+    		fireHandlerChanged(new HandlerEvent(this, true, false));
+    		monitor.done();
+    	} catch (GitAPIException e) {
+    		ServoyLog.logError(e);
+    	}
+    }
+
+    /** Asks the user for the commit message of the publish; null when the user cancels. */
+    protected String askForCommitMessage() {
     	InputDialog dialog = new InputDialog(UIUtils.getActiveShell(), "Commit Changes", "Enter a commit message:", "", null);
         int result = dialog.open();
         if (result == InputDialog.OK) {
