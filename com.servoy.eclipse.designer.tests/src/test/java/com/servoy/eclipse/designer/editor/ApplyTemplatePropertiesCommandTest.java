@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.tests.plainjunit.editor;
+package com.servoy.eclipse.designer.editor;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,9 +42,8 @@ import org.mockito.Mockito;
 import com.servoy.eclipse.core.IDeveloperServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.TemplateElementHolder;
-import com.servoy.eclipse.designer.editor.ApplyTemplatePropertiesCommand;
 import com.servoy.eclipse.designer.property.RestorerAdapterFactory;
-import com.servoy.eclipse.designer.tests.plainjunit.utils.DesignerTestSolution;
+import com.servoy.eclipse.designer.tests.utils.DesignerTestSolution;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.ui.property.PersistContext;
