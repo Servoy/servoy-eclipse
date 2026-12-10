@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.rfb.tests.plainjunit.palette;
+package com.servoy.eclipse.designer.rfb.palette;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,9 +35,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.servoy.eclipse.designer.rfb.palette.PaletteCommonsHandler;
-import com.servoy.eclipse.designer.rfb.palette.PaletteFavoritesHandler;
-import com.servoy.eclipse.designer.rfb.palette.PaletteTestAccess;
 import com.servoy.eclipse.ui.preferences.DesignerPreferences;
 
 /**
@@ -88,7 +85,7 @@ class PaletteHandlersTest
 	@DisplayName("the favorites category comes first and holds the favorite components sorted by display name, also from categories")
 	void favorites() throws Exception
 	{
-		PaletteFavoritesHandler handler = PaletteTestAccess.favorites(directory);
+		PaletteFavoritesHandler handler = new PaletteFavoritesHandler(directory);
 		handler.updateFavorite("c-label");
 		handler.updateFavorite("b-button");
 		handler.updateFavorite("x-in-commons");
@@ -109,14 +106,14 @@ class PaletteHandlersTest
 	@DisplayName("choosing a favorite again removes it, and the favorites are read back by a new handler on the same directory")
 	void favoritesToggleAndSurvive() throws Exception
 	{
-		PaletteFavoritesHandler handler = PaletteTestAccess.favorites(directory);
+		PaletteFavoritesHandler handler = new PaletteFavoritesHandler(directory);
 		handler.updateFavorite("a-grid");
 		handler.updateFavorite("c-label");
 		handler.updateFavorite("a-grid");
 		waitForSaving();
 
-		JSONArray afterRestart = PaletteTestAccess.favorites(directory).insertFavoritesCategory(packages());
-		JSONArray fresh = PaletteTestAccess.favorites(new File(directory, "other")).insertFavoritesCategory(packages());
+		JSONArray afterRestart = new PaletteFavoritesHandler(directory).insertFavoritesCategory(packages());
+		JSONArray fresh = new PaletteFavoritesHandler(new File(directory, "other")).insertFavoritesCategory(packages());
 
 		assertAll(() -> assertEquals(List.of("c-label"), names(afterRestart.getJSONObject(0).getJSONArray("components"))),
 			() -> assertEquals(List.of(), names(fresh.getJSONObject(0).getJSONArray("components"))));
@@ -133,7 +130,7 @@ class PaletteHandlersTest
 	@DisplayName("the commonly used category holds the components used most, up to the preferred size, sorted by display name")
 	void commons() throws Exception
 	{
-		PaletteCommonsHandler handler = PaletteTestAccess.commons(directory, size(2));
+		PaletteCommonsHandler handler = new PaletteCommonsHandler(directory, size(2));
 		handler.updateComponentCounter("c-label");
 		handler.updateComponentCounter("b-button");
 		handler.updateComponentCounter("b-button");
@@ -152,15 +149,15 @@ class PaletteHandlersTest
 	@DisplayName("the use counts are read back by a new handler, the most used wins when there is room for one, and size 0 lists nothing")
 	void commonsSurviveAndSize() throws Exception
 	{
-		PaletteCommonsHandler handler = PaletteTestAccess.commons(directory, size(2));
+		PaletteCommonsHandler handler = new PaletteCommonsHandler(directory, size(2));
 		handler.updateComponentCounter("c-label");
 		handler.updateComponentCounter("b-button");
 		handler.updateComponentCounter("b-button");
 		handler.updateComponentCounter("b-button");
 		waitForSaving();
 
-		JSONArray one = PaletteTestAccess.commons(directory, size(1)).insertcommonsCategory(packages());
-		JSONArray none = PaletteTestAccess.commons(directory, size(0)).insertcommonsCategory(packages());
+		JSONArray one = new PaletteCommonsHandler(directory, size(1)).insertcommonsCategory(packages());
+		JSONArray none = new PaletteCommonsHandler(directory, size(0)).insertcommonsCategory(packages());
 
 		assertAll(() -> assertEquals(List.of("b-button"), names(one.getJSONObject(0).getJSONArray("components"))),
 			() -> assertEquals(List.of(), names(none.getJSONObject(0).getJSONArray("components"))));

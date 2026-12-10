@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.rfb.tests.plainjunit.endpoint;
+package com.servoy.eclipse.designer.rfb.endpoint;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -29,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.designer.rfb.endpoint.HeadlessFormTemplateContent;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Solution;

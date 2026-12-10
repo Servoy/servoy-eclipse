@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.rfb.tests.plainjunit.utils;
+package com.servoy.eclipse.designer.rfb.tests.utils;
 
 import java.rmi.RemoteException;
 import java.util.Arrays;

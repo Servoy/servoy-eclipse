@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.rfb.tests.plainjunit.endpoint;
+package com.servoy.eclipse.designer.rfb.endpoint;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,9 +42,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
-import com.servoy.eclipse.designer.rfb.endpoint.EndpointTestAccess;
-import com.servoy.eclipse.designer.rfb.endpoint.FormTemplateHttpEndpoint;
-import com.servoy.eclipse.designer.rfb.endpoint.HeadlessFormTemplateContent;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -77,12 +74,25 @@ class FormTemplateHttpEndpointTest
 		when(response.getWriter()).thenReturn(new PrintWriter(written, true));
 	}
 
+	/** an endpoint that takes its content from the given object and its index.html from the test */
+	private FormTemplateHttpEndpoint endpoint()
+	{
+		return new FormTemplateHttpEndpoint(content)
+		{
+			@Override
+			protected File getAngularIndexFile()
+			{
+				return index;
+			}
+		};
+	}
+
 	private void get(String uri, String sampleData, FilterChain chain) throws Exception
 	{
 		HttpServletRequest request = mock(HttpServletRequest.class);
 		when(request.getRequestURI()).thenReturn(uri);
 		when(request.getParameter("sampleData")).thenReturn(sampleData);
-		EndpointTestAccess.formTemplateEndpoint(content, index).doFilter(request, response, chain);
+		endpoint().doFilter(request, response, chain);
 	}
 
 	@Test

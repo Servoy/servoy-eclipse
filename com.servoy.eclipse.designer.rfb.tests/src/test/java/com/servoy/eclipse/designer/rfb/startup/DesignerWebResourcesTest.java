@@ -15,7 +15,7 @@
  Software Foundation,Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301
  */
 
-package com.servoy.eclipse.designer.rfb.tests.plainjunit.startup;
+package com.servoy.eclipse.designer.rfb.startup;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -40,10 +40,6 @@ import com.servoy.eclipse.designer.rfb.endpoint.EditorContentEndpoint;
 import com.servoy.eclipse.designer.rfb.endpoint.EditorEndpoint;
 import com.servoy.eclipse.designer.rfb.endpoint.EditorHttpSession;
 import com.servoy.eclipse.designer.rfb.endpoint.FormTemplateHttpEndpoint;
-import com.servoy.eclipse.designer.rfb.startup.DesignerFilter;
-import com.servoy.eclipse.designer.rfb.startup.EditorContentFilter;
-import com.servoy.eclipse.designer.rfb.startup.ResourcesServlet;
-import com.servoy.eclipse.designer.rfb.startup.ServicesProvider;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletOutputStream;
