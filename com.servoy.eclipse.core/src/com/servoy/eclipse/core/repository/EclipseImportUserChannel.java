@@ -92,7 +92,7 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 	{
 		if (allowSQLKeywords == null)
 		{
-			allowSQLKeywords = Boolean.valueOf(UIUtils.askConfirmation(shell, "SQL Keywords",
+			allowSQLKeywords = Boolean.valueOf(askConfirmation("SQL Keywords",
 				"SQL keywords are used in this solution as table or column names.\nDo you want to try and import the solution anyway?\n(This will fail unless supported by the backend database)"));
 		}
 		return allowSQLKeywords.booleanValue() ? OK_ACTION : CANCEL_ACTION;
@@ -108,16 +108,9 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 	{
 		if (groupsAction != OVERWRITE_ACTION && groupsAction != CANCEL_ACTION)
 		{
-			Display.getDefault().syncExec(new Runnable()
-			{
-				public void run()
-				{
-					final MessageDialog dialog = new MessageDialog(shell, "User groups used by imported solution already exist", null,
-						"Do you want to configure security rights on existing groups?\nIf you choose no then no security rights will be imported for existing groups.",
-						MessageDialog.WARNING, new String[] { "Yes", "No" }, 0);
-					retval = dialog.open();
-				}
-			});
+			retval = openMessageDialog("User groups used by imported solution already exist",
+				"Do you want to configure security rights on existing groups?\nIf you choose no then no security rights will be imported for existing groups.",
+				MessageDialog.WARNING, new String[] { "Yes", "No" }, 0);
 			if (retval == Window.OK)
 			{
 
@@ -163,7 +156,7 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 	{
 		if (skipDatabaseViewsUpdate == null)
 		{
-			skipDatabaseViewsUpdate = !Boolean.valueOf(UIUtils.askConfirmation(shell, "Database View Import",
+			skipDatabaseViewsUpdate = !Boolean.valueOf(askConfirmation("Database View Import",
 				"Database View was encountered during import. Servoy cannot create/update database views. Do you want to create/update views as database tables? (Table Info will be imported no matter what you choose)"));
 		}
 		return skipDatabaseViewsUpdate.booleanValue();
@@ -183,18 +176,18 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 
 	public int askImportMetaData()
 	{
-		return UIUtils.askQuestion(shell, "Meta Data", "Do you want to import the meta data contained in the import?") ? OK_ACTION : CANCEL_ACTION;
+		return askQuestion("Meta Data", "Do you want to import the meta data contained in the import?") ? OK_ACTION : CANCEL_ACTION;
 	}
 
 	public int askImportSampleData()
 	{
-		return UIUtils.askQuestion(shell, "Sample Data", "Do you want to import the sample data contained in the import?") ? OK_ACTION : CANCEL_ACTION;
+		return askQuestion("Sample Data", "Do you want to import the sample data contained in the import?") ? OK_ACTION : CANCEL_ACTION;
 	}
 
 	@Override
 	public int askImportDatasources()
 	{
-		return UIUtils.askQuestion(shell, "Datasources", "Do you want to overwrite the DBI files in the workspace with those contained in the import?")
+		return askQuestion("Datasources", "Do you want to overwrite the DBI files in the workspace with those contained in the import?")
 			? OK_ACTION : CANCEL_ACTION;
 	}
 
@@ -214,7 +207,7 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 		Integer action = serverSequenceTypesMap.get(serverName);
 		if (action == null)
 		{
-			action = new Integer(UIUtils.askQuestion(shell, "Sequence Types",
+			action = new Integer(askQuestion("Sequence Types",
 				"The sequence types in the import are different from the sequence types on existing tables for server '" + serverName +
 					"'.\nDo you wish to override the existing sequence types?") ? OK_ACTION : CANCEL_ACTION);
 			serverSequenceTypesMap.put(serverName, action);
@@ -227,7 +220,7 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 		Integer action = serverDefaultValuesMap.get(serverName);
 		if (action == null)
 		{
-			action = new Integer(UIUtils.askQuestion(shell, "Auto Enter",
+			action = new Integer(askQuestion("Auto Enter",
 				"The default values in the import are different from the sequence types on existing tables for server '" + serverName +
 					"'.\nDo you wish to override the existing default values?") ? OK_ACTION : CANCEL_ACTION);
 			serverDefaultValuesMap.put(serverName, action);
@@ -239,6 +232,23 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 	{
 		String objectType = Utils.stringInitCap(RepositoryHelper.getObjectTypeName(objectTypeId));
 
+		lastName = askNewRootObjectName(objectType, name);
+
+		if (lastName != null)
+		{
+			return RENAME_ACTION;
+		}
+		return askConfirmation("No new name specified for " + RepositoryHelper.getObjectTypeName(objectTypeId) + " '" + name + "'.",
+			"Do you wish to skip it and continue the import?") ? SKIP_ACTION : CANCEL_ACTION;
+
+	}
+
+	/**
+	 * Asks the user for a new name of a root object that already exists; null when the user cancels.
+	 */
+	protected String askNewRootObjectName(String objectType, String name)
+	{
+		String[] newName = new String[1];
 		Display.getDefault().syncExec(new Runnable()
 		{
 			public void run()
@@ -253,25 +263,13 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 							return null;
 						}
 					});
-				int res = nameDialog.open();
-				if (res == Window.OK)
+				if (nameDialog.open() == Window.OK)
 				{
-					lastName = nameDialog.getValue();
-				}
-				else
-				{
-					lastName = null;
+					newName[0] = nameDialog.getValue();
 				}
 			}
 		});
-
-		if (lastName != null)
-		{
-			return RENAME_ACTION;
-		}
-		return UIUtils.askConfirmation(shell, "No new name specified for " + RepositoryHelper.getObjectTypeName(objectTypeId) + " '" + name + "'.",
-			"Do you wish to skip it and continue the import?") ? SKIP_ACTION : CANCEL_ACTION;
-
+		return newName[0];
 	}
 
 	public String askServerForImportUserData(String importServerName)
@@ -346,16 +344,9 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 		{
 			return rootObjectsMap.get(name);
 		}
-		Display.getDefault().syncExec(new Runnable()
-		{
-			public void run()
-			{
-				final MessageDialog dialog = new MessageDialog(shell, "Style/Solution '" + name + "' already exists", null,
-					"Style/Solution '" + name + "' exists in the workspace. Do you want to overwrite it or skip its import?", MessageDialog.WARNING,
-					new String[] { "Overwrite", "Skip", "Overwrite all", "Skip all" }, 0);
-				retval = dialog.open();
-			}
-		});
+		retval = openMessageDialog("Style/Solution '" + name + "' already exists",
+			"Style/Solution '" + name + "' exists in the workspace. Do you want to overwrite it or skip its import?", MessageDialog.WARNING,
+			new String[] { "Overwrite", "Skip", "Overwrite all", "Skip all" }, 0);
 		if (retval == 0)
 		{
 			rootObjectsMap.put(name, OVERWRITE_ACTION);
@@ -737,18 +728,9 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 			return allowDataModelChangesForServer.get(serverName).booleanValue() ? OK_ACTION : CANCEL_ACTION;
 		}
 
-		final int[] returnValue = new int[1];
-		Display.getDefault().syncExec(new Runnable()
-		{
-			public void run()
-			{
-				MessageDialog dialog = new MessageDialog(shell, "Allow Database Change for Server: " + serverName, null,
-					"Do you want to change database structure as in import file for server: " + serverName + "?", MessageDialog.QUESTION,
-					new String[] { "Yes for all servers", IDialogConstants.YES_LABEL, IDialogConstants.NO_LABEL, "No for all servers" }, 0);
-				dialog.setBlockOnOpen(true);
-				returnValue[0] = dialog.open();
-			}
-		});
+		final int[] returnValue = new int[] { openMessageDialog("Allow Database Change for Server: " + serverName,
+			"Do you want to change database structure as in import file for server: " + serverName + "?", MessageDialog.QUESTION,
+			new String[] { "Yes for all servers", IDialogConstants.YES_LABEL, IDialogConstants.NO_LABEL, "No for all servers" }, 0) };
 		int action = OK_ACTION;
 		if (returnValue[0] == 0)
 		{
@@ -830,4 +812,23 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 		});
 	}
 
+	/** Asks a yes/no confirmation (OK/Cancel); true for OK. */
+	protected boolean askConfirmation(String title, String message)
+	{
+		return UIUtils.askConfirmation(shell, title, message);
+	}
+
+	/** Asks a yes/no question; true for yes. */
+	protected boolean askQuestion(String title, String message)
+	{
+		return UIUtils.askQuestion(shell, title, message);
+	}
+
+	/** Opens a message dialog with the given buttons in the UI thread and returns the index of the pressed button. */
+	protected int openMessageDialog(String title, String message, int imageType, String[] buttons, int defaultIndex)
+	{
+		int[] pressed = new int[1];
+		Display.getDefault().syncExec(() -> pressed[0] = new MessageDialog(shell, title, null, message, imageType, buttons, defaultIndex).open());
+		return pressed[0];
+	}
 }
