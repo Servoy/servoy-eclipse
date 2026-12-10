@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Point;
 import java.util.List;
 
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Table;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -200,5 +203,73 @@ public class VisualFormEditorSecurityPageIntegrationTest extends AbstractFormEdi
 		runOnDisplayThread(() -> click(button(page, "No rights unless explicitly specified")));
 
 		assertAll(() -> assertFalse(before), () -> assertTrue(form.getImplicitSecurityNoRights()), () -> assertTrue(editor.isDirty()));
+	}
+
+	/**
+	 * Clicks in the cell of the column (1 viewable, 2 accessible) of the row of the elements table, as a user does: the click selects the row, then
+	 * the table viewer starts its cell editor on the mouse down in the cell (only with one selected row), and the check box cell editor flips the
+	 * value at once.
+	 */
+	private void clickCell(int row, int column)
+	{
+		Rectangle bounds = elements().getItem(row).getBounds(column);
+		if (bounds.width == 0 || bounds.height == 0)
+		{
+			throw new AssertionError("the cell " + row + "," + column + " has no size: " + bounds + ", table " + elements().getBounds() + " visible " +
+				elements().isVisible() + ", page " + page.getBounds());
+		}
+		select(elements(), row);
+		Event down = new Event();
+		down.x = bounds.x + bounds.width / 2;
+		down.y = bounds.y + bounds.height / 2;
+		down.button = 1;
+		down.count = 1;
+		elements().notifyListeners(SWT.MouseDown, down);
+		Event up = new Event();
+		up.x = down.x;
+		up.y = down.y;
+		up.button = 1;
+		up.count = 1;
+		elements().notifyListeners(SWT.MouseUp, up);
+	}
+
+	@Test
+	@DisplayName("unchecking viewable of the field in the table also takes its access, makes the editor dirty, and saving writes no rights for it")
+	public void uncheckViewableCell() throws Throwable
+	{
+		runOnDisplayThread(() -> clickCell(1, VisualFormEditorSecurityPage.CI_VIEWABLE));
+		boolean dirty = editor.isDirty();
+		runOnDisplayThread(() -> editor.doSave(null));
+		waitForWorkspaceBuildJobs();
+		Integer access = savedAccessOfTheField();
+
+		assertAll(() -> assertTrue(dirty), () -> assertNotNull(access, "the field should have a saved access"),
+			() -> assertEquals(0, access.intValue(), "neither viewable nor accessible"));
+	}
+
+	@Test
+	@DisplayName("unchecking only accessible of the field keeps it viewable")
+	public void uncheckAccessibleCell() throws Throwable
+	{
+		runOnDisplayThread(() -> clickCell(1, VisualFormEditorSecurityPage.CI_ACCESSABLE));
+		runOnDisplayThread(() -> editor.doSave(null));
+		waitForWorkspaceBuildJobs();
+		Integer access = savedAccessOfTheField();
+
+		assertAll(() -> assertNotNull(access, "the field should have a saved access"), () -> assertEquals(IRepository.VIEWABLE, access.intValue()));
+	}
+
+	@Test
+	@DisplayName("when the form is not viewable the cells of its elements cannot be edited")
+	public void formNotViewableDisablesElements() throws Throwable
+	{
+		runOnDisplayThread(() -> {
+			clickCell(0, VisualFormEditorSecurityPage.CI_VIEWABLE);
+			clickCell(1, VisualFormEditorSecurityPage.CI_ACCESSABLE);
+			editor.doSave(null);
+		});
+		waitForWorkspaceBuildJobs();
+
+		assertEquals(null, savedAccessOfTheField(), "the click on the field cell changed nothing");
 	}
 }
