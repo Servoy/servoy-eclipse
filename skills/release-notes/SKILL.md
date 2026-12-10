@@ -1,29 +1,50 @@
 ---
 name: release-notes
-description: "Use when generating Servoy product release notes across the multi-repo checkout (sablo, server, servoy-client, servoy-eclipse, servoy-extensions): collect commits between two tags, filter to product-relevant cases, review each case's Jira security level (public vs private) with the user, then write the public cases into the GitBook major-release document (release-notes/<major>.md). Triggered by 'release notes', 'generate release notes', 'release notes for 2026.9_RC2', or '/release-notes'."
+description: "Use when generating Servoy product release notes across the multi-repo checkout (sablo, server, servoy-client, servoy-eclipse, servoy-extensions, plus rhino, the DLTK repos and Servoy-Copilot when present): collect commits between two tags, filter to product-relevant cases, review each case's Jira security level (public vs private) with the user, then write the public cases into the GitBook major-release document (release-notes/<major>.md). Triggered by 'release notes', 'generate release notes', 'release notes for 2026.9_RC2', or '/release-notes'."
 ---
 
 # Release Notes — Cross-Repo Generator
 
 You generate the release notes for a Servoy product release. The product is made of **five
-git repositories** checked out side by side under a common parent directory. This skill
-collects everything that changed between the previous release tag and now, across all five,
-filters to the product-relevant cases, reviews each case's public/private status with the
-user, and writes the public cases into the **GitBook** major-release document (one Markdown
-file per major release — **not** into the product repos).
+core git repositories** checked out side by side under a common parent directory, plus a few
+**additional repositories** that ship with the product but are checked out elsewhere (see
+"The repositories"). This skill collects everything that changed between the previous release
+tag and now, across all of them, filters to the product-relevant cases, reviews each case's
+public/private status with the user, and writes the public cases into the **GitBook**
+major-release document (one Markdown file per major release — **not** into the product repos).
 
 **Pipeline:** locate repos (Phase 0) → confirm the tag range (Phase 1) → collect commits and
 filter to relevant cases (Phase 2) → review each case's security level with the user, twice,
 so nothing private is published (Phase 2.5) → dependency notes (Phase 3) → write into the
 GitBook major-release file (Phase 4) → report (Phase 5).
 
-The five repositories:
+## The repositories
+
+No absolute paths are hard-coded in this skill. Two locations matter:
+
+- `ROOT` — the directory that holds the core repos side by side (for a release this is a
+  release checkout such as `<git root>/servoy_release`, for master `<git root>/servoy_master`).
+- `GIT_ROOT` — the parent of `ROOT`, where the standalone checkouts live.
+
+**Core repositories** (always required, directly under `ROOT`, tagged per release):
 
 - `sablo`
 - `server`
 - `servoy-client`
 - `servoy-eclipse`
 - `servoy-extensions`
+
+**Additional repositories** (optional — use each one that is found, skip the rest and say so):
+
+| Repository | Where to look | Tags | Notes |
+| :--- | :--- | :--- | :--- |
+| `rhino` | `ROOT/rhino` | Per release, but not always the same names as the core repos | Sits next to the core repos like they do. |
+| `org.eclipse.dltk.javascript` | `ROOT/` first, then `GIT_ROOT/` | None | DLTK fork. Part of the Developer. |
+| `org.eclipse.dltk.core` | `ROOT/` first, then `GIT_ROOT/` | None | DLTK fork. Part of the Developer. |
+| `Servoy-Copilot` | `GIT_ROOT/Servoy-Copilot` | None | Servoy AI / MCP. A separate product with its own version; its latest version is always built into the Developer and is also shipped in the previous LTS. Not branched per release. |
+
+Component package repos (bootstrap components, extra components, nggrids, ngdesktop, sqwad,
+...) are **not** part of this skill: they report their own release notes.
 
 ## Inputs
 
@@ -37,18 +58,27 @@ The user may give one, both, or neither, optionally in the trigger phrase
 
 ## Phase 0 — Locate the repositories
 
-You may be started from inside one of the five repos (commonly `servoy-eclipse`) rather than
+You may be started from inside one of the core repos (commonly `servoy-eclipse`) rather than
 the parent. Do **not** assume the current directory is the parent.
 
-1. Find the parent that holds the five sibling checkouts. Start from the current repo root
-   (`git rev-parse --show-toplevel`), go up one level, and confirm that the five repository
-   directories exist there as git repos. If the current repo is `servoy-eclipse`, its parent
-   is the natural candidate.
-2. If any of the five are missing from that parent, list what you found and what you expected
-   and **ask the user** for the correct parent directory rather than guessing.
+1. Find the parent that holds the five core sibling checkouts. Start from the current repo root
+   (`git rev-parse --show-toplevel`), go up one level, and confirm that the five core
+   repository directories exist there as git repos. If the current repo is `servoy-eclipse`,
+   its parent is the natural candidate.
+2. If any of the five core repos are missing from that parent, list what you found and what you
+   expected and **ask the user** for the correct parent directory rather than guessing.
 
-Record the absolute parent path as `ROOT`. All `git` calls below run per-repo with
-`git -C "<ROOT>/<repo>"`.
+Record the absolute parent path as `ROOT` and its parent as `GIT_ROOT`. All `git` calls below
+run per-repo with `git -C "<ROOT>/<repo>"`.
+
+3. **Find the additional repositories** from the table in "The repositories": look for each one
+   in the location listed there, and check that it is a git repo (`git -C <path> rev-parse`).
+   Do not fail when one is missing, and never use a repo from a different release checkout.
+   Report what you found (and what you skipped) in one short line, and record the path of each
+   found repo (`REPO_PATH[<repo>]`). Use `REPO_PATH[<repo>]` instead of `<ROOT>/<repo>` below
+   for these. Check the branch of each found repo (`git branch --show-current`) and mention it
+   when it is not what you expect (for example `master` for Servoy-Copilot, `servoy` for the
+   DLTK repos).
 
 ## Phase 1 — Infer the tags, then CONFIRM (always ask)
 
@@ -76,7 +106,8 @@ never run the collection on inferred values silently.
 
    - Header: "Release Range"
    - Question: "Generate release notes for `<NEW_VERSION>`, collecting commits in all five
-     repos from `<PREVIOUS_TAG>` to `HEAD`. Is that right?"
+     core repos from `<PREVIOUS_TAG>` to `HEAD` (plus the additional repos found: <repo> from
+     <tag or date>, ...). Is that right?"
    - Options:
      - "Yes, that's correct (Recommended)"
      - "Different previous tag" — then ask which (offer the tag list you gathered)
@@ -87,17 +118,52 @@ never run the collection on inferred values silently.
    `NEW_VERSION`. If the confirmed `PREVIOUS_TAG` does not exist in a repo (tags can differ
    per repo), say so and ask how to handle that repo (a different tag, or skip it).
 
+4. **Range for the additional repositories.** Repos without tags (DLTK, Servoy-Copilot) cannot
+   use `<PREVIOUS_TAG>..HEAD`. Use the **commit date of `PREVIOUS_TAG` in `servoy-eclipse`**
+   instead:
+
+   ```
+   git -C "<ROOT>/servoy-eclipse" log -1 --format=%cI "<PREVIOUS_TAG>"
+   ```
+
+   and collect with `git log --no-merges --since="<that date>"`. For a repo that does have the
+   tag (`rhino` usually), use the tag range; if the tag name differs, ask. Show the user which
+   range is used per additional repo as part of the confirmation above (add it to the question
+   text), because a date range can include commits that were already shipped in an earlier
+   build.
+
 ## Phase 2 — Collect commits and filter to the relevant cases
 
-For each repo, get the commit list between the confirmed tag and HEAD:
+For each core repo, get the commit list between the confirmed tag and HEAD (use `--no-merges`
+for the case extraction; merge commits only repeat the cases of the branch they merge):
 
 ```
 git -C "<ROOT>/<repo>" log --oneline "<PREVIOUS_TAG>..HEAD"
 ```
 
+For the additional repositories use the range from Phase 1 step 4 (tag range for `rhino`, the
+`--since` date of `PREVIOUS_TAG` for the repos without tags), with `REPO_PATH[<repo>]` as the
+path.
+
 Extract every case reference (`SVY-\d+`, `SVYX-\d+`, `SERVOY-\d+`) and deduplicate across all
-five repos. A commit may carry several cases; keep each. Also keep the non-case commits that
+the repos. A commit may carry several cases; keep each. Also keep the non-case commits that
 are genuinely meaningful for an "Other Changes" summary.
+
+**Servoy-Copilot is different.** It is a separate product and its history is not tied to a
+Servoy release, so a commit in its date range does not mean the case is part of this release.
+Only keep a Servoy-Copilot case when its Jira **fix version** is the version of this release
+(for example `2026.12`). Cases from the other repos are not filtered this way (see the next
+section for the fix version check). Group the Servoy-Copilot cases in the notes under their
+`Servoy AI` component.
+
+**Check the fix version for every case.** A case in the commits that does not have the fix
+version of this release in Jira is either (a) a fix that landed earlier and only got a follow-up
+test or doc commit (do not report it), or (b) a fix made on an older LTS branch and merged
+forward, which **is** in this release (report it, and ask the user whether to add the fix
+version of this release in Jira). Ask the user about every case in group (b); never guess.
+The same check works in reverse: list the cases that **have** this fix version in Jira but no
+commit in the repos above, and ask whether their fix lives in a repo that is not part of this
+skill (a component package, for example) or still has to be pushed.
 
 **Filter out irrelevant cases and commits right away** — these never reach the review list or
 the notes, because they are not user-facing product changes:
@@ -192,9 +258,13 @@ already-restricted ones.
    - A pure **public-API change valid for all client types** (not server-internal) is
      `Runtime`, even if the code lives in a server module.
    - MCP / headless-test / IDE-tooling work is usually `Developer` (or `Developer, Testing`).
+   - Servoy AI / Servoy-Copilot work is `Servoy AI` (often together with `Developer`).
+   - A fix in the DLTK repos (script editor / type inference) is `DLTK`.
    - The valid SVY component list is: API, Developer, DLTK, Documentation, Extensions,
-     Installer, MobileClient, NGClient, NGDesktop, NGMobile, Runtime, Server, SmartClient
-     (retired), Testing, WebClient.
+     Installer, MobileClient, NGClient, NGDesktop, NGMobile, Runtime, Server, Servoy AI,
+     SmartClient (retired), Testing, WebClient. A case that is still tagged `SmartClient`
+     is fine when the work really is about removing that code; do not change it silently.
+     Confirm the exact list with `GET /project/SVY/components`.
 
 3. **Wait for the user**, then **re-query security AND components for every case** (same GET as
    step 1) so the table reflects their edits — do not reuse the first result. If the user said
