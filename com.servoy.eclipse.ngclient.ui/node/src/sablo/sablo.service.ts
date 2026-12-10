@@ -15,6 +15,7 @@ export class SabloService {
   private currentServiceCallTimeouts!: any;
   private readonly log: LoggerService;
   private inLogCall = false;
+  private clientnr: string | null = null;
 
   private expectFormToShowOnClientDeferr!: Deferred<void>;
   private noOfFormsThatAreGoingToShow = 0;
@@ -120,9 +121,13 @@ export class SabloService {
       queryArgs,
       websocketUri,
     };
+    const initialClientnr = this.getClientnr();
+    if (initialClientnr) {
+      this.clientnr = initialClientnr;
+    }
     this.wsSession = this.websocketService.connect(
       wsSessionArgs.context,
-      [this.getClientnr()!, this.getWindowName()!, this.getWindownr()!],
+      [initialClientnr!, this.getWindowName()!, this.getWindownr()!],
       wsSessionArgs.queryArgs,
       wsSessionArgs.websocketUri,
       mobile,
@@ -131,6 +136,7 @@ export class SabloService {
     this.wsSession.onMessageObject((msg: any) => {
       // data got back from the server
       if (msg.clientnr) {
+        this.clientnr = msg.clientnr;
         this.sessionStorage.set('clientnr', msg.clientnr);
       }
       if (msg.windownr) {
@@ -138,7 +144,10 @@ export class SabloService {
       }
       if (msg.clientnr || msg.windownr) {
         // update the arguments on the reconnection websocket.
-        this.websocketService.setConnectionPathArguments([this.getClientnr(), this.getWindowName(), this.getWindownr()]);
+        const currentClientnr = this.getClientnr();
+        if (currentClientnr) {
+          this.websocketService.setConnectionPathArguments([currentClientnr, this.getWindowName(), this.getWindownr()]);
+        }
       }
     });
 
@@ -197,7 +206,15 @@ export class SabloService {
     if (sessionnr) {
       return sessionnr;
     }
-    return this.websocketService.getURLParameter('clientnr');
+    const urlnr = this.websocketService.getURLParameter('clientnr');
+    if (urlnr) {
+      return urlnr;
+    }
+    if (this.clientnr) {
+      this.sessionStorage.set('clientnr', this.clientnr);
+      return this.clientnr;
+    }
+    return urlnr;
   }
 
   public getWindowName() {
