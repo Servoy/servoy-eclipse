@@ -64,7 +64,7 @@ public class PersistMatchingStrategy implements IEditorMatchingStrategy
 			final String fileExtension = fileInput.getFile().getFileExtension();
 			if (fileExtension != null && !fileExtension.equals(SolutionSerializer.JS_FILE_EXTENSION_WITHOUT_DOT))
 			{
-				File projectFile = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace()).getProjectFile(fileInput.getFile().getProject().getName());
+				File projectFile = getProjectFile(fileInput.getFile().getProject().getName());
 				if (projectFile != null)
 				{
 					return findUuidParent(projectFile, fileInput.getFile().getLocation().toFile(), ((PersistEditorInput)editorInput).getUuid()) != null;
@@ -73,6 +73,14 @@ public class PersistMatchingStrategy implements IEditorMatchingStrategy
 		}
 
 		return input.equals(editorInput);
+	}
+
+	/**
+	 * The folder of the workspace project with the given name.
+	 */
+	protected File getProjectFile(String projectName)
+	{
+		return new WorkspaceFileAccess(ResourcesPlugin.getWorkspace()).getProjectFile(projectName);
 	}
 
 	protected File findUuidParent(File projectFile, File file, UUID uuid)

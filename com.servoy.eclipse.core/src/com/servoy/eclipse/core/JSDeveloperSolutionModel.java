@@ -33,6 +33,7 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 
 import com.servoy.eclipse.core.util.RunInWorkspaceJob;
 import com.servoy.eclipse.model.ServoyModelFinder;
@@ -115,122 +116,127 @@ public class JSDeveloperSolutionModel implements IJSDeveloperSolutionModel
 			@Override
 			public void run(IProgressMonitor monitor) throws CoreException
 			{
-				final IFileAccess wfa = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
-				Solution solutionCopy = state.getFlattenedSolution().getSolutionCopy();
-				EclipseRepository eclipseRepository = null;
-				try
-				{
-					List<IPersist> objectsToSave = new ArrayList<IPersist>(solutionCopy.getAllObjectsAsList());
-					if (!state.getFoundSetManager().getInMemDataSourceNames().isEmpty())
-					{
-						ServoyProject servoyProject = ServoyModelFinder.getServoyModel().getServoyProject(state.getSolutionName());
-						MemServer memServer = servoyProject.getMemServer();
-						DataModelManager dataModelManager = ServoyModelFinder.getServoyModel().getDataModelManager();
-						for (String tableName : state.getFoundSetManager().getInMemDataSourceNames())
-						{
-							String dataSourceName = DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON + tableName;
-							ITable table = state.getFoundSetManager().getTable(dataSourceName);
-							if (table == null)
-							{
-								Debug.trace("Cannot save the in memory table '" + tableName + "'.");
-								continue;
-							}
-							ITable memTable = memServer.getTable(tableName);
-							if (memTable == null)
-							{
-								memTable = memServer.createNewTable(ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator(), table,
-									tableName);
-								memServer.syncTableObjWithDB(memTable, false, true);
-							}
-							else if (override && dataModelManager != null)
-							{
-								((MemTable)memTable).setColumns(dataModelManager.serializeTable(table));
-							}
-							else continue;
-
-							objectsToSave.add(servoyProject.getEditingSolution().getOrCreateTableNode(dataSourceName));
-
-						}
-					}
-					Collection<String> solutionModelScopes = solutionCopy.getScopeNames();
-					List<IPersist> clones = new ArrayList<IPersist>();
-					if (solutionModelScopes != null)
-					{
-						// make sure sm solution has all variables and methods
-						Solution mainSolution = state.getFlattenedSolution().getSolution();
-						for (String scopeName : solutionModelScopes)
-						{
-							Iterator<ScriptMethod> it = mainSolution.getScriptMethods(scopeName, false);
-							while (it.hasNext())
-							{
-								ScriptMethod sm = it.next();
-								clones.add(sm.clonePersist(solutionCopy));
-							}
-							Iterator<ScriptVariable> it2 = mainSolution.getScriptVariables(scopeName, false);
-							while (it2.hasNext())
-							{
-								ScriptVariable sv = it2.next();
-								clones.add(sv.clonePersist(solutionCopy));
-							}
-						}
-					}
-					eclipseRepository = (EclipseRepository)ApplicationServerRegistry.get().getDeveloperRepository();
-					List<String> scriptPaths = new ArrayList<String>();
-					for (IPersist persist : objectsToSave)
-					{
-						checkParent(persist);
-						if (persist instanceof IScriptElement && persist.getParent() == solutionCopy)
-						{
-							String path = SolutionSerializer.getScriptPath(persist, false);
-							if (!scriptPaths.contains(path))
-							{
-								scriptPaths.add(path);
-							}
-						}
-						else
-						{
-							SolutionSerializer.writePersist(persist, wfa, ApplicationServerRegistry.get().getDeveloperRepository(), true, false, true);
-						}
-						if (persist instanceof AbstractBase)
-						{
-							((AbstractBase)persist).setParent(solutionCopy);
-						}
-					}
-					for (String scriptPath : scriptPaths)
-					{
-						IFileAccess fileAccess = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
-						String content = SolutionSerializer.generateScriptFile(solutionCopy, scriptPath, eclipseRepository, null);
-						OutputStream fos = null;
-						try
-						{
-							fos = fileAccess.getOutputStream(scriptPath);
-							fos.write(content.getBytes("UTF8"));
-						}
-						catch (IOException e)
-						{
-							ServoyLog.logError(e);
-						}
-						finally
-						{
-							Utils.closeOutputStream(fos);
-						}
-
-					}
-					for (IPersist clone : clones)
-					{
-						solutionCopy.removeChild(clone);
-					}
-				}
-				catch (RepositoryException | SQLException e)
-				{
-					Debug.error(e);
-				}
+				saveSolution(override);
 			}
 		};
-		RunInWorkspaceJob job = new RunInWorkspaceJob("Save solution data", saveJob);
-		job.setRule(ServoyModel.getWorkspace().getRoot());
-		job.setUser(false);
-		job.schedule();
+		schedule(new RunInWorkspaceJob("Save solution data", saveJob));
+	}
+
+	/**
+	 * Writes the solution model copy of the client (and its in memory tables) to the workspace; the body of the job of {@link #save(boolean)}.
+	 */
+	void saveSolution(final boolean override)
+	{
+		final IFileAccess wfa = createFileAccess();
+		Solution solutionCopy = state.getFlattenedSolution().getSolutionCopy();
+		EclipseRepository eclipseRepository = null;
+		try
+		{
+			List<IPersist> objectsToSave = new ArrayList<IPersist>(solutionCopy.getAllObjectsAsList());
+			if (!state.getFoundSetManager().getInMemDataSourceNames().isEmpty())
+			{
+				ServoyProject servoyProject = getServoyModel().getServoyProject(state.getSolutionName());
+				MemServer memServer = servoyProject.getMemServer();
+				DataModelManager dataModelManager = getServoyModel().getDataModelManager();
+				for (String tableName : state.getFoundSetManager().getInMemDataSourceNames())
+				{
+					String dataSourceName = DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON + tableName;
+					ITable table = state.getFoundSetManager().getTable(dataSourceName);
+					if (table == null)
+					{
+						Debug.trace("Cannot save the in memory table '" + tableName + "'.");
+						continue;
+					}
+					ITable memTable = memServer.getTable(tableName);
+					if (memTable == null)
+					{
+						memTable = memServer.createNewTable(ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator(), table,
+							tableName);
+						memServer.syncTableObjWithDB(memTable, false, true);
+					}
+					else if (override && dataModelManager != null)
+					{
+						((MemTable)memTable).setColumns(dataModelManager.serializeTable(table));
+					}
+					else continue;
+
+					objectsToSave.add(servoyProject.getEditingSolution().getOrCreateTableNode(dataSourceName));
+
+				}
+			}
+			Collection<String> solutionModelScopes = solutionCopy.getScopeNames();
+			List<IPersist> clones = new ArrayList<IPersist>();
+			if (solutionModelScopes != null)
+			{
+				// make sure sm solution has all variables and methods
+				Solution mainSolution = state.getFlattenedSolution().getSolution();
+				for (String scopeName : solutionModelScopes)
+				{
+					Iterator<ScriptMethod> it = mainSolution.getScriptMethods(scopeName, false);
+					while (it.hasNext())
+					{
+						ScriptMethod sm = it.next();
+						clones.add(sm.clonePersist(solutionCopy));
+					}
+					Iterator<ScriptVariable> it2 = mainSolution.getScriptVariables(scopeName, false);
+					while (it2.hasNext())
+					{
+						ScriptVariable sv = it2.next();
+						clones.add(sv.clonePersist(solutionCopy));
+					}
+				}
+			}
+			eclipseRepository = (EclipseRepository)ApplicationServerRegistry.get().getDeveloperRepository();
+			List<String> scriptPaths = new ArrayList<String>();
+			for (IPersist persist : objectsToSave)
+			{
+				checkParent(persist);
+				if (persist instanceof IScriptElement && persist.getParent() == solutionCopy)
+				{
+					String path = SolutionSerializer.getScriptPath(persist, false);
+					if (!scriptPaths.contains(path))
+					{
+						scriptPaths.add(path);
+					}
+				}
+				else
+				{
+					SolutionSerializer.writePersist(persist, wfa, ApplicationServerRegistry.get().getDeveloperRepository(), true, false, true);
+				}
+				if (persist instanceof AbstractBase)
+				{
+					((AbstractBase)persist).setParent(solutionCopy);
+				}
+			}
+			for (String scriptPath : scriptPaths)
+			{
+				IFileAccess fileAccess = createFileAccess();
+				String content = SolutionSerializer.generateScriptFile(solutionCopy, scriptPath, eclipseRepository, null);
+				OutputStream fos = null;
+				try
+				{
+					fos = fileAccess.getOutputStream(scriptPath);
+					fos.write(content.getBytes("UTF8"));
+				}
+				catch (IOException e)
+				{
+					ServoyLog.logError(e);
+				}
+				finally
+				{
+					Utils.closeOutputStream(fos);
+				}
+
+			}
+			for (IPersist clone : clones)
+			{
+				solutionCopy.removeChild(clone);
+			}
+		}
+		catch (RepositoryException | SQLException e)
+		{
+			Debug.error(e);
+		}
 	}
 
 	/*
@@ -313,206 +319,239 @@ public class JSDeveloperSolutionModel implements IJSDeveloperSolutionModel
 				@Override
 				public IStatus runInWorkspace(IProgressMonitor monitor) throws CoreException
 				{
-					final IFileAccess wfa = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
-					Solution solutionCopy = null;
-					EclipseRepository eclipseRepository = (EclipseRepository)ApplicationServerRegistry.get().getDeveloperRepository();
-					try
+					return saveObject(obj, objName, solutionName, override, updateDataSet, updateDataSetTypes);
+				}
+			};
+			schedule(saveJob);
+		}
+	}
+
+	/**
+	 * Writes one solution model object (form, value list, relation, media or in memory datasource) to the workspace; the body of the job of
+	 * {@link #save(Object, String)} and {@link #updateInMemDataSource(Object, JSDataSet, Object)}.
+	 */
+	IStatus saveObject(Object obj, String objName, String solutionName, final boolean override, JSDataSet updateDataSet, Object updateDataSetTypes)
+	{
+		final IFileAccess wfa = createFileAccess();
+		Solution solutionCopy = null;
+		EclipseRepository eclipseRepository = (EclipseRepository)ApplicationServerRegistry.get().getDeveloperRepository();
+		try
+		{
+			AbstractBase saveObj = null;
+			if (objName.startsWith(DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON))
+			{
+				ITable table = state.getFoundSetManager().getTable(objName);
+				if (table == null) throw new IllegalArgumentException("Datasource is not a solution model created/altered datasource");
+
+				String tableName = DataSourceUtils.getDataSourceTableName(objName);
+				ServoyProject servoyProject = searchTable(tableName);
+				if (solutionName != null && servoyProject != null && !solutionName.equals(servoyProject.getProject().getName()))
+				{
+					throw new IllegalArgumentException("Solution name should not be specified for existing tables. Table '" + tableName +
+						"' already exists in solution '" + servoyProject.getProject().getName() + "'");
+				}
+
+				if (servoyProject == null)
+				{
+					servoyProject = getServoyModel().getServoyProject(
+						solutionName != null ? solutionName : state.getSolutionName());
+				}
+				solutionCopy = servoyProject.getEditingSolution();
+				MemServer memServer = servoyProject.getMemServer();
+
+				ITable memTable = memServer.getTable(tableName);
+				if (memTable == null)
+				{
+					memTable = memServer.createNewTable(ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator(), table,
+						tableName);
+					memServer.syncTableObjWithDB(memTable, false, true);
+				}
+				else if (override)
+				{
+					DataModelManager dataModelManager = getServoyModel().getDataModelManager();
+					if (dataModelManager != null)
 					{
-						AbstractBase saveObj = null;
-						if (objName.startsWith(DataSourceUtils.INMEM_DATASOURCE_SCHEME_COLON))
+						if (updateDataSet != null)
 						{
-							ITable table = state.getFoundSetManager().getTable(objName);
-							if (table == null) throw new IllegalArgumentException("Datasource is not a solution model created/altered datasource");
-
-							String tableName = DataSourceUtils.getDataSourceTableName(objName);
-							ServoyProject servoyProject = searchTable(tableName);
-							if (solutionName != null && servoyProject != null && !solutionName.equals(servoyProject.getProject().getName()))
+							ColumnType[] columnTypes = null;
+							if (updateDataSetTypes instanceof Object[])
 							{
-								throw new IllegalArgumentException("Solution name should not be specified for existing tables. Table '" + tableName +
-									"' already exists in solution '" + servoyProject.getProject().getName() + "'");
-							}
-
-							if (servoyProject == null)
-							{
-								servoyProject = ServoyModelFinder.getServoyModel().getServoyProject(
-									solutionName != null ? solutionName : state.getSolutionName());
-							}
-							solutionCopy = servoyProject.getEditingSolution();
-							MemServer memServer = servoyProject.getMemServer();
-
-							ITable memTable = memServer.getTable(tableName);
-							if (memTable == null)
-							{
-								memTable = memServer.createNewTable(ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator(), table,
-									tableName);
-								memServer.syncTableObjWithDB(memTable, false, true);
-							}
-							else if (override)
-							{
-								DataModelManager dataModelManager = ServoyModelFinder.getServoyModel().getDataModelManager();
-								if (dataModelManager != null)
+								columnTypes = new ColumnType[((Object[])updateDataSetTypes).length];
+								for (int i = 0; i < ((Object[])updateDataSetTypes).length; i++)
 								{
-									if (updateDataSet != null)
+									columnTypes[i] = ColumnType.getColumnType(Utils.getAsInteger(((Object[])updateDataSetTypes)[i]));
+								}
+							}
+							if (columnTypes == null) columnTypes = BufferedDataSetInternal.getColumnTypeInfo(updateDataSet.getDataSet());
+
+							if (columnTypes.length == updateDataSet.getDataSet().getColumnCount())
+							{
+								List<String> tableColumnNames = Arrays.asList(memTable.getColumnNames());
+								List<String> updateColumnNames = Arrays.asList(updateDataSet.getDataSet().getColumnNames());
+
+								for (String columnName : tableColumnNames)
+								{
+									if (updateColumnNames.indexOf(columnName) == -1)
 									{
-										ColumnType[] columnTypes = null;
-										if (updateDataSetTypes instanceof Object[])
-										{
-											columnTypes = new ColumnType[((Object[])updateDataSetTypes).length];
-											for (int i = 0; i < ((Object[])updateDataSetTypes).length; i++)
-											{
-												columnTypes[i] = ColumnType.getColumnType(Utils.getAsInteger(((Object[])updateDataSetTypes)[i]));
-											}
-										}
-										if (columnTypes == null) columnTypes = BufferedDataSetInternal.getColumnTypeInfo(updateDataSet.getDataSet());
-
-										if (columnTypes.length == updateDataSet.getDataSet().getColumnCount())
-										{
-											List<String> tableColumnNames = Arrays.asList(memTable.getColumnNames());
-											List<String> updateColumnNames = Arrays.asList(updateDataSet.getDataSet().getColumnNames());
-
-											for (String columnName : tableColumnNames)
-											{
-												if (updateColumnNames.indexOf(columnName) == -1)
-												{
-													memTable.removeColumn(memTable.getColumn(columnName));
-												}
-											}
-											tableColumnNames = Arrays.asList(memTable.getColumnNames());
-											for (int i = 0; i < updateColumnNames.size(); i++)
-											{
-												String columnName = updateColumnNames.get(i);
-												if (tableColumnNames.indexOf(columnName) == -1)
-												{
-													memTable.createNewColumn(DummyValidator.INSTANCE, columnName, columnTypes[i]);
-												}
-												else if (memTable.getColumn(columnName).getColumnType().getSqlType() != columnTypes[i].getSqlType())
-												{
-													state.reportJSWarning("In memory table '" + memTable.getDataSource() + "' column '" + columnName +
-														"' has SQL type " + memTable.getColumn(columnName).getColumnType().getSqlType() +
-														" while in the update it has " + columnTypes[i].getSqlType());
-												}
-											}
-										}
-										else
-										{
-											state.reportJSError("Can't update in memory table '" + memTable.getDataSource() +
-												"' as the number of column types does not match the number of columns of the dataset", null);
-										}
-										memServer.syncTableObjWithDB(memTable, false, false);
+										memTable.removeColumn(memTable.getColumn(columnName));
 									}
-									else
+								}
+								tableColumnNames = Arrays.asList(memTable.getColumnNames());
+								for (int i = 0; i < updateColumnNames.size(); i++)
+								{
+									String columnName = updateColumnNames.get(i);
+									if (tableColumnNames.indexOf(columnName) == -1)
 									{
-										((MemTable)memTable).setColumns(dataModelManager.serializeTable(table));
+										memTable.createNewColumn(DummyValidator.INSTANCE, columnName, columnTypes[i]);
+									}
+									else if (memTable.getColumn(columnName).getColumnType().getSqlType() != columnTypes[i].getSqlType())
+									{
+										state.reportJSWarning("In memory table '" + memTable.getDataSource() + "' column '" + columnName +
+											"' has SQL type " + memTable.getColumn(columnName).getColumnType().getSqlType() +
+											" while in the update it has " + columnTypes[i].getSqlType());
 									}
 								}
 							}
 							else
 							{
-								state.reportJSError(
-									"The in memory table '" + tableName + "' already exists. Please delete it, or use the 'updateInMemDataSource' method.",
-									null);
-								return Status.CANCEL_STATUS;
+								state.reportJSError("Can't update in memory table '" + memTable.getDataSource() +
+									"' as the number of column types does not match the number of columns of the dataset", null);
 							}
-							saveObj = solutionCopy.getOrCreateTableNode(objName);
+							memServer.syncTableObjWithDB(memTable, false, false);
 						}
 						else
 						{
-							solutionCopy = state.getFlattenedSolution().getSolutionCopy();
-							if (obj instanceof JSForm || obj instanceof String)
-							{
-								saveObj = solutionCopy.getForm(objName);
-							}
-							else if (obj instanceof JSValueList)
-							{
-								saveObj = solutionCopy.getValueList(objName);
-							}
-							else if (obj instanceof JSRelation)
-							{
-								saveObj = solutionCopy.getRelation(objName);
-							}
-							else if (obj instanceof JSMedia)
-							{
-								saveObj = solutionCopy.getMedia(objName);
-							}
-							if (saveObj == null) throw new IllegalArgumentException("The object " + objName + " is not solution model created/altered.");
-
-							if (solutionName != null)
-							{
-								Solution solution = searchPersist((ISupportName)saveObj);
-								if (solution == null)
-								{
-									solution = (Solution)eclipseRepository.getActiveRootObject(solutionName, IRepository.SOLUTIONS);
-								}
-								else if (!solutionName.equals(solution.getName()))
-								{
-									throw new IllegalArgumentException("Solution name should not be specified for existing persists. The object '" + objName +
-										"' already exists in solution '" + solution.getName() + "'");
-								}
-								Iterator<Media> medias = solutionCopy.getMedias(false);
-								solutionCopy = eclipseRepository.createSolutionCopy(solution);
-								if (obj instanceof JSMedia)
-								{
-									Iterator<Media> oldMedias = solution.getMedias(false);
-									while (oldMedias.hasNext())
-									{
-										eclipseRepository.copyPersistIntoSolution(oldMedias.next(), solutionCopy, false);
-									}
-									while (medias.hasNext())
-									{
-										eclipseRepository.copyPersistIntoSolution(medias.next(), solutionCopy, false);
-									}
-
-								}
-							}
+							((MemTable)memTable).setColumns(dataModelManager.serializeTable(table));
 						}
-
-						saveObj.setParent(solutionCopy);
-						checkParent(saveObj);
-
-						SolutionSerializer.writePersist(saveObj, wfa, ApplicationServerRegistry.get().getDeveloperRepository(), true,
-							false, true);
 					}
-					catch (RepositoryException | SQLException e)
-					{
-						Debug.error(e);
-					}
-					return Status.OK_STATUS;
 				}
-
-				private Solution searchPersist(ISupportName saveObj)
+				else
 				{
-					ServoyProject[] projects = ServoyModelFinder.getServoyModel().getModulesOfActiveProject();
-					for (ServoyProject servoyProject : projects)
-					{
-						Solution solution = servoyProject.getSolution();
-						if (saveObj instanceof Form && solution.getForm(saveObj.getName()) != null ||
-							saveObj instanceof ValueList && solution.getValueList(saveObj.getName()) != null ||
-							saveObj instanceof Relation && solution.getRelation(saveObj.getName()) != null ||
-							saveObj instanceof Media && solution.getMedia(saveObj.getName()) != null)
-						{
-							return solution;
-						}
-					}
-					return null;
+					state.reportJSError(
+						"The in memory table '" + tableName + "' already exists. Please delete it, or use the 'updateInMemDataSource' method.",
+						null);
+					return Status.CANCEL_STATUS;
 				}
-
-				private ServoyProject searchTable(String tableName) throws RepositoryException
+				saveObj = solutionCopy.getOrCreateTableNode(objName);
+			}
+			else
+			{
+				solutionCopy = state.getFlattenedSolution().getSolutionCopy();
+				if (obj instanceof JSForm || obj instanceof String)
 				{
-					ServoyProject[] projects = ServoyModelFinder.getServoyModel().getModulesOfActiveProject();
-					for (ServoyProject servoyProject : projects)
-					{
-						if (servoyProject.getMemServer().getTable(tableName) != null)
-						{
-							return servoyProject;
-						}
-					}
-					return null;
+					saveObj = solutionCopy.getForm(objName);
 				}
-			};
-			saveJob.setUser(false);
-			saveJob.setRule(ServoyModel.getWorkspace().getRoot());
-			saveJob.schedule();
+				else if (obj instanceof JSValueList)
+				{
+					saveObj = solutionCopy.getValueList(objName);
+				}
+				else if (obj instanceof JSRelation)
+				{
+					saveObj = solutionCopy.getRelation(objName);
+				}
+				else if (obj instanceof JSMedia)
+				{
+					saveObj = solutionCopy.getMedia(objName);
+				}
+				if (saveObj == null) throw new IllegalArgumentException("The object " + objName + " is not solution model created/altered.");
+
+				if (solutionName != null)
+				{
+					Solution solution = searchPersist((ISupportName)saveObj);
+					if (solution == null)
+					{
+						solution = (Solution)eclipseRepository.getActiveRootObject(solutionName, IRepository.SOLUTIONS);
+					}
+					else if (!solutionName.equals(solution.getName()))
+					{
+						throw new IllegalArgumentException("Solution name should not be specified for existing persists. The object '" + objName +
+							"' already exists in solution '" + solution.getName() + "'");
+					}
+					Iterator<Media> medias = solutionCopy.getMedias(false);
+					solutionCopy = eclipseRepository.createSolutionCopy(solution);
+					if (obj instanceof JSMedia)
+					{
+						Iterator<Media> oldMedias = solution.getMedias(false);
+						while (oldMedias.hasNext())
+						{
+							eclipseRepository.copyPersistIntoSolution(oldMedias.next(), solutionCopy, false);
+						}
+						while (medias.hasNext())
+						{
+							eclipseRepository.copyPersistIntoSolution(medias.next(), solutionCopy, false);
+						}
+
+					}
+				}
+			}
+
+			saveObj.setParent(solutionCopy);
+			checkParent(saveObj);
+
+			SolutionSerializer.writePersist(saveObj, wfa, ApplicationServerRegistry.get().getDeveloperRepository(), true,
+				false, true);
 		}
+		catch (RepositoryException | SQLException e)
+		{
+			Debug.error(e);
+		}
+		return Status.OK_STATUS;
+	}
+
+	private Solution searchPersist(ISupportName saveObj)
+	{
+		ServoyProject[] projects = getServoyModel().getModulesOfActiveProject();
+		for (ServoyProject servoyProject : projects)
+		{
+			Solution solution = servoyProject.getSolution();
+			if (saveObj instanceof Form && solution.getForm(saveObj.getName()) != null ||
+				saveObj instanceof ValueList && solution.getValueList(saveObj.getName()) != null ||
+				saveObj instanceof Relation && solution.getRelation(saveObj.getName()) != null ||
+				saveObj instanceof Media && solution.getMedia(saveObj.getName()) != null)
+			{
+				return solution;
+			}
+		}
+		return null;
+	}
+
+	private ServoyProject searchTable(String tableName) throws RepositoryException
+	{
+		ServoyProject[] projects = getServoyModel().getModulesOfActiveProject();
+		for (ServoyProject servoyProject : projects)
+		{
+			if (servoyProject.getMemServer().getTable(tableName) != null)
+			{
+				return servoyProject;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The file access that the save jobs write the solution files with: the workspace.
+	 */
+	IFileAccess createFileAccess()
+	{
+		return new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
+	}
+
+	/**
+	 * Schedules a save job as a system job on the workspace root.
+	 */
+	void schedule(Job job)
+	{
+		job.setRule(ServoyModel.getWorkspace().getRoot());
+		job.setUser(false);
+		job.schedule();
+	}
+
+	/**
+	 * The developer model; it is the model that {@link ServoyModelFinder} gives the model plugin in the developer.
+	 */
+	private static IDeveloperServoyModel getServoyModel()
+	{
+		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
 	/**
@@ -520,11 +559,11 @@ public class JSDeveloperSolutionModel implements IJSDeveloperSolutionModel
 	 */
 	private void checkParent(IPersist persist)
 	{
-		IPersist realPersist = ServoyModelFinder.getServoyModel().getActiveProject().getEditingSolution().getChild(persist.getUUID());
+		IPersist realPersist = getServoyModel().getActiveProject().getEditingSolution().getChild(persist.getUUID());
 		if (realPersist == null)
 		{
 			// the changed form could be in a module.
-			Solution[] modules = ServoyModelFinder.getServoyModel().getActiveProject().getModules();
+			Solution[] modules = getServoyModel().getActiveProject().getModules();
 			for (Solution module : modules)
 			{
 				realPersist = module.getChild(persist.getUUID());

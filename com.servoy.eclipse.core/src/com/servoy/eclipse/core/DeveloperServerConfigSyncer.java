@@ -53,7 +53,7 @@ public class DeveloperServerConfigSyncer implements IServerConfigListener
 			}
 
 			serverManager.deleteServer(oldServerConfig);
-			ModelUtils.updateActiveSolutionServerProxies(ApplicationServerRegistry.get().getDeveloperRepository());
+			updateActiveSolutionServerProxies();
 		}
 
 		IServerInternal newServer = null;
@@ -71,5 +71,14 @@ public class DeveloperServerConfigSyncer implements IServerConfigListener
 			}
 		}
 		ServoyModelManager.getServoyModelManager().getServoyModel().buildActiveProjectsInJob();
+	}
+
+	/**
+	 * Gives the solutions of the active project the servers as they are now; package visible so that a test can replace it (it needs the model
+	 * plugin's extension, so OSGi).
+	 */
+	void updateActiveSolutionServerProxies()
+	{
+		ModelUtils.updateActiveSolutionServerProxies(ApplicationServerRegistry.get().getDeveloperRepository());
 	}
 }
