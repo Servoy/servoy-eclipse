@@ -58,7 +58,8 @@ public class BackgroundTableLoader implements IActiveProjectListener
 		runInJob(10000); // start 10 sec later so we affect the startup process less
 	}
 
-	private void runInJob(int delayBeforeStart)
+	// package visible so a test can run the loader without scheduling a job
+	void runInJob(int delayBeforeStart)
 	{
 		Job job = new Job("Loading servers/tables needed by current solution")
 		{
