@@ -223,12 +223,13 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 									String packageName = event.getParameter("com.servoy.eclipse.designer.editor.rfb.menu.add.package");
 									finalPersist[0] = addLayoutComponent(persistContext, specName, packageName,
 										new JSONObject(event.getParameter("com.servoy.eclipse.designer.editor.rfb.menu.add.config")),
-										computeNextLayoutContainerIndex(persistContext.getPersist()));
+										computeNextLayoutContainerIndex(activeEditor.getForm(), persistContext.getPersist()));
 								}
 								else if (event.getParameter("com.servoy.eclipse.designer.editor.rfb.menu.add.template") != null)
 								{
 									AbstractContainer parentPersist = (AbstractContainer)ElementUtil.getOverridePersist(persistContext);
-									int x = parentPersist.getAllObjectsAsList().size();
+									int x = countFlattenedChildren(ModelUtils.getEditingFlattenedSolution(activeEditor.getForm()), activeEditor.getForm(),
+										parentPersist);
 									TemplateElementHolder template = (TemplateElementHolder)dialogSelection;
 									Object[] applyTemplate = ElementFactory.applyTemplate(parentPersist, template,
 										new org.eclipse.swt.graphics.Point(x + 1, x + 1), false);
@@ -508,16 +509,32 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return null;
 	}
 
-	public static int computeNextLayoutContainerIndex(IPersist parent)
+	/**
+	 * Computes the ordering counter for a new responsive layout container added at the end of the given parent. The counter is
+	 * based on the flattened children of the parent, so children inherited from super forms are taken into account.
+	 *
+	 * @param form the form that is edited (the context for the flattened lookup)
+	 * @param parent the (possibly inherited) parent of the new container
+	 */
+	public static int computeNextLayoutContainerIndex(Form form, IPersist parent)
 	{
+		return computeNextLayoutContainerIndex(ModelUtils.getEditingFlattenedSolution(form), form, parent);
+	}
+
+	/**
+	 * Test seam of {@link #computeNextLayoutContainerIndex(Form, IPersist)}. When flattenedSolution is null the own children of the parent are used.
+	 */
+	public static int computeNextLayoutContainerIndex(FlattenedSolution flattenedSolution, Form form, IPersist parent)
+	{
+		IPersist flattenedParent = getFlattenedParent(flattenedSolution, form, parent);
 		if (parent.getAncestor(IRepository.CSSPOS_LAYOUTCONTAINERS) != null)
 		{
-			return ((LayoutContainer)parent).getAllObjectsAsList().size();
+			return ((LayoutContainer)flattenedParent).getAllObjectsAsList().size();
 		}
 		int maxLocation = 0;
-		if (parent instanceof ISupportFormElements)
+		if (flattenedParent instanceof ISupportFormElements)
 		{
-			Iterator<IPersist> allObjects = ((ISupportFormElements)parent).getAllObjects();
+			Iterator<IPersist> allObjects = ((ISupportFormElements)flattenedParent).getAllObjects();
 
 			while (allObjects.hasNext())
 			{
@@ -531,6 +548,21 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 			}
 		}
 		return maxLocation + 1;
+	}
+
+	private static IPersist getFlattenedParent(FlattenedSolution flattenedSolution, Form form, IPersist parent)
+	{
+		if (flattenedSolution != null && form != null && parent instanceof ISupportChilds)
+		{
+			return PersistHelper.getFlattenedPersist(flattenedSolution, form, (ISupportChilds)parent);
+		}
+		return parent;
+	}
+
+	private static int countFlattenedChildren(FlattenedSolution flattenedSolution, Form form, AbstractContainer parent)
+	{
+		IPersist flattenedParent = getFlattenedParent(flattenedSolution, form, parent);
+		return ((AbstractContainer)flattenedParent).getAllObjectsAsList().size();
 	}
 
 	/**
