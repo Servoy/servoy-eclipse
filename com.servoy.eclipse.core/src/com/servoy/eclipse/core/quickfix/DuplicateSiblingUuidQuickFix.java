@@ -49,7 +49,7 @@ public class DuplicateSiblingUuidQuickFix implements IMarkerResolution
 	{
 		try
 		{
-			IFileAccess workspaceFileAccess = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
+			IFileAccess workspaceFileAccess = createFileAccess();
 			JSONObject json_obj = SolutionDeserializer.getJSONObject(workspaceFileAccess.getUTF8Contents(relativePath));
 			json_obj.putOpt(SolutionSerializer.PROP_UUID, UUID.randomUUID());
 			workspaceFileAccess.setUTF8Contents(relativePath, json_obj.toString());
@@ -60,5 +60,13 @@ public class DuplicateSiblingUuidQuickFix implements IMarkerResolution
 		{
 			ServoyLog.logError(e);
 		}
+	}
+
+	/**
+	 * The file access that the file of the persist is read and written with: the workspace.
+	 */
+	protected IFileAccess createFileAccess()
+	{
+		return new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
 	}
 }
