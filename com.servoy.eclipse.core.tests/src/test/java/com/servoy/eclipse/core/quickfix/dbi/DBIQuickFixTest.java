@@ -557,6 +557,152 @@ class DBIQuickFixTest
 		verify(created, never()).setSequenceType(org.mockito.ArgumentMatchers.anyInt());
 	}
 
+	/** the fix that replaces a database column, with the warnings it would show recorded */
+	private DBIQuickFixUpdateColumnFromInfo updateColumnFromInfo(List<String> warnings)
+	{
+		return new DBIQuickFixUpdateColumnFromInfo()
+		{
+			@Override
+			protected void showWarning(String title, String message)
+			{
+				warnings.add(title + ": " + message);
+			}
+		};
+	}
+
+	private TableDifference sequenceConflict(int sequenceType, boolean supported) throws Exception
+	{
+		ColumnInfoDef inFile = def("id", integer(), false, IBaseColumn.PK_COLUMN);
+		inFile.autoEnterType = ColumnInfo.SEQUENCE_AUTO_ENTER;
+		inFile.autoEnterSubType = sequenceType;
+		when(Boolean.valueOf(server.supportsSequenceType(sequenceType, null))).thenReturn(Boolean.valueOf(supported));
+		TableDifference difference = differenceOnTable(TableDifference.COLUMN_CONFLICT, "id", def("id", text(10), false, 0), inFile);
+		when(difference.getColumnString()).thenReturn("example_data.orders.id");
+		return difference;
+	}
+
+	@Test
+	void anUnsupportedSequenceTypeBecomesAServoySequenceWithAWarning() throws Exception
+	{
+		Column created = column("id");
+		when(table.createNewColumn(any(IValidateName.class), eq("id"), eq(integer()))).thenReturn(created);
+		List<String> warnings = new java.util.ArrayList<>();
+
+		updateColumnFromInfo(warnings).run(sequenceConflict(ColumnInfo.DATABASE_SEQUENCE, false));
+
+		verify(created).setDatabasePK(true);
+		verify(created).setSequenceType(ColumnInfo.SERVOY_SEQUENCE);
+		assertEquals(1, warnings.size());
+		assertTrue(warnings.get(0).startsWith("Unsupported sequence type: The DB information on column 'example_data.orders.id' has '"),
+			warnings.get(0));
+		verify(server).syncTableObjWithDB(table, false, true);
+	}
+
+	@Test
+	void aDbIdentColumnInAnExistingTableIsOnlyMarkedAsSuch() throws Exception
+	{
+		Column created = column("id");
+		when(table.createNewColumn(any(IValidateName.class), eq("id"), eq(integer()))).thenReturn(created);
+		List<String> warnings = new java.util.ArrayList<>();
+
+		updateColumnFromInfo(warnings).run(sequenceConflict(ColumnInfo.DATABASE_IDENTITY, true));
+
+		verify(created).setSequenceType(ColumnInfo.DATABASE_IDENTITY);
+		assertEquals(1, warnings.size());
+		assertTrue(warnings.get(0).startsWith("Creating 'dbident' column in existing table: "), warnings.get(0));
+	}
+
+	@Test
+	void aSupportedSequenceTypeIsSetWithoutAWarning() throws Exception
+	{
+		Column created = column("id");
+		when(table.createNewColumn(any(IValidateName.class), eq("id"), eq(integer()))).thenReturn(created);
+		List<String> warnings = new java.util.ArrayList<>();
+
+		updateColumnFromInfo(warnings).run(sequenceConflict(ColumnInfo.DATABASE_SEQUENCE, true));
+
+		verify(created).setSequenceType(ColumnInfo.DATABASE_SEQUENCE);
+		assertTrue(warnings.isEmpty(), warnings.toString());
+	}
+
+	@Test
+	void aFailingColumnReplacementIsKeptAndTheDbiWritesAreEnabledAgain() throws Exception
+	{
+		RepositoryException failure = new RepositoryException("no connection");
+		Column amount = column("amount");
+		when(table.createNewColumn(any(IValidateName.class), eq("amount"), eq(integer()))).thenReturn(amount);
+		when(server.syncTableObjWithDB(table, false, true)).thenThrow(failure);
+		DBIQuickFixUpdateColumnFromInfo fix = updateColumnFromInfo(new java.util.ArrayList<>());
+
+		fix.run(differenceOnTable(TableDifference.COLUMN_CONFLICT, "amount", def("amount", text(10), true, 0), def("amount", integer(), true, 0)));
+
+		assertSame(failure, fix.retrieveException(true).getCause());
+		verify(dmm).setWritesEnabled(true);
+		verify(dmm, never()).loadAllColumnInfo(any());
+	}
+
+	@Test
+	void updateInfoFromAColumnWithAScaleAddsItAsACompatibleType() throws Exception
+	{
+		ColumnType decimal = ColumnType.getInstance(Types.NUMERIC, 10, 2);
+		ColumnType wider = ColumnType.getInstance(Types.NUMERIC, 12, 2);
+		ColumnInfoDef inFile = def("price", decimal, true, 0);
+		inFile.compatibleColumnTypes = List.of(ColumnType.getInstance(Types.NUMERIC, 8, 2));
+		dbiFileWith(inFile);
+		List<Column> columns = List.of(column("price"));
+		when(table.getColumns()).thenReturn(columns);
+
+		new DBIQuickFixUpdateInfoFromColumn()
+		{
+			@Override
+			protected String getDbiSortingKey()
+			{
+				return DbiPreferences.DBI_SORT_BY_NAME;
+			}
+		}.run(differenceOnTable(TableDifference.COLUMN_CONFLICT, "price", def("price", wider, true, 0), inFile));
+
+		ColumnInfoDef written = writtenColumns().get(0);
+		assertEquals(wider, written.columnType);
+		assertEquals(List.of(ColumnType.getInstance(Types.NUMERIC, 8, 2), wider), written.compatibleColumnTypes);
+		assertEquals(-1, written.creationOrderIndex, "not sorted by index");
+	}
+
+	@Test
+	void updateInfoFromColumnTakesTheSequenceSubTypeOfTheDatabaseForAPk() throws Exception
+	{
+		ColumnInfoDef inFile = def("id", integer(), false, IBaseColumn.PK_COLUMN);
+		inFile.autoEnterType = ColumnInfo.SEQUENCE_AUTO_ENTER;
+		inFile.autoEnterSubType = ColumnInfo.SERVOY_SEQUENCE;
+		dbiFileWith(inFile);
+		List<Column> columns = List.of(column("id"));
+		when(table.getColumns()).thenReturn(columns);
+		ColumnInfoDef inDb = def("id", integer(), false, IBaseColumn.PK_COLUMN);
+		inDb.autoEnterType = ColumnInfo.SEQUENCE_AUTO_ENTER;
+		inDb.autoEnterSubType = ColumnInfo.DATABASE_IDENTITY;
+
+		new DBIQuickFixUpdateInfoFromColumn()
+		{
+			@Override
+			protected String getDbiSortingKey()
+			{
+				return DbiPreferences.DBI_SORT_BY_NAME;
+			}
+		}.run(differenceOnTable(TableDifference.COLUMN_SEQ_TYPE_OVERRIDEN, "id", inDb, inFile));
+
+		assertEquals(ColumnInfo.DATABASE_IDENTITY, writtenColumns().get(0).autoEnterSubType);
+	}
+
+	@Test
+	void updateInfoFromColumnWithoutADbiFileWritesNothing() throws Exception
+	{
+		when(Boolean.valueOf(dbiFile.exists())).thenReturn(Boolean.FALSE);
+
+		DBIQuickFixUpdateInfoFromColumn.getInstance()
+			.run(differenceOnTable(TableDifference.COLUMN_CONFLICT, "a", def("a", text(10), true, 0), def("a", integer(), true, 0)));
+
+		verifyNothingWritten();
+	}
+
 	private static IMarker marker(String serverName, String tableName, String columnName)
 	{
 		IMarker marker = mock(IMarker.class);

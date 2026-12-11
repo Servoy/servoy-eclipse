@@ -259,4 +259,22 @@ class EclipseDatabaseUtilsTest
 	{
 		return new ServerConfig.Builder().setServerName("example_data").setServerUrl(url).setDriver("org.postgresql.Driver").build();
 	}
+
+	@Test
+	void theTypeOfADataproviderOfAFormElementIsTheTypeOfItsVariable() throws Exception
+	{
+		com.servoy.j2db.persistence.Solution solution = com.servoy.eclipse.core.tests.utils.CoreTestSolution.newSolution("crm");
+		com.servoy.j2db.persistence.Form form = solution.createNewForm(com.servoy.j2db.persistence.DummyValidator.INSTANCE, null, "orders", null,
+			false, new java.awt.Dimension(300, 200));
+		form.createNewScriptVariable(com.servoy.j2db.persistence.DummyValidator.INSTANCE, "total", com.servoy.j2db.persistence.IColumnTypes.NUMBER);
+		com.servoy.j2db.persistence.Field field = form.createNewField(new java.awt.Point(0, 0));
+		com.servoy.j2db.FlattenedSolution flattened = com.servoy.eclipse.core.tests.utils.CoreTestSolution.flattened(solution);
+		when(model.getFlattenedSolution()).thenReturn(flattened);
+
+		assertEquals(com.servoy.j2db.persistence.IColumnTypes.NUMBER, EclipseDatabaseUtils.getDataproviderType(field, null, "total"));
+		assertEquals(com.servoy.j2db.persistence.IColumnTypes.TEXT, EclipseDatabaseUtils.getDataproviderType(field, null, "unknown"),
+			"an unknown dataprovider is text");
+		assertEquals(com.servoy.j2db.persistence.IColumnTypes.TEXT, EclipseDatabaseUtils.getDataproviderType(solution, null, "total"),
+			"outside a form every dataprovider is text");
+	}
 }
