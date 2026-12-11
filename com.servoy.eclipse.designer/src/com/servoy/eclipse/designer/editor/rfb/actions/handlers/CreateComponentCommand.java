@@ -575,25 +575,18 @@ public class CreateComponentCommand extends BaseRestorableCommand
 									}
 								}
 								JSONObject config = layoutSpec.getConfig() instanceof String ? new JSONObject((String)layoutSpec.getConfig()) : null;
-								// SVY-21386: a responsive layout container has no visual coordinate - its
-								// order is driven by an ordering counter stored in its location. Decide that
-								// counter here based on where the container is dropped:
+								// the ordering counter of a responsive layout container is stored in its location (it has no visual coordinate)
 								Point location;
 								if (args.getRightSibling() != null)
 								{
-									// dropped between/above an existing sibling: renumber the siblings so the
-									// new container takes the right sibling's slot (existing behaviour)
+									// dropped between/above an existing sibling: renumber the siblings so the new container takes the right sibling's slot
 									location = getLocationAndShiftSiblings(form, parentSupportingElements, args, extraChangedPersists);
 								}
 								else if (form.isResponsiveLayout() || parentSupportingElements instanceof CSSPositionLayoutContainer)
 								{
-									// dropped at the bottom of a responsive form (no right sibling): assign a
-									// monotonic max(sibling)+1 ordering counter - the same computation the
-									// Outline-add path uses (AddContainerCommand.computeNextLayoutContainerIndex)
-									// - instead of the raw pixel drop coordinate. A pixel coordinate is not
-									// guaranteed to exceed the existing siblings' counters, which made a
-									// bottom-dropped row sort above them after reload.
-									int index = AddContainerCommand.computeNextLayoutContainerIndex(parentSupportingElements);
+									// dropped at the bottom of a responsive form (no right sibling): assign max(sibling)+1, computed over the flattened
+									// children so children inherited from super forms count too (same computation as the Outline add path)
+									int index = AddContainerCommand.computeNextLayoutContainerIndex(form, parentSupportingElements);
 									location = new Point(index, index);
 								}
 								else
@@ -602,8 +595,7 @@ public class CreateComponentCommand extends BaseRestorableCommand
 									location = args.getLocation();
 								}
 								List<IPersist> res = createLayoutContainer(form, parentSupportingElements, layoutSpec, sameTypeChildContainer, config,
-									location,
-									specifications, args.getPackageName());
+									location, specifications, args.getPackageName());
 								if (dropTarget != null && !dropTarget.equals(initialDropTarget))
 								{
 									res.add(dropTarget);

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Dimension;
 import java.awt.Point;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,12 +32,14 @@ import com.servoy.eclipse.designer.tests.utils.DesignerTestSolution;
 import com.servoy.j2db.persistence.AbstractContainer;
 import com.servoy.j2db.persistence.CSSPositionLayoutContainer;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.ScriptNameValidator;
+import com.servoy.j2db.persistence.Solution;
 
 /**
  * SVY-21386: verifies the ordering-counter helper
- * {@link AddContainerCommand#computeNextLayoutContainerIndex(com.servoy.j2db.persistence.IPersist)}
+ * {@link AddContainerCommand#computeNextLayoutContainerIndex(com.servoy.j2db.FlattenedSolution, Form, com.servoy.j2db.persistence.IPersist)}
  * that both the Outline-add path and the palette bottom-drop path now share.
  *
  * The palette bottom-drop fix routes a no-right-sibling responsive drop through
@@ -45,6 +48,9 @@ import com.servoy.j2db.persistence.ScriptNameValidator;
  * instead of a raw pixel coordinate. These tests pin that computation
  * (including the CSS-position-ancestor child-count branch) against the repro
  * coordinates.
+ *
+ * SVY-21854: the counter is computed over the flattened parent, so children
+ * inherited from a super form count too.
  *
  * @author test-gen
  */
@@ -56,13 +62,18 @@ class AddContainerCommandComputeNextIndexTest {
 		return lc;
 	}
 
-	private static CSSPositionLayoutContainer newCSSPositionLayoutContainer() throws Exception {
-		return newForm().createNewCSSPositionLayoutContainer();
+	private static CSSPositionLayoutContainer newCSSPositionLayoutContainer(Form form) throws Exception {
+		return form.createNewCSSPositionLayoutContainer();
 	}
 
-	private static Form newForm() throws Exception {
-		return DesignerTestSolution.newSolution("s").createNewForm(new ScriptNameValidator(), null, "f1", null, false,
-				new Dimension(300, 200));
+	private static Form newForm(Solution solution, String name) throws Exception {
+		return solution.createNewForm(new ScriptNameValidator(), null, name, null, false, new Dimension(300, 200));
+	}
+
+	/** the flattened solution is created here, after the persists are set up */
+	private static int next(Solution solution, Form form, IPersist parent) throws Exception {
+		return AddContainerCommand.computeNextLayoutContainerIndex(DesignerTestSolution.flattened(solution), form,
+				parent);
 	}
 
 	@Nested
@@ -76,11 +87,12 @@ class AddContainerCommandComputeNextIndexTest {
 		@Test
 		@DisplayName("returns max(sibling x,y)+1 for the repro rows and produces a counter above every sibling")
 		void returnsMaxPlusOneOverReproRows() throws Exception {
-			Form form = newForm();
-			LayoutContainer[] rows = { newLayoutContainer(form, new Point(400, 364)), newLayoutContainer(form, new Point(384, 248)),
-					newLayoutContainer(form, new Point(392, 98)) };
+			Solution solution = DesignerTestSolution.newSolution("s");
+			Form form = newForm(solution, "f1");
+			LayoutContainer[] rows = { newLayoutContainer(form, new Point(400, 364)),
+					newLayoutContainer(form, new Point(384, 248)), newLayoutContainer(form, new Point(392, 98)) };
 
-			int index = AddContainerCommand.computeNextLayoutContainerIndex(form);
+			int index = next(solution, form, form);
 
 			assertEquals(401, index, "index must be max(400,364,384,248,392,98)+1 = 401");
 			for (LayoutContainer row : rows) {
@@ -98,11 +110,11 @@ class AddContainerCommandComputeNextIndexTest {
 		@Test
 		@DisplayName("single sibling yields its max axis + 1")
 		void singleSiblingYieldsMaxPlusOne() throws Exception {
-			Form form = newForm();
+			Solution solution = DesignerTestSolution.newSolution("s");
+			Form form = newForm(solution, "f1");
 			newLayoutContainer(form, new Point(7, 10));
 
-			assertEquals(11, AddContainerCommand.computeNextLayoutContainerIndex(form),
-					"index must be max(7,10)+1 = 11");
+			assertEquals(11, next(solution, form, form), "index must be max(7,10)+1 = 11");
 		}
 
 		/**
@@ -111,8 +123,9 @@ class AddContainerCommandComputeNextIndexTest {
 		@Test
 		@DisplayName("empty parent yields 1")
 		void emptyParentYieldsOne() throws Exception {
-			assertEquals(1, AddContainerCommand.computeNextLayoutContainerIndex(newForm()),
-					"an empty parent must yield 1");
+			Solution solution = DesignerTestSolution.newSolution("s");
+			Form form = newForm(solution, "f1");
+			assertEquals(1, next(solution, form, form), "an empty parent must yield 1");
 		}
 	}
 
@@ -127,11 +140,13 @@ class AddContainerCommandComputeNextIndexTest {
 		@Test
 		@DisplayName("CSS-position container parent returns child count, not max+1")
 		void cssPositionParentReturnsChildCount() throws Exception {
-			CSSPositionLayoutContainer parent = newCSSPositionLayoutContainer();
+			Solution solution = DesignerTestSolution.newSolution("s");
+			Form form = newForm(solution, "f1");
+			CSSPositionLayoutContainer parent = newCSSPositionLayoutContainer(form);
 			newLayoutContainer(parent, new Point(900, 900));
 			newLayoutContainer(parent, new Point(5, 5));
 
-			int index = AddContainerCommand.computeNextLayoutContainerIndex(parent);
+			int index = next(solution, form, parent);
 
 			assertEquals(2, index, "CSS-position ancestor branch must return the child count (2), not max+1 (901)");
 		}
@@ -143,8 +158,103 @@ class AddContainerCommandComputeNextIndexTest {
 		@Test
 		@DisplayName("empty CSS-position container returns 0")
 		void emptyCssPositionParentReturnsZero() throws Exception {
-			assertEquals(0, AddContainerCommand.computeNextLayoutContainerIndex(newCSSPositionLayoutContainer()),
+			Solution solution = DesignerTestSolution.newSolution("s");
+			Form form = newForm(solution, "f1");
+			assertEquals(0, next(solution, form, newCSSPositionLayoutContainer(form)),
 					"an empty CSS-position container must return a child count of 0");
+		}
+	}
+
+	/**
+	 * SVY-21854: children inherited from a super form count when the child form is
+	 * edited
+	 */
+	@Nested
+	class InheritedChildren {
+		private Solution solution;
+		private Form base;
+		private Form sub;
+
+		@BeforeEach
+		void setUp() throws Exception {
+			solution = DesignerTestSolution.newSolution("s");
+			base = newForm(solution, "base");
+			sub = newForm(solution, "sub");
+			sub.setExtendsID(base.getUUID().toString());
+			// the flattened solution of a real model sets this; the in-memory one does not
+			sub.setExtendsForm(base);
+		}
+
+		@Test
+		@DisplayName("child form without own children continues after the inherited rows (3 and 4 -> 5)")
+		void childFormWithoutOwnChildren() throws Exception {
+			newLayoutContainer(base, new Point(3, 3));
+			newLayoutContainer(base, new Point(4, 4));
+
+			assertEquals(5, next(solution, sub, sub), "inherited rows 3 and 4 must give 5, not 1");
+		}
+
+		@Test
+		@DisplayName("own child below the inherited rows: max over inherited and own")
+		void ownChildBelowInherited() throws Exception {
+			newLayoutContainer(base, new Point(3, 3));
+			newLayoutContainer(base, new Point(4, 4));
+			newLayoutContainer(sub, new Point(2, 2));
+
+			assertEquals(5, next(solution, sub, sub), "max(2, 3, 4) + 1");
+		}
+
+		@Test
+		@DisplayName("own child above the inherited rows: its counter wins")
+		void ownChildAboveInherited() throws Exception {
+			newLayoutContainer(base, new Point(3, 3));
+			newLayoutContainer(sub, new Point(9, 9));
+
+			assertEquals(10, next(solution, sub, sub), "max(9, 3) + 1");
+		}
+
+		@Test
+		@DisplayName("inherited container overridden on the child form: counts the inherited rows")
+		void overriddenInheritedContainer() throws Exception {
+			LayoutContainer container1 = base.createNewLayoutContainer();
+			newLayoutContainer(container1, new Point(3, 3));
+			newLayoutContainer(container1, new Point(4, 4));
+			LayoutContainer override = sub.createNewLayoutContainer();
+			override.setExtendsID(container1.getUUID().toString());
+
+			assertEquals(5, next(solution, sub, override), "override has no own rows, inherited 3 and 4 give 5, not 1");
+		}
+
+		@Test
+		@DisplayName("CSS-position container overridden on the child form: inherited plus own children are counted")
+		void cssPositionOverrideCountsInheritedChildren() throws Exception {
+			CSSPositionLayoutContainer inherited = newCSSPositionLayoutContainer(base);
+			newLayoutContainer(inherited, new Point(900, 900));
+			newLayoutContainer(inherited, new Point(5, 5));
+			CSSPositionLayoutContainer override = newCSSPositionLayoutContainer(sub);
+			override.setExtendsID(inherited.getUUID().toString());
+			newLayoutContainer(override, new Point(1, 1));
+
+			assertEquals(3, next(solution, sub, override), "2 inherited + 1 own child");
+		}
+
+		@Test
+		@DisplayName("no flattened solution: falls back to the own children of the parent")
+		void nullFlattenedSolutionFallsBackToOwnChildren() throws Exception {
+			newLayoutContainer(base, new Point(3, 3));
+			newLayoutContainer(sub, new Point(2, 2));
+
+			assertEquals(3, AddContainerCommand.computeNextLayoutContainerIndex(null, sub, sub),
+					"own child 2 only, +1");
+		}
+
+		@Test
+		@DisplayName("no flattened solution: CSS-position parent counts its own children")
+		void nullFlattenedSolutionCssPosition() throws Exception {
+			CSSPositionLayoutContainer parent = newCSSPositionLayoutContainer(sub);
+			newLayoutContainer(parent, new Point(1, 1));
+
+			assertEquals(1, AddContainerCommand.computeNextLayoutContainerIndex(null, sub, parent));
 		}
 	}
 }
