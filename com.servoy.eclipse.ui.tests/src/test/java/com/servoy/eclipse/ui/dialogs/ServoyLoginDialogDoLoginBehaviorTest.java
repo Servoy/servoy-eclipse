@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -209,18 +212,57 @@ public class ServoyLoginDialogDoLoginBehaviorTest {
 		String storedUsername;
 		String storedPassword;
 		String storedToken;
+		String storedAiKey;
+
+		/** every put / clear / flush call, in call order, as "put:KEY", "clear" or "flush" */
+		final List<String> events = new ArrayList<>();
+		int flushCount;
+		/** what was stored at the moment of each flush() call, as "username|password|token|aiKey" */
+		final List<String> flushSnapshots = new ArrayList<>();
+		/** thrown from flush() when set */
+		IOException flushIOFailure;
+		RuntimeException flushRuntimeFailure;
+		/** thrown from get, put and clear when set (a JNA Win32Exception is a RuntimeException) */
+		RuntimeException runtimeFailure;
+		/** thrown from get when set */
+		StorageException storageFailure;
 
 		@Override
 		public void put(String key, String value, boolean encrypt) throws StorageException
 		{
+			events.add("put:" + key);
+			if (runtimeFailure != null) throw runtimeFailure;
 			if (ServoyLoginDialog.SERVOY_LOGIN_USERNAME.equals(key)) storedUsername = value;
 			else if (ServoyLoginDialog.SERVOY_LOGIN_PASSWORD.equals(key)) storedPassword = value;
 			else if (ServoyLoginDialog.SERVOY_LOGIN_TOKEN.equals(key)) storedToken = value;
+			else if (ServoyLoginDialog.SVY_AI_KEY.equals(key)) storedAiKey = value;
 		}
 
-		@Override public String get(String key, String def) throws StorageException { return def; }
+		@Override
+		public String get(String key, String def) throws StorageException
+		{
+			if (runtimeFailure != null) throw runtimeFailure;
+			if (storageFailure != null) throw storageFailure;
+			String value = null;
+			if (ServoyLoginDialog.SERVOY_LOGIN_USERNAME.equals(key)) value = storedUsername;
+			else if (ServoyLoginDialog.SERVOY_LOGIN_PASSWORD.equals(key)) value = storedPassword;
+			else if (ServoyLoginDialog.SERVOY_LOGIN_TOKEN.equals(key)) value = storedToken;
+			else if (ServoyLoginDialog.SVY_AI_KEY.equals(key)) value = storedAiKey;
+			return value != null ? value : def;
+		}
+
 		@Override public void remove(String key) { }
-		@Override public void clear() { }
+
+		@Override
+		public void clear()
+		{
+			events.add("clear");
+			if (runtimeFailure != null) throw runtimeFailure;
+			storedUsername = null;
+			storedPassword = null;
+			storedToken = null;
+			storedAiKey = null;
+		}
 		@Override public boolean getBoolean(String key, boolean def) { return def; }
 		@Override public void putBoolean(String key, boolean value, boolean encrypt) throws StorageException { }
 		@Override public int getInt(String key, int def) { return def; }
@@ -242,6 +284,15 @@ public class ServoyLoginDialogDoLoginBehaviorTest {
 		@Override public void removeNode() { }
 		@Override public String name() { return "stub"; }
 		@Override public String absolutePath() { return "/stub"; }
-		@Override public void flush() throws java.io.IOException { }
+
+		@Override
+		public void flush() throws IOException
+		{
+			events.add("flush");
+			flushCount++;
+			flushSnapshots.add(storedUsername + "|" + storedPassword + "|" + storedToken + "|" + storedAiKey);
+			if (flushIOFailure != null) throw flushIOFailure;
+			if (flushRuntimeFailure != null) throw flushRuntimeFailure;
+		}
 	}
 }

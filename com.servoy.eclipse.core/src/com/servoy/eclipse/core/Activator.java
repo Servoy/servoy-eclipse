@@ -1108,7 +1108,7 @@ public class Activator extends Plugin
 	{
 		if (aiModelProvider == null)
 		{
-			aiModelProvider = (AIModelProvider)createExtensionPoint(AIModelProvider.EXTENSION_ID);
+			aiModelProvider = (AIModelProvider)createExtensionPoint(AIModelProvider.EXTENSION_ID, false);
 		}
 		return aiModelProvider != null ? aiModelProvider.createChatModel(systemPrompt) : null;
 	}
@@ -1118,13 +1118,19 @@ public class Activator extends Plugin
 	 */
 	public Object createExtensionPoint(String extensionId)
 	{
+		return createExtensionPoint(extensionId, true);
+	}
+
+	private Object createExtensionPoint(String extensionId, boolean warnIfNoExtension)
+	{
 		IExtensionRegistry reg = Platform.getExtensionRegistry();
 		IExtensionPoint ep = reg.getExtensionPoint(extensionId);
 		IExtension[] extensions = ep.getExtensions();
 
 		if (extensions == null || extensions.length == 0)
 		{
-			ServoyLog.logWarning("Could not find extension point " + extensionId, null);
+			if (warnIfNoExtension) ServoyLog.logWarning("Could not find extension point " + extensionId, null);
+			else ServoyLog.logInfo("No extension contributed for extension point " + extensionId);
 			return null;
 		}
 		if (extensions.length > 1)

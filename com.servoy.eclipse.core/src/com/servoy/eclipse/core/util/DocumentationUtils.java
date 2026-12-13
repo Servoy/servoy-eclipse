@@ -58,7 +58,7 @@ public class DocumentationUtils
 			// see that the comment is not documentation for the first script child or it's children (for example
 			// a "var a;" would be a VoidExpression that contains a VariableDeclaration that can have getDocumentation()
 			// on it if it's after a /** */ comment)
-			if (isWebObjectComment.value.booleanValue() && firstComment.isDocumentation())
+			if (isWebObjectComment.value.booleanValue() && firstComment.isDocumentation() && firstScriptChild != null)
 			{
 				firstScriptChild.traverse(new ASTVisitor()
 				{

@@ -18,6 +18,7 @@
 package com.servoy.eclipse.notification.rss;
 
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -166,6 +167,10 @@ public class RSSNotificationJob extends Job
 		catch (FileNotFoundException e)
 		{
 			// TODO DELETE THIS CATCH; IT WAS ONLY ADDED TO AVOID EXCEPTIONS IN THE LOG WHEN DEBUGGING OLD CODE THAT WAS LOOKING FOR OBSOLETE FORMUL CONTENT
+			ServoyLog.logInfo("Cannot get RSS notifications for '" + this.title + "'. It's likely that either the developer or the remote site is offline: " + e.getLocalizedMessage());
+		}
+		catch (IOException e)
+		{
 			ServoyLog.logInfo("Cannot get RSS notifications for '" + this.title + "'. It's likely that either the developer or the remote site is offline: " + e.getLocalizedMessage());
 		}
 		catch (Exception ex)

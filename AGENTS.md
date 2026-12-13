@@ -112,7 +112,7 @@ For quick codebase orientation and type/method lookup, use the JDT-powered searc
 ### Testing
 - **Use `tools["eclipse-ide"].runJUnitTests`** for plain JUnit tests (pass the class/method to scope the run); use `tools["eclipse-ide"].findTestClasses` to discover test classes first.
 - **Use `tools["eclipse-pde"].runJUnitPluginTests`** for plugin integration tests (PDE harness).
-- Test projects (see "Test types, naming convention & how to Run Tests"): unit-test fragments `com.servoy.eclipse.{core,model,model.exporter.mobile,ui,ui.tweaks,designer,designer.rfb,designer.wpm,ngclient,ngclient.ui,cypress,jsunit}.tests` and `j2db_documentation.tests`; integration projects `com.servoy.eclipse.{core,model,ui,designer,cypress,ngclient.ui}.integration.tests`
+- Test projects (see "Test types, naming convention & how to Run Tests"): unit-test fragments `com.servoy.eclipse.{core,debug,model,model.exporter.mobile,ui,ui.tweaks,designer,designer.rfb,designer.wpm,ngclient,ngclient.ui,cypress,jsunit}.tests` and `j2db_documentation.tests`; integration projects `com.servoy.eclipse.{core,model,ui,designer,cypress,ngclient.ui}.integration.tests`
 - **JUnit engine version matters — pass the right `junitVersion`.** The launcher's auto-detect can pick the wrong engine and fail with `Cannot find 'org.junit.platform.commons.annotation.Testable' or report no tests found etc. on project build path.` If that happens, re-run with the explicit `junitVersion` for that project. Per test fragment (from each one's `META-INF/MANIFEST.MF` `org.junit.jupiter.api` import range):
   - all test projects in this repo use → **JUnit 6** (`junitVersion: "6"`, Jupiter `[6.0.0,7.0.0)`)
   - `j2db_test` from another repo and others might still use plain-JUnit-4 → **JUnit 4** (`junitVersion: "4"`)

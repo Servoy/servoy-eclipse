@@ -78,6 +78,20 @@ class DocumentationUtilsTest
 	}
 
 	@Test
+	void aScriptWithOnlyACommentHasThatCommentAsDescription() throws Exception
+	{
+		// SVY-21451: a doc comment without any statement used to throw a NullPointerException
+		assertEquals(List.of("/** Shows the orders. */"), description("/** Shows the orders. */\n"));
+		assertEquals(List.of("/* Shows the orders. */"), description("/* Shows the orders. */\n"));
+	}
+
+	@Test
+	void anEmptyScriptHasNoDescription() throws Exception
+	{
+		assertEquals(List.of(), description(""));
+	}
+
+	@Test
 	void aScriptWithoutACommentAtTheStartHasNoDescription() throws Exception
 	{
 		assertEquals(List.of(), description("function show() {}\n"));

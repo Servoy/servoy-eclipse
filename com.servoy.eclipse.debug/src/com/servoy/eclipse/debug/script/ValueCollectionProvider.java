@@ -23,9 +23,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.eclipse.core.resources.IFile;
@@ -71,7 +69,7 @@ public class ValueCollectionProvider implements IMemberEvaluator
 	public static final String PRIVATE = "PRIVATE";
 	public static final String SUPER_SCOPE = "SUPER_SCOPE";
 
-	private static final Map<IFile, ValueCollectionCacheItem> scriptCache = new ConcurrentHashMap<>();
+	private static final ValueCollectionCache scriptCache = new ValueCollectionCache();
 
 	private static final ThreadLocal<Deque<Set<IFile>>> depedencyStack = new ThreadLocal<Deque<Set<IFile>>>()
 	{
@@ -488,17 +486,27 @@ public class ValueCollectionProvider implements IMemberEvaluator
 				// its starting, setup the stack for generating the new Set of files.
 				HashSet<IFile> depedencies = new HashSet<>();
 				depedencies.add(file);
+				boolean outermost = stack.isEmpty();
 				stack.push(depedencies);
 
-				IValueCollectionReference collection = ValueCollectionFactory.createValueCollection(file, true, false, (fl, col) -> {
-					// put in cache for recursion.
-					scriptCache.put(fl, new ValueCollectionCacheItem(depedencies, col));
-					return !file.getName().equalsIgnoreCase("globals.js");
-				});
-				stack.pop();
-				// we need to do this again because the depedencies did change and ValueCollectionCacheItem needs to recalculate the current timestamp
-				scriptCache.put(file, new ValueCollectionCacheItem(depedencies, collection));
-				return collection.getValueCollection();
+				try
+				{
+					IValueCollectionReference collection = ValueCollectionFactory.createValueCollection(file, true, false, (fl, col) -> {
+						// put in the pending cache (visible only to this thread) for recursion; the collection is still being filled here.
+						scriptCache.putPending(fl, new ValueCollectionCacheItem(depedencies, col));
+						return !file.getName().equalsIgnoreCase("globals.js");
+					});
+					// we need to do this again because the depedencies did change and ValueCollectionCacheItem needs to recalculate the current timestamp
+					scriptCache.putPending(file, new ValueCollectionCacheItem(depedencies, collection));
+					// only when the outermost call is done the collections are immutable and can be shared with other threads
+					if (outermost) scriptCache.publishPending();
+					return collection.getValueCollection();
+				}
+				finally
+				{
+					stack.pop();
+					if (outermost) scriptCache.discardPending();
+				}
 			}
 			else
 			{
@@ -522,8 +530,7 @@ public class ValueCollectionProvider implements IMemberEvaluator
 		if (sr != null && sr.get() == null)
 		{
 			// if the cache is found but not valid anymore, the we need to also flush all depedencies, the once that uses this file.
-			scriptCache.values().removeIf(item -> item.files().contains(resource));
-			scriptCache.remove(resource);
+			scriptCache.invalidate(resource);
 			sr = null;
 		}
 		return sr;

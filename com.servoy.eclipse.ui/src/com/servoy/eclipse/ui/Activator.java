@@ -498,7 +498,7 @@ public class Activator extends AbstractUIPlugin
 						.node(ServoyLoginDialog.SERVOY_LOGIN_STORE_KEY)
 						.get(ServoyLoginDialog.SERVOY_LOGIN_USERNAME, null);
 				}
-				catch (StorageException e)
+				catch (StorageException | RuntimeException e)
 				{
 					ServoyLog.logError(e);
 				}
@@ -508,15 +508,22 @@ public class Activator extends AbstractUIPlugin
 					if (loginToken != null)
 					{
 						ISecurePreferences node = SecurePreferencesFactory.getDefault().node(ServoyLoginDialog.SERVOY_LOGIN_STORE_KEY);
+						String cloudUsername = null;
+						String cloudPassword = null;
+						boolean storeRead = false;
 						try
 						{
-							com.servoy.eclipse.cloud.Activator.getDefault().checkoutFromCloud(loginToken,
-								node.get(ServoyLoginDialog.SERVOY_LOGIN_USERNAME, null),
-								node.get(ServoyLoginDialog.SERVOY_LOGIN_PASSWORD, null));
+							cloudUsername = node.get(ServoyLoginDialog.SERVOY_LOGIN_USERNAME, null);
+							cloudPassword = node.get(ServoyLoginDialog.SERVOY_LOGIN_PASSWORD, null);
+							storeRead = true;
 						}
-						catch (StorageException e)
+						catch (StorageException | RuntimeException e)
 						{
 							ServoyLog.logError(e);
+						}
+						if (storeRead)
+						{
+							com.servoy.eclipse.cloud.Activator.getDefault().checkoutFromCloud(loginToken, cloudUsername, cloudPassword);
 						}
 					}
 					// only show if first login or is not disabled from preferences

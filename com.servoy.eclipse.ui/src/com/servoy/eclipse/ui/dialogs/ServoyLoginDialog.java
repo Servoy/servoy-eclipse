@@ -17,6 +17,7 @@
 
 package com.servoy.eclipse.ui.dialogs;
 
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -83,6 +84,8 @@ public class ServoyLoginDialog extends TitleAreaDialog
 	//	public static final String CROWD_URL = "https://middleware-dev.unifiedui.servoy-cloud.eu/servoy-service/rest_ws/api/developer_auth/getAuthToken";
 	public static final String CROWD_URL = SERVOY_API_BASE + "developer_auth/getAuthToken"; //$NON-NLS-1$
 
+	private static final String SECURE_STORAGE_HINT = "The secure storage could not be read or written. If this repeats, you can clear it and start over in Window > Preferences > General > Security > Secure Storage"; //$NON-NLS-1$
+
 	private String dlgUsername = "";
 	private String dlgPassword = "";
 	private String errorMessage = null;
@@ -101,15 +104,9 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		ISecurePreferences preferences = SecurePreferencesFactory.getDefault();
 
 		ISecurePreferences node = preferences.node(SERVOY_LOGIN_STORE_KEY);
-		try
-		{
-			username = node.get(SERVOY_LOGIN_USERNAME, null);
-			password = node.get(SERVOY_LOGIN_PASSWORD, null);
-		}
-		catch (StorageException ex)
-		{
-			ServoyLog.logError(ex);
-		}
+		StoredCredentials stored = readStoredCredentials(node);
+		username = stored.username();
+		password = stored.password();
 
 		boolean firstLogin = false;
 		if (username == null || password == null)
@@ -150,6 +147,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 				node.put(SERVOY_LOGIN_USERNAME, finalUsername, true);
 				node.put(SERVOY_LOGIN_PASSWORD, finalPassword, true);
 				node.put(SERVOY_LOGIN_TOKEN, loginToken, true);
+				flushSecureStore(node);
 			}
 			catch (Exception ex)
 			{
@@ -160,7 +158,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		else if (loginTokenResponse.status == LoginTokenResponse.Status.LOGIN_ERROR)
 		{
 			// the login store node of this login, the same one clearSavedInfo() clears
-			node.clear();
+			clearSecureStore(node);
 			this.errorMessage = "Login failed, invalid credentials";
 			this.lastStatus = loginTokenResponse.status;
 
@@ -176,6 +174,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 				{
 					node.put(SERVOY_LOGIN_USERNAME, finalUsername, true);
 					node.put(SERVOY_LOGIN_PASSWORD, finalPassword, true);
+					flushSecureStore(node);
 				}
 				catch (Exception ex)
 				{
@@ -273,15 +272,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 
 				if (svyAiKey != null && !svyAiKey.isBlank())
 				{
-					try
-					{
-						ISecurePreferences node = SecurePreferencesFactory.getDefault().node(SERVOY_LOGIN_STORE_KEY);
-						node.put(SVY_AI_KEY, svyAiKey, true);
-					}
-					catch (StorageException ex)
-					{
-						ServoyLog.logError(ex);
-					}
+					saveSvyAiKey(SecurePreferencesFactory.getDefault().node(SERVOY_LOGIN_STORE_KEY), svyAiKey);
 				}
 				String existingSkillsZip = System.getProperty("SERVOY_SKILLS_ZIP"); //$NON-NLS-1$
 				if (skillEndpoint != null && !skillEndpoint.isBlank() &&
@@ -508,8 +499,88 @@ public class ServoyLoginDialog extends TitleAreaDialog
 	public static void clearSavedInfo()
 	{
 		ISecurePreferences preferences = SecurePreferencesFactory.getDefault();
-		ISecurePreferences node = preferences.node(SERVOY_LOGIN_STORE_KEY);
-		node.clear();
+		clearSavedInfo(preferences.node(SERVOY_LOGIN_STORE_KEY));
+	}
+
+	static void clearSavedInfo(ISecurePreferences node)
+	{
+		clearSecureStore(node);
+	}
+
+	/**
+	 * Writes the in-memory secure store to disk. Equinox only writes the file on {@link ISecurePreferences#flush()} or on a clean shutdown, so
+	 * without this the login info is lost if the Developer hangs, crashes or is killed. A failure is logged and never breaks the login flow.
+	 */
+	static void flushSecureStore(ISecurePreferences node)
+	{
+		try
+		{
+			node.flush();
+		}
+		catch (IOException | RuntimeException ex)
+		{
+			ServoyLog.logError("Could not save the Servoy login info to the secure storage", ex); //$NON-NLS-1$
+		}
+	}
+
+	static void clearSecureStore(ISecurePreferences node)
+	{
+		try
+		{
+			node.clear();
+		}
+		catch (RuntimeException ex)
+		{
+			ServoyLog.logError(SECURE_STORAGE_HINT, ex);
+		}
+		flushSecureStore(node);
+	}
+
+	static void saveSvyAiKey(ISecurePreferences node, String svyAiKey)
+	{
+		try
+		{
+			node.put(SVY_AI_KEY, svyAiKey, true);
+		}
+		catch (StorageException | RuntimeException ex)
+		{
+			ServoyLog.logError(SECURE_STORAGE_HINT, ex);
+		}
+		flushSecureStore(node);
+	}
+
+	record StoredCredentials(String username, String password)
+	{
+	}
+
+	/** Reads the stored login; both values are {@code null} when nothing is stored or the secure store cannot be read. */
+	static StoredCredentials readStoredCredentials(ISecurePreferences node)
+	{
+		try
+		{
+			String username = node.get(SERVOY_LOGIN_USERNAME, null);
+			String password = node.get(SERVOY_LOGIN_PASSWORD, null);
+			return new StoredCredentials(username, password);
+		}
+		catch (StorageException | RuntimeException ex)
+		{
+			ServoyLog.logError(SECURE_STORAGE_HINT, ex);
+			return new StoredCredentials(null, null);
+		}
+	}
+
+	/** Reads the stored login token; {@code null} when nothing is stored or the secure store cannot be read. */
+	static String readStoredToken(ISecurePreferences node)
+	{
+		try
+		{
+			return node.get(SERVOY_LOGIN_TOKEN, null);
+		}
+		catch (StorageException | RuntimeException ex)
+		{
+			ServoyLog.logError(SECURE_STORAGE_HINT, ex);
+			return null;
+		}
 	}
 
 	@Override
@@ -518,8 +589,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		return false;
 	}
 
-	private static final java.util.concurrent.CopyOnWriteArrayList<IServoyLoginListener> loginListeners =
-		new java.util.concurrent.CopyOnWriteArrayList<>();
+	private static final java.util.concurrent.CopyOnWriteArrayList<IServoyLoginListener> loginListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	/** Set to {@code true} once the first login attempt (success or failure) has completed. */
 	private static volatile boolean loginComplete = false;
@@ -606,6 +676,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 						{
 							node.put(SVY_AI_KEY, svyAiKey, true);
 						}
+						flushSecureStore(node);
 						ServoyLog.logInfo("Servoy Cloud connection restored."); //$NON-NLS-1$
 						notifyCloudRestored();
 					}
@@ -641,14 +712,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 		ISecurePreferences preferences = SecurePreferencesFactory.getDefault();
 
 		ISecurePreferences node = preferences.node(SERVOY_LOGIN_STORE_KEY);
-		try
-		{
-			loginToken = node.get(SERVOY_LOGIN_TOKEN, null);
-		}
-		catch (StorageException ex)
-		{
-			ServoyLog.logError(ex);
-		}
+		loginToken = readStoredToken(node);
 		if (onLogin != null)
 		{
 			if (loginToken == null)
