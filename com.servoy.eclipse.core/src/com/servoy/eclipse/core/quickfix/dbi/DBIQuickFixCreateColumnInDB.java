@@ -47,7 +47,8 @@ public class DBIQuickFixCreateColumnInDB extends TableDifferenceQuickFix
 
 	private static DBIQuickFixCreateColumnInDB instance;
 
-	private DBIQuickFixCreateColumnInDB()
+	/** package visible so that a test can replace the warning dialogs */
+	DBIQuickFixCreateColumnInDB()
 	{
 	}
 
@@ -135,7 +136,7 @@ public class DBIQuickFixCreateColumnInDB extends TableDifferenceQuickFix
 								message.append("' sequence type which is not supported by the database; using '");
 								message.append(ColumnInfo.getSeqDisplayTypeString(ColumnInfo.SERVOY_SEQUENCE));
 								message.append("' sequence type instead.");
-								MessageDialog.openWarning(UIUtils.getActiveShell(), "Unsupported sequence type", message.toString());
+								showWarning("Unsupported sequence type", message.toString());
 								sequenceType = ColumnInfo.SERVOY_SEQUENCE;
 							}
 							else if (sequenceType == ColumnInfo.DATABASE_IDENTITY)
@@ -144,8 +145,7 @@ public class DBIQuickFixCreateColumnInDB extends TableDifferenceQuickFix
 								message.append(difference.getColumnString());
 								message.append(
 									"' has type 'dbident'. As the table already exists, this column is only marked by Servoy as 'dbident' but it will not be created as such in the database.");
-								MessageDialog.openWarning(UIUtils.getActiveShell(), "Creating 'dbident' column in existing table",
-									message.toString());
+								showWarning("Creating 'dbident' column in existing table", message.toString());
 							}
 
 							// Set the resulting sequence type on the column.
@@ -188,5 +188,13 @@ public class DBIQuickFixCreateColumnInDB extends TableDifferenceQuickFix
 			ServoyLog.logError(e);
 			storeException(e);
 		}
+	}
+
+	/**
+	 * Tells the user about a sequence type that the new column gets differently than the DB information file says.
+	 */
+	protected void showWarning(String title, String message)
+	{
+		MessageDialog.openWarning(UIUtils.getActiveShell(), title, message);
 	}
 }

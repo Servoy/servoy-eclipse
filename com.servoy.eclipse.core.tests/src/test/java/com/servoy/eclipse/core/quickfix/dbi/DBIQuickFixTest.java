@@ -703,6 +703,76 @@ class DBIQuickFixTest
 		verifyNothingWritten();
 	}
 
+	/** the fix that creates a database column, with the warnings it would show recorded */
+	private static DBIQuickFixCreateColumnInDB createColumnInDB(List<String> warnings)
+	{
+		return new DBIQuickFixCreateColumnInDB()
+		{
+			@Override
+			protected void showWarning(String title, String message)
+			{
+				warnings.add(title + ": " + message);
+			}
+		};
+	}
+
+	private TableDifference missingColumnWithSequence(int sequenceType, boolean supported) throws Exception
+	{
+		ColumnInfoDef inFile = def("id", integer(), false, IBaseColumn.PK_COLUMN);
+		inFile.autoEnterType = ColumnInfo.SEQUENCE_AUTO_ENTER;
+		inFile.autoEnterSubType = sequenceType;
+		when(Boolean.valueOf(server.supportsSequenceType(sequenceType, null))).thenReturn(Boolean.valueOf(supported));
+		TableDifference difference = differenceOnTable(TableDifference.COLUMN_MISSING_FROM_DB, "id", null, inFile);
+		when(difference.getColumnString()).thenReturn("example_data.orders.id");
+		return difference;
+	}
+
+	@Test
+	void aNewColumnWithAnUnsupportedSequenceTypeGetsAServoySequenceWithAWarning() throws Exception
+	{
+		Column created = column("id");
+		when(table.createNewColumn(any(IValidateName.class), eq("id"), eq(integer()))).thenReturn(created);
+		List<String> warnings = new java.util.ArrayList<>();
+
+		createColumnInDB(warnings).run(missingColumnWithSequence(ColumnInfo.DATABASE_SEQUENCE, false));
+
+		verify(created).setSequenceType(ColumnInfo.SERVOY_SEQUENCE);
+		assertEquals(1, warnings.size());
+		assertTrue(warnings.get(0).startsWith("Unsupported sequence type: The DB information on column 'example_data.orders.id' has '"),
+			warnings.get(0));
+		verify(server).syncTableObjWithDB(table, false, true);
+	}
+
+	@Test
+	void aNewDbIdentColumnInAnExistingTableIsOnlyMarkedAsSuchWithAWarning() throws Exception
+	{
+		Column created = column("id");
+		when(table.createNewColumn(any(IValidateName.class), eq("id"), eq(integer()))).thenReturn(created);
+		List<String> warnings = new java.util.ArrayList<>();
+
+		createColumnInDB(warnings).run(missingColumnWithSequence(ColumnInfo.DATABASE_IDENTITY, true));
+
+		verify(created).setSequenceType(ColumnInfo.DATABASE_IDENTITY);
+		assertEquals(1, warnings.size());
+		assertTrue(warnings.get(0).startsWith("Creating 'dbident' column in existing table: "), warnings.get(0));
+	}
+
+	@Test
+	void aFailingColumnCreationIsKeptAndTheDbiWritesAreEnabledAgain() throws Exception
+	{
+		RepositoryException failure = new RepositoryException("no connection");
+		Column created = column("amount");
+		when(table.createNewColumn(any(IValidateName.class), eq("amount"), eq(integer()))).thenReturn(created);
+		when(server.syncTableObjWithDB(table, false, true)).thenThrow(failure);
+		DBIQuickFixCreateColumnInDB fix = createColumnInDB(new java.util.ArrayList<>());
+
+		fix.run(differenceOnTable(TableDifference.COLUMN_MISSING_FROM_DB, "amount", null, def("amount", integer(), true, 0)));
+
+		assertSame(failure, fix.retrieveException(true).getCause());
+		verify(dmm).setWritesEnabled(true);
+		verify(dbiFile, never()).touch(any());
+	}
+
 	private static IMarker marker(String serverName, String tableName, String columnName)
 	{
 		IMarker marker = mock(IMarker.class);
