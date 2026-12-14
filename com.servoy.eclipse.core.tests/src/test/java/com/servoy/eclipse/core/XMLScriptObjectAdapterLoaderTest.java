@@ -38,7 +38,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
@@ -73,11 +72,8 @@ class XMLScriptObjectAdapterLoaderTest
 	{
 	}
 
-	/**
-	 * not deleted after the test: loadDocumentationForPlugins opens the plugin jar as a ZipFile and does not close it, so on Windows the jar
-	 * stays locked until the ZipFile is garbage collected
-	 */
-	@TempDir(cleanup = CleanupMode.NEVER)
+	/** deleted after each test: that fails (on Windows) when the plugin jar is still open */
+	@TempDir
 	Path dir;
 
 	private static IObjectDocumentation documentationOf(Class< ? > clz)
@@ -173,6 +169,7 @@ class XMLScriptObjectAdapterLoaderTest
 		ArgumentCaptor<InputStream> xml = ArgumentCaptor.forClass(InputStream.class);
 		verify(provider).fromXML(xml.capture(), eq(getClass().getClassLoader()));
 		assertInstanceOf(XMLScriptObjectAdapter.class, ScriptObjectRegistry.getScriptObjectForClass(PluginScriptObject.class));
+		assertThrows(java.io.IOException.class, () -> xml.getValue().read(), "the documentation stream is closed after it is read");
 	}
 
 	@Test

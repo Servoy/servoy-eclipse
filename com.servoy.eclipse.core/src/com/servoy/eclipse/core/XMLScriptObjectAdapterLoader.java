@@ -168,14 +168,19 @@ public class XMLScriptObjectAdapterLoader
 			try
 			{
 				File urlFile = new File(new URI(url.toExternalForm()));
-				ZipFile zf = new ZipFile(urlFile);
-				String docXMLPath = XMLScriptObjectAdapterLoader.getPluginDocXMLForClass(ext.instanceClass.getCanonicalName());
-				ZipEntry docEntry = zf.getEntry(docXMLPath);
-				if (docEntry != null)
+				// close the jar (and the stream read from it): an open ZipFile keeps the plugin jar locked on Windows
+				try (ZipFile zf = new ZipFile(urlFile))
 				{
-					InputStream is = zf.getInputStream(docEntry);
-					IDocumentationManager mgr = documentationManagerProvider.fromXML(is, pluginManager.getClassLoader());
-					XMLScriptObjectAdapterLoader.loadDocumentationFromXML(pluginManager.getClassLoader(), mgr);
+					String docXMLPath = XMLScriptObjectAdapterLoader.getPluginDocXMLForClass(ext.instanceClass.getCanonicalName());
+					ZipEntry docEntry = zf.getEntry(docXMLPath);
+					if (docEntry != null)
+					{
+						try (InputStream is = zf.getInputStream(docEntry))
+						{
+							IDocumentationManager mgr = documentationManagerProvider.fromXML(is, pluginManager.getClassLoader());
+							XMLScriptObjectAdapterLoader.loadDocumentationFromXML(pluginManager.getClassLoader(), mgr);
+						}
+					}
 				}
 			}
 			catch (Exception e)
