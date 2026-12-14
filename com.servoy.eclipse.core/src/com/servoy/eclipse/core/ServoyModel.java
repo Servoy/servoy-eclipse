@@ -2331,7 +2331,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		});
 	}
 
-	private void checkForResourcesProjectRename(IResourceDelta element, IProject project)
+	// package visible so that a unit test can call it with mocked resource deltas
+	void checkForResourcesProjectRename(IResourceDelta element, IProject project)
 	{
 		try
 		{
@@ -2370,7 +2371,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 	}
 
-	private boolean isModule(Solution solution)
+	// package visible so that a unit test can call it
+	boolean isModule(Solution solution)
 	{
 		Solution[] modules = getFlattenedSolution().getModules();
 		boolean isModule = false;
@@ -3035,7 +3037,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 	}
 
-	private boolean handleChangedSecurityFiles(List<IResourceDelta> securityFiles)
+	// package visible so that a unit test can call it with mocked resource deltas
+	boolean handleChangedSecurityFiles(List<IResourceDelta> securityFiles)
 	{
 		boolean securityInfoChanged = false;
 		if (securityFiles != null && securityFiles.size() > 1)
@@ -3102,7 +3105,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		return securityInfoChanged;
 	}
 
-	private boolean handleChangedColumnInformation(List<IResourceDelta> columnInfoFiles)
+	// package visible so that a unit test can call it with mocked resource deltas
+	boolean handleChangedColumnInformation(List<IResourceDelta> columnInfoFiles)
 	{
 		// When running the in-process repository, the first GlobalColumnInfoProvider in the list
 		// will be TableBasedColumnInfoProvider; that one will be used to read the column infos,
@@ -3174,7 +3178,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	/**
 	 * @return filesAddedOrRemoved
 	 */
-	private boolean handleChangedStringResources(int objectTypeId, List<IResourceDelta> changedFiles, List<IPersist> modifiedResourcesList)
+	// package visible so that a unit test can call it with mocked resource deltas
+	boolean handleChangedStringResources(int objectTypeId, List<IResourceDelta> changedFiles, List<IPersist> modifiedResourcesList)
 	{
 		boolean filesAddedOrRemoved = false;
 		for (IResourceDelta fileRd : changedFiles)
@@ -3626,7 +3631,7 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 
 		MultiTextEdit textEdit = new MultiTextEdit();
 
-		Script parse = JavaScriptParserUtil.parse(DLTKCore.createSourceModuleFrom(scriptFile));
+		Script parse = parseScriptFile(scriptFile);
 		List<Statement> statements = parse.getStatements();
 		for (Statement statement : statements)
 		{
@@ -3681,6 +3686,14 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 			}
 		}
 		return textEdit;
+	}
+
+	/**
+	 * Parses a script file of the workspace; package visible so that a unit test can give the script without a DLTK workspace.
+	 */
+	Script parseScriptFile(IFile scriptFile)
+	{
+		return JavaScriptParserUtil.parse(DLTKCore.createSourceModuleFrom(scriptFile));
 	}
 
 	private void addChildToMultiTextEdit(MultiTextEdit textEdit, Statement statement, IPersist persist, JSNode expression, IResource scriptFile)
