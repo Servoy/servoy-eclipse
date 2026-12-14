@@ -330,6 +330,18 @@ Then **always run the Maven build of the test module once** (for an integration 
 you wrote. A test that passes in the IDE but does not appear in the report is not run by the build:
 fix that before you finish.
 
+**Coverage while writing tests: run them with coverage in Eclipse.** Pass `withCoverage: "true"` to
+`tools["eclipse-ide"].runJUnitTests` (or `tools["eclipse-pde"].runJUnitPluginTests`). The result's
+`coverage.report` lists per source file the uncovered and partly covered lines, in seconds, against
+the current workspace source. Use it to find the untested branches of the class under test and to
+check that a test really reaches the path it claims (instead of tracing the code by hand). Notes:
+- it covers only the classes you ran: its "Overall" figure is not the module coverage;
+- inner classes appear as separate entries of the same source file;
+- the report is large: parse its JSON part and filter on `sourcefile` + `package`; map line numbers
+  to methods with `tools["eclipse-ide"].getClassOutline` (`startLine` / `endLine`).
+
+The module coverage before and after comes from the Maven JaCoCo report (below), not from this run.
+
 Coverage: where the module has a JaCoCo report, note the module's line coverage before your change
 (from the last report, or a build run before you add tests) and after it.
 - If the build fails only because a coverage `check` threshold is not met and the coverage did not

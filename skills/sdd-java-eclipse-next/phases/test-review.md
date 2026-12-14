@@ -180,6 +180,10 @@ it:
 - [ ] The generator's Output shows the Maven build of the test module and, for each new test class,
       its test cases in the build report. A new test class missing from the report (or no build
       check at all) is **Blocking**: the build does not run it.
+- [ ] To check a claim that a test covers a path, or to find untested branches of the class under
+      test, run the test class with `withCoverage: "true"` (`tools["eclipse-ide"].runJUnitTests` /
+      `tools["eclipse-pde"].runJUnitPluginTests`) and read `coverage.report`, instead of tracing the
+      code by hand. That run covers only the classes you ran; the module figure comes from Maven.
 - [ ] Coverage: a drop of the module's line coverage caused by this change is **Blocking**. A build
       that fails only on an existing coverage threshold, without a drop through this change, is not a
       finding of this change (mention it under Suggestions); never ask for tests outside the spec

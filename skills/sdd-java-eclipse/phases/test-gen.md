@@ -286,6 +286,18 @@ user to Project > Clean the test project. If a JUnit 6 test fails with
 AGENTS.md (old JUnit 5 jars on the classpath). Diagnose and fix real failures; do not leave
 failing tests.
 
+**Coverage while writing tests: run them with coverage in Eclipse.** Pass `withCoverage: "true"` to
+`tools["eclipse-ide"].runJUnitTests` (or `tools["eclipse-pde"].runJUnitPluginTests`). The result's
+`coverage.report` lists per source file the uncovered and partly covered lines, in seconds, against
+the current workspace source. Use it to find the untested branches of the class under test and to
+check that a test really reaches the path it claims (instead of tracing the code by hand). Notes:
+- it covers only the classes you ran: its "Overall" figure is not the module coverage;
+- inner classes appear as separate entries of the same source file;
+- the report is large: parse its JSON part and filter on `sourcefile` + `package`; map line numbers
+  to methods with `tools["eclipse-ide"].getClassOutline` (`startLine` / `endLine`).
+
+The module coverage comes from the repo's Maven JaCoCo report (see AGENTS.md), not from this run.
+
 ### 8. Update AGENTS.md
 Only if the new tests introduce a new test project, runner, launcher or convention, update the
 test sections of `AGENTS.md` (`## Testing` and "Test types, naming convention & how to Run

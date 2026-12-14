@@ -157,6 +157,12 @@ it:
       Where AGENTS.md says a sibling repo keeps a `Copy`-suffixed duplicate, the matching edit
       was made in both places.
 
+**Coverage check**
+- [ ] To check a claim that a test covers a path, or to find untested branches of the class under
+      test, run the test class with `withCoverage: "true"` (`tools["eclipse-ide"].runJUnitTests` /
+      `tools["eclipse-pde"].runJUnitPluginTests`) and read `coverage.report`, instead of tracing the
+      code by hand. That run covers only the classes you ran; the module figure comes from Maven.
+
 **Skipping**
 - [ ] No `Assume.*` used to silently skip tests. Silent skips are **blocking**.
 
