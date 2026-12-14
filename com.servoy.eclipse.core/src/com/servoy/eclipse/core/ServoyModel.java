@@ -210,8 +210,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	private final Job fireRealPersistchangesJob;
 	private List<IPersist> realOutstandingChanges;
 
-	private TeamShareMonitor teamShareMonitor;
-
 	private final List<IResourceDelta> outstandingChangedFiles = new ArrayList<IResourceDelta>();
 
 	private final BackgroundTableLoader backgroundTableLoader;
@@ -228,7 +226,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	private ITableListener tableListener;
 	private IItemChangeListener<IColumn> columnListener;
 
-	private final Boolean initRepAsTeamProvider;
 	private IPropertyChangeListener workingSetChangeListener;
 	private final List<IWorkingSetChangedListener> workingSetChangedListeners = new ArrayList<IWorkingSetChangedListener>();
 
@@ -258,8 +255,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		i18nChangeListeners = new ArrayList<I18NChangeListener>();
 		formComponentListeners = new ArrayList<>();
 		fireRealPersistchangesJob = createFireRealPersistchangesJob();
-		initRepAsTeamProvider = Boolean.valueOf(Utils.getAsBoolean(
-			Settings.getInstance().getProperty(Settings.START_AS_TEAMPROVIDER_SETTING, String.valueOf(Settings.START_AS_TEAMPROVIDER_DEFAULT))));
 
 		// load in background all servers and all tables needed by current solution
 		backgroundTableLoader = new BackgroundTableLoader();
@@ -270,13 +265,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	private void init()
 	{
 		realOutstandingChanges = new ArrayList<IPersist>();
-
-		// the in-process repository is only meant to work by itself - so all servoy related projects in the workspace should
-		// either not be attached to team or attached to the in-process repository (because database information
-		// and sequence provider are the standard table based ones - using the in-process repository - not the resources project)
-		Settings settings = Settings.getInstance();
-		Preferences pluginPreferences = Activator.getDefault().getPluginPreferences();
-		pluginPreferences.setDefault(TeamShareMonitor.WARN_ON_NON_IN_PROCESS_TEAM_SHARE, true);
 
 		installServerConfigSyncer();
 
@@ -716,18 +704,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		});
 	}
 
-	public TeamShareMonitor getTeamShareMonitor()
-	{
-		synchronized (initRepAsTeamProvider)
-		{
-			if (initRepAsTeamProvider.booleanValue() && teamShareMonitor == null)
-			{
-				teamShareMonitor = new TeamShareMonitor(this);
-			}
-		}
-		return teamShareMonitor;
-	}
-
 	/**
 	 * Returns the user manager reflecting the state of the workspace. When running unit tests, the ApplicationServer.getUserManager() delegates to
 	 * and alternate user manager, not to this one.
@@ -767,34 +743,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 			catch (Exception e)
 			{
 				ServoyLog.logWarning("Cannot get root object with name " + name + " from " + activeResourcesProject, e);
-			}
-		}
-		else
-		{
-			MessageDialog.openError(UIUtils.getActiveShell(), "Repository error", "Cannot find Servoy Eclipse repository.");
-		}
-		return null;
-	}
-
-	/**
-	 * Returns the style with the given rootObjectId. Styles are read from the styles project referenced by the current active solution project.
-	 *
-	 * @param rootObjectId the rootObjectId of the style.
-	 * @return the style with the given name.
-	 */
-	public IRootObject getActiveRootObject(UUID rootObjectUUID)
-	{
-		IDeveloperRepository repository = ApplicationServerRegistry.get().getDeveloperRepository();
-		if (repository != null)
-		{
-			try
-			{
-				return repository.getActiveRootObject(rootObjectUUID);
-				// TODO Problem markers for deserialize exception (in servoy builder)
-			}
-			catch (Exception e)
-			{
-				ServoyLog.logWarning("Cannot get style object with uuid " + rootObjectUUID + " from " + activeResourcesProject, e);
 			}
 		}
 		else

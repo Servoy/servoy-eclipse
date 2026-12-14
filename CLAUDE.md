@@ -88,7 +88,7 @@ The RFB designer, WPM, and NGClient UI each have a full Angular CLI workspace un
 
 ### Extension Point Architecture
 
-`com.servoy.eclipse.core` defines the main extension points (`aiprovider`, `debugstarter`, `activesolutionlistener`, `preInitializeJob`). Plugins contribute to these declaratively via `plugin.xml`. This is standard Eclipse plugin architecture — search `plugin.xml` files for extension/extension-point declarations when tracing feature contributions.
+`com.servoy.eclipse.core` defines the main extension points (`aiprovider`, `debugstarter`, `docmanager`, `rmiclientfactory`). Plugins contribute to these declaratively via `plugin.xml`. This is standard Eclipse plugin architecture — search `plugin.xml` files for extension/extension-point declarations when tracing feature contributions.
 
 ## Spec / Design Documents
 

@@ -559,15 +559,6 @@ public class DelegatingServoyModel implements IDeveloperServoyModel
 	}
 
 	/**
-	 * @return
-	 * @see com.servoy.eclipse.core.IDeveloperServoyModel#getTeamShareMonitor()
-	 */
-	public TeamShareMonitor getTeamShareMonitor()
-	{
-		return realModel.getTeamShareMonitor();
-	}
-
-	/**
 	 * @param tablename
 	 * @return
 	 * @see com.servoy.eclipse.model.extensions.IServoyModel#getMemServer(java.lang.String)

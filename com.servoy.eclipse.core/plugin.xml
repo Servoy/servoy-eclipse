@@ -3,9 +3,7 @@
 <plugin>
 	<extension-point id="docmanager" name="Servoy Documentation Manager" schema="schema/docmanager.exsd"/>
 	<extension-point id="rmiclientfactory" name="RMI Client Socket Factory Factory" schema="schema/rmiclientfactory.exsd"/>
-	<extension-point id="preInitializeJob" name="Provides an opportunity to execute code before initializing ServoyModel." schema="schema/preInitializeJob.exsd"/>
     <extension-point id="debugstarter" name="Debug Starter" schema="schema/debugstarter.exsd"/>
-    <extension-point id="activesolutionlistener" name="Active Solution Listener" schema="schema/activesolutionlistener.exsd"/>
     <extension-point id="aiprovider" name="aiprovider" schema="schema/aiprovider.exsd"/>
   	
    <extension
@@ -647,13 +645,6 @@
             class="com.servoy.eclipse.core.repository.JavaScriptFilePostSaveListener"
             nature="org.eclipse.dltk.javascript.core.nature">
       </saveParticipant>
-   </extension>
-   <extension
-         point="com.servoy.eclipse.core.preInitializeJob">
-      <job
-            class="com.servoy.eclipse.core.extension.ProcessPendingInstall"
-            id="com.servoy.eclipse.core.pendingInstall">
-      </job>
    </extension>
    <extension
          point="org.eclipse.ui.services">

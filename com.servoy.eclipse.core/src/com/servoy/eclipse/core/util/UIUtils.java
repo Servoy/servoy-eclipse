@@ -16,17 +16,10 @@
  */
 package com.servoy.eclipse.core.util;
 
-import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
-import java.awt.HeadlessException;
-import java.awt.MediaTracker;
 import java.awt.RenderingHints;
-import java.awt.Transparency;
 import java.awt.image.BufferedImage;
-import java.awt.image.Raster;
-import java.awt.image.RenderedImage;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.util.concurrent.Callable;
@@ -48,7 +41,6 @@ import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.IInputValidator;
 import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jface.dialogs.MessageDialog;
-import org.eclipse.jface.resource.ImageDescriptor;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.CheckboxTableViewer;
 import org.eclipse.jface.viewers.ISelectionChangedListener;
@@ -67,7 +59,6 @@ import org.eclipse.swt.graphics.Device;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.PaletteData;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -91,9 +82,7 @@ import com.servoy.eclipse.core.quickfix.ChangeResourcesProjectQuickFix.Resources
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.util.ScrollableDialog;
 import com.servoy.eclipse.model.util.ServoyLog;
-import com.servoy.j2db.IApplication;
 import com.servoy.j2db.util.Debug;
-import com.servoy.j2db.util.ImageLoader;
 
 /**
  * Utility class that offers all kinds of utilities (UI related functionality).
@@ -104,8 +93,6 @@ public class UIUtils
 {
 	public static final String ECLIPSE_DARK_THEME_ID = "org.eclipse.e4.ui.css.theme.e4_dark";
 	public static final String SERVOY_DARK_THEME_ID = "com.servoy.eclipse.core.servoydarktheme";
-
-	private static ImageDescriptor errorImageDescriptor;
 
 	public static abstract class ExtendedInputDialog<T> extends InputDialog
 	{
@@ -627,126 +614,6 @@ public class UIUtils
 			ServoyLog.logWarning("Cannot convert swing icon into SWT image in thread " + Thread.currentThread().getName(), e);
 			return null;
 		}
-	}
-
-	public static ImageDescriptor createImageDescriptorFromAwtImage(java.awt.Image image, final boolean transparent)
-	{
-		if (image == null) return null;
-
-		final RenderedImage renderedImage;
-		if (image instanceof RenderedImage)
-		{
-			renderedImage = (RenderedImage)image;
-		}
-		else
-		{
-			renderedImage = toBufferedImage(image);
-		}
-
-		return new ImageDescriptor()
-		{
-			@Override
-			public ImageData getImageData()
-			{
-				try
-				{
-					int width = renderedImage.getWidth();
-					int height = renderedImage.getHeight();
-
-					int depth = 24;
-					PaletteData palette = new PaletteData(0xFF, 0xFF00, 0xFF0000);
-					ImageData swtdata = new ImageData(width, height, depth, palette);
-					Raster raster = renderedImage.getData();
-					int numbands = raster.getNumBands();
-					int[] awtdata = raster.getPixels(0, 0, width, height, new int[width * height * numbands]);
-					int step = swtdata.depth / 8;
-
-					byte[] data = swtdata.data;
-					swtdata.transparentPixel = -1;
-					int baseindex = 0;
-					for (int y = 0; y < height; y++)
-					{
-						int idx = (0 + y) * swtdata.bytesPerLine + 0 * step;
-
-						for (int x = 0; x < width; x++)
-						{
-							int pixel = x + y * width;
-							baseindex = pixel * numbands;
-
-							data[idx++] = (byte)awtdata[baseindex + 2];
-							data[idx++] = (byte)awtdata[baseindex + 1];
-							data[idx++] = (byte)awtdata[baseindex];
-							if (numbands == 4 && transparent)
-							{
-								swtdata.setAlpha(x, y, awtdata[baseindex + 3]);
-							}
-						}
-					}
-					return swtdata;
-				}
-				catch (RuntimeException e)
-				{
-					ServoyLog.logError(e);
-					return getErrorImageData();
-				}
-			}
-		};
-	}
-
-	public static ImageData getErrorImageData()
-	{
-		if (errorImageDescriptor == null)
-		{
-			errorImageDescriptor = ImageDescriptor.createFromFile(IApplication.class, "images/error.gif");
-		}
-		return errorImageDescriptor.getImageData();
-	}
-
-	private static BufferedImage toBufferedImage(java.awt.Image image)
-	{
-		if (image instanceof BufferedImage)
-		{
-			return (BufferedImage)image;
-		}
-
-		// Ensure that all the pixels in the image are loaded
-		Component mtComp = new Component()
-		{
-		};
-		MediaTracker mt = new MediaTracker(mtComp);
-		mt.addImage(image, 0);
-		do
-		{
-			try
-			{
-				mt.waitForAll();
-			}
-			catch (InterruptedException ex)
-			{
-				// ignore
-			}
-		}
-		while (!mt.checkAll());
-
-		boolean hasAlpha = ImageLoader.imageHasAlpha(image, 30000); //workaround for case SVY-3024, import image loading hang up.
-		BufferedImage bimage = null;
-		try
-		{
-			bimage = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().createCompatibleImage(
-				image.getWidth(null), image.getHeight(null), hasAlpha ? Transparency.BITMASK : Transparency.OPAQUE);
-		}
-		catch (HeadlessException e)
-		{
-		}
-		if (bimage == null)
-		{
-			bimage = new BufferedImage(image.getWidth(null), image.getHeight(null), hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
-		}
-
-		Graphics g = bimage.createGraphics(); // Paint the image onto the buffered
-		g.drawImage(image, 0, 0, null);
-		g.dispose();
-		return bimage;
 	}
 
 	/**

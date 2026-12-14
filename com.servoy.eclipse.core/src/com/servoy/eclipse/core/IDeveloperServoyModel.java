@@ -122,8 +122,6 @@ public interface IDeveloperServoyModel extends IServoyModel
 
 	public void stopCollectingPersistChanges(boolean realSolution);
 
-	public TeamShareMonitor getTeamShareMonitor();
-
 	public void fireActiveProjectUpdated(int updateInfo);
 
 	public void setSolutionImportInProgressFlag(boolean solutionImportInProgress);

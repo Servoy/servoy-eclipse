@@ -65,7 +65,6 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.IEditorReference;
 import org.eclipse.ui.IPerspectiveDescriptor;
-import org.eclipse.ui.IViewReference;
 import org.eclipse.ui.IWindowListener;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchListener;
@@ -77,10 +76,8 @@ import org.eclipse.ui.PerspectiveAdapter;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.activities.IActivityManager;
 import org.eclipse.ui.activities.IWorkbenchActivitySupport;
-import org.eclipse.ui.cheatsheets.OpenCheatSheetAction;
 import org.eclipse.ui.internal.WorkbenchPage;
 import org.eclipse.ui.internal.WorkbenchPlugin;
-import org.eclipse.ui.internal.cheatsheets.ICheatSheetResource;
 import org.eclipse.ui.internal.registry.ActionSetRegistry;
 import org.eclipse.ui.internal.registry.IActionSetDescriptor;
 import org.mozilla.javascript.Context;
@@ -140,7 +137,6 @@ import com.servoy.j2db.scripting.InstanceJavaMembers;
 import com.servoy.j2db.server.ngclient.FormElementHelper;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
-import com.servoy.j2db.server.shared.IDebugHeadlessClient;
 import com.servoy.j2db.server.shared.IUserManager;
 import com.servoy.j2db.server.shared.IUserManagerFactory;
 import com.servoy.j2db.server.starter.IServerStarter;
@@ -705,11 +701,6 @@ public class Activator extends Plugin
 		return getDebugClientHandler().getDebugNGClient();
 	}
 
-	public IDebugHeadlessClient getDebugHeadlessClient()
-	{
-		return getDebugClientHandler().getDebugHeadlessClient();
-	}
-
 	public IApplication getDesignClient()
 	{
 		return com.servoy.eclipse.model.Activator.getDefault().getDesignClient();
@@ -728,15 +719,6 @@ public class Activator extends Plugin
 			plugin.defaultAccessed = true;
 		}
 		return plugin;
-	}
-
-	public static BundleContext getBundleContext()
-	{
-		if (plugin != null)
-		{
-			return plugin.getBundle().getBundleContext();
-		}
-		return null;
 	}
 
 	/**
@@ -1174,29 +1156,6 @@ public class Activator extends Plugin
 			ServoyLog.logWarning("Could not load debug starter (extension point " + extensionId + ")", null);
 		}
 		return extension;
-	}
-
-	private void showFirstCheatSheet()
-	{
-		final String cheatSheetId = "com.servoy.eclipse.ui.cheatsheet.firstcontact";
-		Display.getDefault().syncExec(new Runnable()
-		{
-			public void run()
-			{
-				IWorkbenchPage page = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
-				if (page != null)
-				{
-					for (IViewReference vw : page.getViewReferences())
-						page.setPartState(vw, IWorkbenchPage.STATE_MINIMIZED);
-
-					new OpenCheatSheetAction(cheatSheetId).run();
-
-					// Make the cheat sheet view not-maximized, so that it does not fill up the entire window.
-					IViewReference vw = page.findViewReference(ICheatSheetResource.CHEAT_SHEET_VIEW_ID);
-					if (vw != null) page.setPartState(vw, IWorkbenchPage.STATE_RESTORED);
-				}
-			}
-		});
 	}
 
 	private void startAppServer()
