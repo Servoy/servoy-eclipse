@@ -182,15 +182,15 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 					{
 						if (resourcesProject == null) userManager.setResourcesProject(rProject[0], false);
 						userManager.writeAllSecurityInformation(true);
-//						if (!activateSolution)
-//						{
-//							// job 6
-//							Job job = new WorkspaceImporterActivateSolutionJob("Re-activating previously active solution", previouslyActiveProject.getProject(),
-//								null, null, null, null);
-//							job.setUser(false);
-//							job.setSystem(true);
-//							job.schedule();
-//						}
+						//						if (!activateSolution)
+						//						{
+						//							// job 6
+						//							Job job = new WorkspaceImporterActivateSolutionJob("Re-activating previously active solution", previouslyActiveProject.getProject(),
+						//								null, null, null, null);
+						//							job.setUser(false);
+						//							job.setSystem(true);
+						//							job.schedule();
+						//						}
 					}
 					catch (Exception e)
 					{
@@ -846,11 +846,19 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 		return x11handler.checkI18NStorage();
 	}
 
+	/**
+	 * The file access that the imported i18n, .dbi and meta data files are written with: the workspace.
+	 */
+	protected IFileAccess createFileAccess()
+	{
+		return new WorkspaceFileAccess(ServoyModel.getWorkspace());
+	}
+
 	public void handleI18NImport(ImportInfo importInfo, String i18nServerName, String i18nTableName, TreeMap<String, MessageEntry> messages) throws Exception
 	{
 		m.setTaskName("Importing i18n for table '" + i18nTableName + "'");
 		boolean insertNewI18NKeysOnly = getUserChannel().getInsertNewI18NKeysOnly();
-		IFileAccess workspaceDir = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
+		IFileAccess workspaceDir = createFileAccess();
 		TreeMap<String, MessageEntry> currentMessages = EclipseMessages.readMessages(i18nServerName, i18nTableName, workspaceDir);
 
 		for (Map.Entry<String, MessageEntry> entry : messages.entrySet())
@@ -881,7 +889,7 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 				throw new RepositoryException("Error importing data sources, Cannot find internal data model manager.");
 			}
 
-			WorkspaceFileAccess ws = new WorkspaceFileAccess(ServoyModel.getWorkspace());
+			IFileAccess ws = createFileAccess();
 
 			for (Entry<String, DBIDefinition> entry : importInfo.datasourcesMap.entrySet())
 			{
@@ -944,7 +952,7 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 				throw new RepositoryException("Error importing metad data table, Cannot find internal data model manager.");
 			}
 
-			WorkspaceFileAccess ws = new WorkspaceFileAccess(ServoyModel.getWorkspace());
+			IFileAccess ws = createFileAccess();
 			for (Entry<String, Set<MetadataDef>> defs : importInfo.metadataMap.entrySet())
 			{
 				String serverName = defs.getKey();
