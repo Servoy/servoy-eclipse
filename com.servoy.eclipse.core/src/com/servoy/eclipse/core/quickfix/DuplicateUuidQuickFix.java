@@ -74,7 +74,7 @@ public class DuplicateUuidQuickFix implements IMarkerResolution
 				{
 					// as everything depends on uuid we have to do this low level
 					EclipseRepository repository = (EclipseRepository)servoyProject.getSolution().getRepository();
-					IFileAccess fileAccess = new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
+					IFileAccess fileAccess = createFileAccess();
 					Pair<String, String> filepathname = SolutionSerializer.getFilePath(persist, false);
 					String fileRelativePath = filepathname.getLeft() + filepathname.getRight();
 					if (persist.getParent() instanceof Relation)
@@ -138,5 +138,13 @@ public class DuplicateUuidQuickFix implements IMarkerResolution
 			}
 		}
 
+	}
+
+	/**
+	 * The file access that the file of the persist is written with: the workspace.
+	 */
+	protected IFileAccess createFileAccess()
+	{
+		return new WorkspaceFileAccess(ResourcesPlugin.getWorkspace());
 	}
 }
