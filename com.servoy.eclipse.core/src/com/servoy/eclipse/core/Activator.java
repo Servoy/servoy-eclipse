@@ -1316,12 +1316,13 @@ public class Activator extends Plugin
 			new Object[] { parentFile, Integer.valueOf(version), Integer.valueOf(releaseNumber), Boolean.valueOf(lts), listener }));
 	}
 
-	// TODO how to upgrade plugins after servoy developer update
-	private void checkApplicationServerVersion(IApplicationServerSingleton applicationServer)
+	/**
+	 * The release number of the application server in the given directory: the one of its lib/j2db.jar, or else the one in its
+	 * lib/version.txt; when neither is there, the version file is created for this release and null is returned. Package visible so that
+	 * a unit test can call it.
+	 */
+	Integer readApplicationServerVersion(String appServerDir)
 	{
-		if (ModelUtils.isTestRunning()) return;
-		// check the app server dir
-		final String appServerDir = applicationServer.getServoyApplicationServerDirectory();
 		File j2dbLib = new File(appServerDir, "lib/j2db.jar");
 
 		Integer ver = null;
@@ -1368,6 +1369,16 @@ public class Activator extends Plugin
 				getLog().log(new Status(IStatus.ERROR, getBundle().getSymbolicName(), "Unexpected exception", e));
 			}
 		}
+		return ver;
+	}
+
+	// TODO how to upgrade plugins after servoy developer update
+	private void checkApplicationServerVersion(IApplicationServerSingleton applicationServer)
+	{
+		if (ModelUtils.isTestRunning()) return;
+		// check the app server dir
+		final String appServerDir = applicationServer.getServoyApplicationServerDirectory();
+		Integer ver = readApplicationServerVersion(appServerDir);
 		if (ver != null)
 		{
 			final int version = ver.intValue();

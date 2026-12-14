@@ -511,6 +511,18 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 				return true;
 			}
 		});
+		installWorkingSetChangeListener();
+		installServerTableColumnListener();
+
+		addActiveProjectListener(backgroundTableLoader);
+		backgroundTableLoader.startLoadingOfServers();
+	}
+
+	/**
+	 * Writes the Servoy working sets to the resources project when they change; package visible so that a unit test can install it.
+	 */
+	void installWorkingSetChangeListener()
+	{
 		workingSetChangeListener = new IPropertyChangeListener()
 		{
 			@Override
@@ -520,10 +532,6 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 			}
 		};
 		PlatformUI.getWorkbench().getWorkingSetManager().addPropertyChangeListener(workingSetChangeListener);
-		installServerTableColumnListener();
-
-		addActiveProjectListener(backgroundTableLoader);
-		backgroundTableLoader.startLoadingOfServers();
 	}
 
 	void installServerConfigSyncer()
@@ -1522,7 +1530,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 	}
 
-	private void testBuildPaths(ServoyProject sp, Set<ServoyProject> processed)
+	// package visible so that a unit test can call it
+	void testBuildPaths(ServoyProject sp, Set<ServoyProject> processed)
 	{
 		if (sp == null || sp.getProject() == null || !sp.getProject().exists()) return;
 		if (processed.add(sp))
@@ -3797,7 +3806,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	}
 
 
-	private void readWorkingSetsFromResourcesProject()
+	// package visible so that a unit test can call it
+	void readWorkingSetsFromResourcesProject()
 	{
 		if (workingSetChangeListener == null)
 		{
