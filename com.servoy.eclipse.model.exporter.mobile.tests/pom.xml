@@ -23,19 +23,13 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<classpathDependencyExcludes combine.children="append">
-						<!-- the helpers of model.tests (ModelTestAccess, RepositoryFixture, ...) are in the package com.servoy.eclipse.model, so
-						     the signed model jar is replaced by its compiled classes too -->
+						<!-- MobileModelTestAccess is in the package com.servoy.eclipse.model (it calls a package-private method), so the signed
+						     model jar is replaced by its compiled classes: a package cannot be split between a signed and an unsigned jar -->
 						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.model</classpathDependencyExclude>
 						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.model</classpathDependencyExclude>
-						<!-- the helpers of model.tests are in that package too: its signed jar (built before this module in a full
-						     reactor build) is replaced by its compiled classes as well -->
-						<classpathDependencyExclude>com.servoy:com.servoy.eclipse.model.tests</classpathDependencyExclude>
-						<classpathDependencyExclude>p2.eclipse.plugin:com.servoy.eclipse.model.tests</classpathDependencyExclude>
 					</classpathDependencyExcludes>
 					<additionalClasspathElements combine.children="append">
 						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.model/target/classes</additionalClasspathElement>
-						<!-- the test helpers (ModelTestAccess, tests.utils.*) of the model unit tests -->
-						<additionalClasspathElement>${project.basedir}/../com.servoy.eclipse.model.tests/target/classes</additionalClasspathElement>
 					</additionalClasspathElements>
 				</configuration>
 			</plugin>

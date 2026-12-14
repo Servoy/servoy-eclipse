@@ -55,11 +55,8 @@ import org.sablo.websocket.utils.JSONUtils.EmbeddableJSONWriter;
 
 import com.servoy.eclipse.model.Activator;
 import com.servoy.eclipse.model.ING2WarExportModel;
-import com.servoy.eclipse.model.ModelTestAccess;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
-import com.servoy.eclipse.model.tests.utils.RepositoryFixture;
-import com.servoy.eclipse.model.tests.utils.TestFlattenedSolution;
 import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.ScriptNameValidator;
 import com.servoy.j2db.persistence.Solution;
@@ -78,7 +75,7 @@ class MobileExporterExportTest
 	@TempDir
 	Path dir;
 
-	private RepositoryFixture fixture;
+	private MobileTestSolutions fixture;
 	private Solution solution;
 	private IServoyModel model;
 	private MockedStatic<Activator> activator;
@@ -90,10 +87,10 @@ class MobileExporterExportTest
 	@BeforeEach
 	void setUp() throws Exception
 	{
-		fixture = new RepositoryFixture();
+		fixture = new MobileTestSolutions();
 		solution = fixture.newSolution("sol");
 		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.MOBILE);
-		model = ModelTestAccess.installMockServoyModel();
+		model = fixture.model();
 		ServoyProject servoyProject = mock(ServoyProject.class);
 		when(servoyProject.getSolution()).thenReturn(solution);
 		when(model.getServoyProject("sol")).thenReturn(servoyProject);
@@ -173,7 +170,7 @@ class MobileExporterExportTest
 
 	private MobileExporter exporter() throws Exception
 	{
-		when(model.getFlattenedSolution()).thenReturn(new TestFlattenedSolution(solution));
+		when(model.getFlattenedSolution()).thenReturn(MobileTestSolutions.flattened(solution));
 		MobileExporter exporter = new MobileExporter(null);
 		exporter.setSolutionName("sol");
 		exporter.setOutputFolder(dir.resolve("out").toFile());

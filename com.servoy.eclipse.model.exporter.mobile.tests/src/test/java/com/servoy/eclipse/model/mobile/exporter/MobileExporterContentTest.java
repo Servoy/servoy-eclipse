@@ -44,11 +44,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sablo.specification.WebObjectSpecification;
 
-import com.servoy.eclipse.model.ModelTestAccess;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
-import com.servoy.eclipse.model.tests.utils.RepositoryFixture;
-import com.servoy.eclipse.model.tests.utils.TestFlattenedSolution;
 import com.servoy.j2db.persistence.Field;
 import com.servoy.j2db.persistence.IColumnTypes;
 import com.servoy.j2db.persistence.IPersist;
@@ -69,7 +66,7 @@ class MobileExporterContentTest
 	private static final ScriptNameValidator VALIDATOR = new ScriptNameValidator();
 	private static final String DATA_PREFIX = "var _solutiondata_ = ";
 
-	private RepositoryFixture fixture;
+	private MobileTestSolutions fixture;
 	private Solution solution;
 	private IServoyModel model;
 	private ServoyProject servoyProject;
@@ -77,10 +74,10 @@ class MobileExporterContentTest
 	@BeforeEach
 	void setUp() throws Exception
 	{
-		fixture = new RepositoryFixture();
+		fixture = new MobileTestSolutions();
 		solution = fixture.newSolution("sol");
 		((SolutionMetaData)solution.getRootObjectMetaData()).setSolutionType(SolutionMetaData.MOBILE);
-		model = ModelTestAccess.installMockServoyModel();
+		model = fixture.model();
 		servoyProject = mock(ServoyProject.class);
 		when(servoyProject.getSolution()).thenReturn(solution);
 		when(servoyProject.getEditingSolution()).thenReturn(solution);
@@ -96,7 +93,7 @@ class MobileExporterContentTest
 
 	private MobileExporter exporter() throws Exception
 	{
-		when(model.getFlattenedSolution()).thenReturn(new TestFlattenedSolution(solution));
+		when(model.getFlattenedSolution()).thenReturn(MobileTestSolutions.flattened(solution));
 		return new MobileExporter(null);
 	}
 

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.servoy.eclipse.model.ModelTestAccess;
+import com.servoy.eclipse.model.MobileModelTestAccess;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
@@ -19,7 +19,7 @@ class MobileExporterTest
 	@BeforeEach
 	void setUp()
 	{
-		app = ModelTestAccess.installMockApplicationServer();
+		app = MobileModelTestAccess.installMockApplicationServer();
 		com.servoy.j2db.persistence.IServerManagerInternal sm = org.mockito.Mockito.mock(com.servoy.j2db.persistence.IServerManagerInternal.class);
 		when(app.getServerManager()).thenReturn(sm);
 		when(app.getWebServerPort()).thenReturn(8080);
@@ -28,7 +28,7 @@ class MobileExporterTest
 	@AfterEach
 	void tearDown()
 	{
-		ModelTestAccess.reset();
+		MobileModelTestAccess.reset();
 	}
 
 	@Test
