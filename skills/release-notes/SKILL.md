@@ -1,6 +1,8 @@
 ---
 name: release-notes
 description: "Use when generating Servoy product release notes across the multi-repo checkout (sablo, server, servoy-client, servoy-eclipse, servoy-extensions, plus rhino, the DLTK repos and Servoy-Copilot when present): collect commits between two tags, filter to product-relevant cases, review each case's Jira security level (public vs private) with the user, then write the public cases into the GitBook major-release document (release-notes/<major>.md). Triggered by 'release notes', 'generate release notes', 'release notes for 2026.9_RC2', or '/release-notes'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Release Notes — Cross-Repo Generator

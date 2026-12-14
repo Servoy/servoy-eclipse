@@ -1,6 +1,8 @@
 ---
 name: prove-finding
 description: "Use to turn a review finding (a claimed bug or regression) into an executable test and report the outcome as evidence: Proven (the test fails on the claimed behaviour), Not reproduced (the test passes), Inconclusive, or Unprovable. Invoked by the case-review Phase F option 'Prove findings with a test' and by the SDD code-review gate option 'Prove blocking findings'; also usable standalone with a claim and a file:line location. Writes only a new test file; the orchestrator (or, standalone, you) owns every user prompt."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Prove Finding - Executable Evidence For Review Findings

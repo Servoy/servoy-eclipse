@@ -2,7 +2,7 @@
 description: Generate Servoy product release notes across the five-repo checkout between two tags — Bug Fixes / Other Changes / Dependency Updates tables and a case list.
 ---
 
-Load the `release-notes` skill and run the release-notes pipeline.
+Load the `release-notes` skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/release-notes/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `release-notes/SKILL.md`; relative paths inside the skill resolve against that file's directory) and run the release-notes pipeline.
 
 User input: $ARGUMENTS
 

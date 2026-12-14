@@ -2,7 +2,7 @@
 description: Draft or publish a GitHub release for a Servoy component package — tags, builds the release zip, generates a changelog, publishes via gh.
 ---
 
-Load the `servoy-component-release` skill and execute the release pipeline for this component package.
+Load the `servoy-component-release` skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/servoy-component-release/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `servoy-component-release/SKILL.md`; relative paths inside the skill resolve against that file's directory) and execute the release pipeline for this component package.
 
 User input: $ARGUMENTS
 

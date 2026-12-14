@@ -2,7 +2,7 @@
 description: Update the bundled Node.js and pnpm runtime versions across the Servoy Developer IDE — the five com.servoy.eclipse.nodejs.* plugins, the Angular-build poms, and feature.xml.
 ---
 
-Load the `update-node-pnpm` skill and run the Node/pnpm runtime update pipeline.
+Load the `update-node-pnpm` skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/update-node-pnpm/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `update-node-pnpm/SKILL.md`; relative paths inside the skill resolve against that file's directory) and run the Node/pnpm runtime update pipeline.
 
 User input: $ARGUMENTS
 

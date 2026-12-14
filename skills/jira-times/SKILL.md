@@ -1,6 +1,8 @@
 ---
 name: jira-times
 description: "Report the time (worklog) the current user logged on Jira cases over a date range. Triggered by '/jira-times', 'jira times', 'how much time did I write', 'my worklog', 'time I logged on cases', or a phrase like 'get me all the times from <date> until now'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Skill: jira-times

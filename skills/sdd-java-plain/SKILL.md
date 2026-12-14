@@ -1,6 +1,8 @@
 ---
 name: sdd-java-plain
 description: "Spec-Driven Development pipeline for plain-Java / standard-Maven repositories (NOT Eclipse-OSGi/Tycho — no MANIFEST/Require-Bundle, dependencies in pom.xml, JUnit 6 + Mockito by default unless the repo's project-context names another test framework such as GWTTestCase, mvn build/test): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command (or /sdd-java in mixed repos), 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a plain-Java repo."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # SDD — Spec-Driven Development Pipeline (plain Java / Maven)
@@ -26,7 +28,7 @@ Eclipse-OSGi/Tycho plugin repo, use the `sdd-java-eclipse` skill instead.
 The phase instruction files live in a `phases/` directory **next to this `SKILL.md`**.
 This skill is installed globally, so `phases/` is generally **NOT** under the current
 working directory. Resolve the phase files relative to **this skill's own location** —
-the absolute path shown for this skill in your available-skills listing — and read them
+the directory of the `SKILL.md` you read to start this skill (this skill is hidden from the available-skills listing) — and read them
 with the `read` tool using that absolute path.
 
 Phase files: `phases/triage.md`, `phases/pm-agent.md`, `phases/coding.md`,
@@ -348,7 +350,7 @@ of this flow. Before spawning:
    `INTEGRATION_CONFIRMED=true|false`; when `false` those findings are `Unprovable`
    ("integration run declined").
 
-Then load the `prove-finding` skill and spawn a `subagent(agent='general')` with its
+Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent(agent='general')` with its
 instructions plus `MODE=sdd`, `PROJECT_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
 `INTEGRATION_CONFIRMED` and the Blocking findings that carry a `Proposed proof:` block
 (`Claim:`, `Location:`, `Runner:`, `Cost:`, `Category:`). No `EXPECTED_REF` is passed (the

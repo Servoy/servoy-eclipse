@@ -1,6 +1,8 @@
 ---
 name: update-node-pnpm
 description: "Use when updating the bundled Node.js and/or pnpm runtime versions in the Servoy Developer Eclipse IDE (the five com.servoy.eclipse.nodejs.* platform plugins plus the frontend-maven-plugin nodeVersion in the Angular build poms). Bumps Node to the latest patch of the current LTS line (minor/patch bumps applied directly; a new LTS major is first checked against Angular support before proposing), bumps the bundled pnpm to the latest, and updates every place the versions appear: the five plugin.xml node paths, the five MANIFEST.MF + pom <version> (Node), the pnpm.version pom property, the nodeVersion in the three Angular-build poms, and the five feature.xml plugin versions. Triggered by 'update node', 'update pnpm', 'update_node', 'bump node', 'bump pnpm', 'update the bundled node/pnpm', or '/update-node-pnpm'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Update bundled Node.js & pnpm

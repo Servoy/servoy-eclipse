@@ -1,6 +1,8 @@
 ---
 name: case-review
 description: "Use when a human needs help reviewing an issue that someone else already implemented: explain what changed and why, assess regression risk and blast radius, flag security concerns, and produce a guided walkthrough plus a manual test plan. Works in any git repository. Triggered by 'case review', 'review this case', 'peer review', 'review SVY-12345', or '/case-review'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Case Review — Peer Review Assistant
@@ -18,7 +20,7 @@ repository's own conventions and tooling rather than assuming them.
 The phase instruction files live in a `phases/` directory **next to this `SKILL.md`**.
 This skill may be installed globally, so `phases/` is generally **not** under the current
 working directory. Resolve the phase files relative to **this skill's own location** —
-the absolute path shown for this skill in your available-skills listing — and read them
+the directory of the `SKILL.md` you read to start this skill (this skill is hidden from the available-skills listing) — and read them
 with the `read` tool using that absolute path.
 
 Phase files: `phases/context.md`, `phases/narrative.md`, `phases/regression.md`,
@@ -467,7 +469,7 @@ Handling:
      `INTEGRATION_CONFIRMED=true|false`; when `false` those findings are `Unprovable`
      ("integration run declined").
 
-  Then load the `prove-finding` skill and spawn a `subagent` (`agent: general`) with its
+  Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent` (`agent: general`) with its
   instructions plus `MODE=case-review`, `REPO_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
   `INTEGRATION_CONFIRMED`, and the selected findings (`Claim:`, `Location:`, `Runner:`,
   `Cost:`, `Category:`). Also pass `EXPECTED_REF` (the tip commit of the reviewed range per

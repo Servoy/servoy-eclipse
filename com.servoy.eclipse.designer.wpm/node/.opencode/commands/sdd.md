@@ -1,12 +1,11 @@
-﻿---
+---
 description: Run the Spec-Driven Development pipeline (Jira -> triage -> spec -> code -> review -> tests) for this Angular repo.
 agent: build
 ---
 
 Run the full Spec-Driven Development pipeline for this repository.
 
-This repo is an **Angular** project, so load and follow the **sdd-angular** skill (call the
-`skill` tool with id `sdd-angular`). That skill is the orchestrator; it defines every phase
+This repo is an **Angular** project, so load and follow the **sdd-angular** skill (do NOT use the `skill` tool, this skill is hidden from the model: read `<skills-dir>/sdd-angular/SKILL.md` with the `read` tool, where `<skills-dir>` is the entry of `skills` in `~/.config/opencode/opencode.json` that contains `sdd-angular/SKILL.md`; relative paths inside the skill resolve against that file's directory). That skill is the orchestrator; it defines every phase
 and the human approval gates.
 
 As the skill's `PROJECT_CONTEXT`, read the repository-local file

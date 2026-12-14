@@ -1,6 +1,8 @@
 ---
 name: tech-debt
 description: "Use when deciding whether a Servoy Jira case is technical debt and should carry the label `tech-debt`: classify one case or a list of cases as ja / nee / borderline with a short reason, propose label changes, and learn from the user's decisions by updating the rules and examples in this skill. Triggered by 'tech debt', 'tech-debt', 'technical debt', 'is this tech debt', 'classify tech debt', 'tech debt label', or '/tech-debt'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Skill: tech-debt

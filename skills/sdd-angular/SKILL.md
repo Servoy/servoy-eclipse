@@ -1,6 +1,8 @@
 ---
 name: sdd-angular
 description: "Spec-Driven Development pipeline for Servoy Angular repositories (TiNG NG-client, RFB/WPM designers, web-component packages): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command, 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in an Angular repo."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # SDD — Spec-Driven Development Pipeline (Angular)
@@ -22,7 +24,7 @@ runner, or build commands.
 The phase instruction files live in a `phases/` directory **next to this `SKILL.md`**.
 This skill is installed globally, so `phases/` is generally **NOT** under the current
 working directory. Resolve the phase files relative to **this skill's own location** — the
-absolute path shown for this skill in your available-skills listing — and read them with the
+directory of the `SKILL.md` you read to start this skill (this skill is hidden from the available-skills listing) — and read them with the
 `read` tool using that absolute path.
 
 Phase files: `phases/triage.md`, `phases/pm-agent.md`, `phases/coding.md`,
@@ -259,7 +261,7 @@ of this flow. Before spawning:
 3. Proofs are always `plain` (Vitest); there is no integration cost step. Pass
    `INTEGRATION_CONFIRMED=false`.
 
-Then load the `prove-finding` skill and spawn a `subagent(agent='general')` with its
+Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent(agent='general')` with its
 instructions plus `MODE=sdd`, `PROJECT_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
 `INTEGRATION_CONFIRMED` and the Blocking findings that carry a `Proposed proof:` block
 (`Claim:`, `Location:`, `Runner:`, `Cost:`, `Category:`). No `EXPECTED_REF` is passed (the

@@ -1,6 +1,8 @@
 ---
 name: servoy-component-release
 description: "Use when releasing a Servoy component package: create a git tag and publish a GitHub release with a changelog and the built zip asset. Triggered by 'release', 'publish', 'github release', 'draft release', 'tag', or '/release'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Servoy Component Release Pipeline

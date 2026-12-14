@@ -1,6 +1,8 @@
 ---
 name: servoy-component-migration
 description: "Use when migrating a Servoy component package to the latest standards: Angular 22, Vitest, ESLint flat config, standalone components, signals, OnPush, zoneless readiness. Triggered by 'migrate', 'migration', 'upgrade angular', 'standalone migration', or '/migrate'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Servoy Component Migration Pipeline

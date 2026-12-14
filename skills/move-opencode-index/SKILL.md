@@ -1,6 +1,8 @@
 ---
 name: move-opencode-index
 description: "Use when the open-codebase-index plugin keeps writing its index/heartbeat files under <repo>/.opencode/index and Eclipse (native hooks/refresh) keeps refreshing the Servoy repos because of it. Checks that the installed open-codebase-index plugin supports the `indexPath` setting (0.39.0+), then helps the user move every repo's .opencode/index into ~/.local/share/open-codebase-index with a generated per-OS script (Windows PowerShell or Linux/macOS bash) that the user runs OUTSIDE OpenChamber, and writes a git-excluded .opencode/codebase-index.json per repo. Triggered by 'move opencode index', 'move the index dirs', 'index keeps refreshing eclipse', 'indexPath', or '/move-opencode-index'."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Move the open-codebase-index index out of the git checkouts

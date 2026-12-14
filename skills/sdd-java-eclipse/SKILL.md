@@ -1,6 +1,8 @@
 ---
 name: sdd-java-eclipse
 description: "Spec-Driven Development pipeline for Servoy Java / Eclipse-OSGi repositories (Tycho plugins and plain-Java-OSGi libs): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command, 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a Java repo. A repo whose /sdd command names sdd-java-eclipse-next (today: servoy-eclipse, whose Java tests follow the current Java test rules) uses that skill instead."
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # SDD — Spec-Driven Development Pipeline (Java / Eclipse-OSGi)
@@ -21,7 +23,7 @@ or plain-Java-OSGi bundles). Everything project-specific comes from the repo's o
 The phase instruction files live in a `phases/` directory **next to this `SKILL.md`**.
 This skill is installed globally, so `phases/` is generally **NOT** under the current
 working directory. Resolve the phase files relative to **this skill's own location** —
-the absolute path shown for this skill in your available-skills listing — and read them
+the directory of the `SKILL.md` you read to start this skill (this skill is hidden from the available-skills listing) — and read them
 with the `read` tool using that absolute path.
 
 Phase files: `phases/triage.md`, `phases/pm-agent.md`, `phases/coding.md`,
@@ -342,7 +344,7 @@ of this flow. Before spawning:
    `INTEGRATION_CONFIRMED=true|false`; when `false` those findings are `Unprovable`
    ("integration run declined").
 
-Then load the `prove-finding` skill and spawn a `subagent(agent='general')` with its
+Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent(agent='general')` with its
 instructions plus `MODE=sdd`, `PROJECT_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
 `INTEGRATION_CONFIRMED` and the Blocking findings that carry a `Proposed proof:` block
 (`Claim:`, `Location:`, `Runner:`, `Cost:`, `Category:`). No `EXPECTED_REF` is passed (the
