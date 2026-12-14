@@ -100,10 +100,7 @@ public class CreatedDatabaseJob implements IRunnableWithProgress
 		}
 		try
 		{
-			ProcessBuilder pb = new ProcessBuilder(quote + batchFile.getAbsolutePath() + quote);
-			pb.directory(batchFile.getParentFile());
-			Process process = pb.start();
-			process.waitFor();
+			runScript(batchFile, quote);
 		}
 		catch (Exception e)
 		{
@@ -114,16 +111,12 @@ public class CreatedDatabaseJob implements IRunnableWithProgress
 
 		try
 		{
-			ProcessBuilder pb = null;
 			File startPostgres = new File(batchFile.getParentFile().getParentFile(), "startpostgres.bat");
 			if (Utils.getPlatform() != Utils.PLATFORM_WINDOWS)
 			{
 				startPostgres = new File(batchFile.getParentFile().getParentFile(), "startpostgres.sh");
 			}
-			pb = new ProcessBuilder(quote + startPostgres.getAbsolutePath() + quote);
-			pb.directory(startPostgres.getParentFile());
-			Process process = pb.start();
-			process.waitFor();
+			runScript(startPostgres, quote);
 		}
 		catch (Exception e)
 		{
@@ -177,8 +170,27 @@ public class CreatedDatabaseJob implements IRunnableWithProgress
 		{
 			ServoyLog.logError(e);
 		}
-		Activator.getDefault().setPostgresChecked();
+		postgresChecked();
 		monitor.worked(1);
+	}
+
+	/**
+	 * Runs the script in its own directory and waits until it is done; package visible so that a unit test can run no processes.
+	 */
+	void runScript(File script, String quote) throws Exception
+	{
+		ProcessBuilder pb = new ProcessBuilder(quote + script.getAbsolutePath() + quote);
+		pb.directory(script.getParentFile());
+		Process process = pb.start();
+		process.waitFor();
+	}
+
+	/**
+	 * Tells the activator that the PostgreSQL install is checked; package visible so that a unit test can run without the plugin.
+	 */
+	void postgresChecked()
+	{
+		Activator.getDefault().setPostgresChecked();
 	}
 
 	/**

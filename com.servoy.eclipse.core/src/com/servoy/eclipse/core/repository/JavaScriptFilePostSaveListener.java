@@ -136,34 +136,7 @@ public class JavaScriptFilePostSaveListener implements IPostSaveListener
 				MultiTextEdit textEdit = servoyModel.getScriptFileChanges(persist, scriptFile);
 				if (textEdit != null && textEdit.getChildrenSize() > 0)
 				{
-					ITextFileBufferManager textFileBufferManager = FileBuffers.getTextFileBufferManager();
-					try
-					{
-						textFileBufferManager.connect(scriptFile.getFullPath(), LocationKind.IFILE, new SubProgressMonitor(monitor, 1));
-					}
-					catch (CoreException e)
-					{
-						ServoyLog.logError(e);
-						continue;
-					}
-
-					try
-					{
-						ITextFileBuffer textFileBuffer = textFileBufferManager.getTextFileBuffer(scriptFile.getFullPath(), LocationKind.IFILE);
-						IDocument document = textFileBuffer.getDocument();
-						textEdit.apply(document);
-					}
-					finally
-					{
-						try
-						{
-							textFileBufferManager.disconnect(scriptFile.getFullPath(), LocationKind.IFILE, new SubProgressMonitor(monitor, 1));
-						}
-						catch (CoreException e)
-						{
-							ServoyLog.logError(e);
-						}
-					}
+					applyToScriptFile(scriptFile, textEdit, monitor);
 				}
 			}
 
@@ -171,6 +144,42 @@ public class JavaScriptFilePostSaveListener implements IPostSaveListener
 		catch (Exception e)
 		{
 			ServoyLog.logError(e);
+		}
+	}
+
+	/**
+	 * Applies the changes to the text buffer of the script file; package visible so that a unit test can run without the file buffers
+	 * plugin.
+	 */
+	void applyToScriptFile(IFile scriptFile, MultiTextEdit textEdit, IProgressMonitor monitor) throws Exception
+	{
+		ITextFileBufferManager textFileBufferManager = FileBuffers.getTextFileBufferManager();
+		try
+		{
+			textFileBufferManager.connect(scriptFile.getFullPath(), LocationKind.IFILE, new SubProgressMonitor(monitor, 1));
+		}
+		catch (CoreException e)
+		{
+			ServoyLog.logError(e);
+			return;
+		}
+
+		try
+		{
+			ITextFileBuffer textFileBuffer = textFileBufferManager.getTextFileBuffer(scriptFile.getFullPath(), LocationKind.IFILE);
+			IDocument document = textFileBuffer.getDocument();
+			textEdit.apply(document);
+		}
+		finally
+		{
+			try
+			{
+				textFileBufferManager.disconnect(scriptFile.getFullPath(), LocationKind.IFILE, new SubProgressMonitor(monitor, 1));
+			}
+			catch (CoreException e)
+			{
+				ServoyLog.logError(e);
+			}
 		}
 	}
 }

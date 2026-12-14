@@ -309,20 +309,12 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 		{
 			if (serverNameForRepositoryUserData == null)
 			{
-				int[] selectedOption = new int[1];
 				ServoyModelManager.getServoyModelManager().getServoyModel();
 				String[] serverNames = ApplicationServerRegistry.get().getServerManager().getServerNames(true, true, true, false);
-				Display.getDefault().syncExec(new Runnable()
-				{
-					public void run()
-					{
-						final OptionDialog optionDialog = new OptionDialog(shell, "User data in Repository Server", null,
-							"The solution contains user data in the repository server, this is not recommended. Choose another server for the user data if you wish.",
-							MessageDialog.WARNING, new String[] { "OK", "Skip" }, 0, serverNames, 0);
-						retval = optionDialog.open();
-						selectedOption[0] = optionDialog.getSelectedOption();
-					}
-				});
+				int[] selectedOption = new int[1];
+				retval = openOptionDialog("User data in Repository Server",
+					"The solution contains user data in the repository server, this is not recommended. Choose another server for the user data if you wish.",
+					MessageDialog.WARNING, new String[] { "OK", "Skip" }, 0, serverNames, 0, selectedOption);
 				if (retval == Window.OK)
 				{
 					serverNameForRepositoryUserData = serverNames[selectedOption[0]];
@@ -388,12 +380,8 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 				{
 					if (!serverConfig.isEnabled())
 					{
-						boolean[] enable = new boolean[] { true };
-						Display.getDefault().syncExec(() -> {
-							enable[0] = MessageDialog.openConfirm(shell, "Server found",
-								"The database server '" + name + "' was found, but it is disabled. Do you wish to enable it?");
-						});
-						if (!enable[0])
+						if (!askConfirmation("Server found",
+							"The database server '" + name + "' was found, but it is disabled. Do you wish to enable it?"))
 						{
 							return CANCEL_ACTION;
 						}
@@ -445,17 +433,9 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 					String[] buttons = serverConfig != null ? new String[] { "Replace Server", "Create Server", "Cancel" }
 						: new String[] { "Replace Server", "Cancel" };
 					int defaultOption = serverConfig != null ? 1 : 0;
-					Display.getDefault().syncExec(new Runnable()
-					{
-						public void run()
-						{
-							final OptionDialog optionDialog = new OptionDialog(shell, "Server '" + name + "'not found", null, "Server with name '" + name +
-								"' is not found, but used by the import solution, select another server to use, try to create a new server or press cancel to cancel import and define the server first.",
-								MessageDialog.WARNING, buttons, defaultOption, serverNames, defaultOption);
-							retval = optionDialog.open();
-							selectedOption[0] = optionDialog.getSelectedOption();
-						}
-					});
+					retval = openOptionDialog("Server '" + name + "'not found", "Server with name '" + name +
+						"' is not found, but used by the import solution, select another server to use, try to create a new server or press cancel to cancel import and define the server first.",
+						MessageDialog.WARNING, buttons, defaultOption, serverNames, defaultOption, selectedOption);
 					if (serverConfig != null && retval == 1)
 					{
 						// create server option
@@ -822,6 +802,22 @@ public class EclipseImportUserChannel implements IXMLImportUserChannel
 	protected boolean askQuestion(String title, String message)
 	{
 		return UIUtils.askQuestion(shell, title, message);
+	}
+
+	/**
+	 * Opens a dialog in the UI thread in which the user picks one of the options and presses one of the buttons; returns the index of the
+	 * pressed button and puts the index of the picked option in selectedOption[0].
+	 */
+	protected int openOptionDialog(String title, String message, int imageType, String[] buttons, int defaultIndex, String[] options, int defaultOption,
+		int[] selectedOption)
+	{
+		int[] pressed = new int[1];
+		Display.getDefault().syncExec(() -> {
+			OptionDialog optionDialog = new OptionDialog(shell, title, null, message, imageType, buttons, defaultIndex, options, defaultOption);
+			pressed[0] = optionDialog.open();
+			selectedOption[0] = optionDialog.getSelectedOption();
+		});
+		return pressed[0];
 	}
 
 	/** Opens a message dialog with the given buttons in the UI thread and returns the index of the pressed button. */
