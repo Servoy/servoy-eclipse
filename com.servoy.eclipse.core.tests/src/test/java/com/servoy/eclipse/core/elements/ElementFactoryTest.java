@@ -68,6 +68,7 @@ import com.servoy.j2db.persistence.IDataProvider;
 import com.servoy.j2db.persistence.IFormElement;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IValidateName;
+import com.servoy.j2db.persistence.Media;
 import com.servoy.j2db.persistence.Portal;
 import com.servoy.j2db.persistence.RectShape;
 import com.servoy.j2db.persistence.Relation;
@@ -876,5 +877,146 @@ class ElementFactoryTest
 		assertEquals("ac", INameGenerate.GENERATE_NAME_PREPEND_CHAR.generateName("a", 1));
 		assertEquals("accc", INameGenerate.GENERATE_NAME_PREPEND_CHAR.generateName("a", 3));
 		assertEquals("a_3", INameGenerate.GENERATE_NAME_PREPEND_N.generateName("a", 3));
+	}
+
+	/** the flattened solution indexes the media when it is first asked for one; give every lookup one that sees the media added since */
+	private void freshFlattenedSolutionPerLookup()
+	{
+		when(model.getEditingFlattenedSolution(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> CoreTestSolution.flattened(solution));
+	}
+
+	private Media media(String name, int width, int height) throws Exception
+	{
+		freshFlattenedSolutionPerLookup();
+		Media media = solution.createNewMedia(validator, name);
+		java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB), "png", png);
+		media.setPermMediaData(png.toByteArray());
+		return media;
+	}
+
+	@Test
+	void anImageIsALabelWithTheMediaInTheSizeOfTheImage() throws Exception
+	{
+		Media logo = media("logo.png", 120, 45);
+
+		GraphicalComponent label = (GraphicalComponent)ElementFactory.createImage(form, logo, new Point(15, 25));
+
+		assertEquals("", label.getText());
+		assertEquals(logo.getUUID().toString(), label.getImageMediaID());
+		assertEquals(new java.awt.Point(15, 25), label.getLocation());
+		assertEquals(new Dimension(120, 45), label.getSize());
+		assertTrue(label.getTransparent(), "the png has an alpha channel");
+	}
+
+	@Test
+	void aVerySmallImageGetsALabelOfAtLeastTenPixelsKeepingTheDifference() throws Exception
+	{
+		Media wideImage = media("wide.png", 4, 2);
+		Media tallImage = media("tall.png", 3, 8);
+
+		GraphicalComponent wide = (GraphicalComponent)ElementFactory.createImage(form, wideImage, null);
+		GraphicalComponent tall = (GraphicalComponent)ElementFactory.createImage(form, tallImage, null);
+
+		assertEquals(new Dimension(12, 10), wide.getSize());
+		assertEquals(new Dimension(10, 15), tall.getSize());
+		assertEquals(new java.awt.Point(0, 0), wide.getLocation());
+	}
+
+	@Test
+	void aMediaThatIsNoImageGivesNoLabel() throws Exception
+	{
+		freshFlattenedSolutionPerLookup();
+		Media text = solution.createNewMedia(validator, "readme.txt");
+		text.setPermMediaData("not an image".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+		assertNull(ElementFactory.createImage(form, text, new Point(0, 0)));
+		assertNull(findElement(GraphicalComponent.class));
+	}
+
+	@Test
+	void aLayoutContainerCopiedToAnotherFormKeepsItsNameAndTheNamesOfItsChildren() throws Exception
+	{
+		com.servoy.j2db.persistence.LayoutContainer row = form.createNewLayoutContainer();
+		row.setName("row");
+		com.servoy.j2db.persistence.LayoutContainer column = row.createNewLayoutContainer();
+		column.setName("column");
+		column.createNewWebComponent("btn", "bootstrapcomponents-button");
+		Form other = solution.createNewForm(validator, null, "customers", null, false, new Dimension(300, 200));
+
+		com.servoy.j2db.persistence.LayoutContainer copy = (com.servoy.j2db.persistence.LayoutContainer)ElementFactory.copyComponent(other, row, 0, 0,
+			com.servoy.j2db.persistence.IRepository.LAYOUTCONTAINERS, null);
+
+		assertEquals("row", copy.getName());
+		com.servoy.j2db.persistence.LayoutContainer copiedColumn = (com.servoy.j2db.persistence.LayoutContainer)copy.getAllObjects().next();
+		assertEquals("column", copiedColumn.getName());
+		assertEquals("btn", ((com.servoy.j2db.persistence.WebComponent)copiedColumn.getAllObjects().next()).getName());
+	}
+
+	@Test
+	void aLayoutContainerCopiedNextToATakenNameGetsAGeneratedName() throws Exception
+	{
+		com.servoy.j2db.persistence.LayoutContainer row = form.createNewLayoutContainer();
+		row.setName("row");
+		row.createNewWebComponent("btn", "bootstrapcomponents-button");
+		Form other = solution.createNewForm(validator, null, "customers", null, false, new Dimension(300, 200));
+		validator.taken.add("btn");
+
+		com.servoy.j2db.persistence.LayoutContainer copy = (com.servoy.j2db.persistence.LayoutContainer)ElementFactory.copyComponent(other, row, 0, 0,
+			com.servoy.j2db.persistence.IRepository.LAYOUTCONTAINERS, null);
+
+		assertEquals("row", copy.getName());
+		String copiedButton = ((com.servoy.j2db.persistence.WebComponent)copy.getAllObjects().next()).getName();
+		assertNotEquals("btn", copiedButton, "the taken name is not used");
+		assertTrue(copiedButton.startsWith("btn"), copiedButton);
+	}
+
+	private static com.servoy.eclipse.model.repository.EclipseRepository serializingRepository()
+	{
+		return mock(com.servoy.eclipse.model.repository.EclipseRepository.class,
+			org.mockito.Mockito.withSettings().defaultAnswer(org.mockito.Mockito.CALLS_REAL_METHODS));
+	}
+
+	@Test
+	void anElementsTemplateHasTheElementsSortedRelativeToTheTopLeftWithTheirSize() throws Exception
+	{
+		GraphicalComponent below = ElementFactory.createLabel(form, "below", new Point(40, 90));
+		GraphicalComponent above = ElementFactory.createLabel(form, "above", new Point(60, 30));
+		above.setSize(new Dimension(80, 20));
+		below.setSize(new Dimension(50, 20));
+
+		JSONObject template = new JSONObject(ElementFactory.createTemplateContent(serializingRepository(), form, List.of(below, above),
+			com.servoy.j2db.persistence.StringResource.ELEMENTS_TEMPLATE, true));
+
+		assertEquals("40,30", template.getString(Template.PROP_LOCATION));
+		assertTrue(template.getBoolean(Template.PROP_GROUPING));
+		assertEquals(Template.LAYOUT_TYPE_ABSOLUTE, template.getString(Template.PROP_LAYOUT));
+		assertFalse(template.has(Template.PROP_FORM), "only a form template has the form");
+		org.json.JSONArray elements = template.getJSONArray(Template.PROP_ELEMENTS);
+		assertEquals(2, elements.length());
+		assertEquals("above", elements.getJSONObject(0).getString("text"), "sorted from top to bottom");
+		assertEquals("20,0", elements.getJSONObject(0).getString("location"));
+		assertEquals("80,20", elements.getJSONObject(0).getString(Template.PROP_SIZE));
+		assertEquals("0,60", elements.getJSONObject(1).getString("location"));
+		assertFalse(elements.getJSONObject(0).has("uuid"));
+	}
+
+	@Test
+	void aFormTemplateAlsoHasTheFormAndTheLayoutOfTheForm() throws Exception
+	{
+		form.setTitleText("Orders");
+		form.setUseCssPosition(Boolean.TRUE);
+		GraphicalComponent label = ElementFactory.createLabel(form, "name", null);
+		label.setCssPosition(new CSSPosition("10", "-1", "-1", "20", "80", "20"));
+
+		JSONObject template = new JSONObject(ElementFactory.createTemplateContent(serializingRepository(), form, List.of(label),
+			com.servoy.j2db.persistence.StringResource.FORM_TEMPLATE, false));
+
+		assertEquals(Template.LAYOUT_TYPE_CSS_POSITION, template.getString(Template.PROP_LAYOUT));
+		assertFalse(template.getBoolean(Template.PROP_GROUPING));
+		assertEquals("Orders", template.getJSONObject(Template.PROP_FORM).getString("titleText"));
+		assertFalse(template.getJSONObject(Template.PROP_FORM).has("uuid"));
+		assertEquals("20,10", template.getString(Template.PROP_LOCATION));
+		assertEquals("0,-1,-1,0,80,20", template.getJSONArray(Template.PROP_ELEMENTS).getJSONObject(0).getString("cssPosition"));
 	}
 }
