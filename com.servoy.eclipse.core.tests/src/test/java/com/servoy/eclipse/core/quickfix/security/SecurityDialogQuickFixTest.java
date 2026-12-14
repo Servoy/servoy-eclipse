@@ -426,4 +426,61 @@ class SecurityDialogQuickFixTest
 
 		verify(userManager, never()).writeAllSecurityInformation(org.mockito.ArgumentMatchers.anyBoolean());
 	}
+
+	/** the users and groups file of the resources project, with the given contents; what the fix writes is kept in written */
+	private org.eclipse.core.resources.IFile usersFileOf(IProject resources, UsersAndGroups content, String[] written) throws Exception
+	{
+		org.eclipse.core.resources.IFile usersFile = mock(org.eclipse.core.resources.IFile.class);
+		when(usersFile.getProject()).thenReturn(resources);
+		when(Boolean.valueOf(usersFile.exists())).thenReturn(Boolean.TRUE);
+		String file = write(content);
+		when(usersFile.getContents(true)).thenAnswer(invocation -> new java.io.ByteArrayInputStream(file.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		org.mockito.Mockito.doAnswer(invocation -> {
+			written[0] = new String(invocation.<java.io.InputStream> getArgument(0).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			return null;
+		}).when(usersFile).setContents(org.mockito.ArgumentMatchers.any(java.io.InputStream.class), org.mockito.ArgumentMatchers.anyBoolean(),
+			org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.any());
+		IDeveloperServoyModel model = mock(IDeveloperServoyModel.class);
+		ServoyResourcesProject resourcesProject = mock(ServoyResourcesProject.class);
+		when(resourcesProject.getProject()).thenReturn(resources);
+		when(model.getActiveResourcesProject()).thenReturn(resourcesProject);
+		when(model.getModulesOfActiveProject()).thenReturn(new ServoyProject[0]);
+		com.servoy.eclipse.model.repository.DataModelManager dmm = mock(com.servoy.eclipse.model.repository.DataModelManager.class);
+		when(dmm.getSecurityFile()).thenReturn(usersFile);
+		when(model.getDataModelManager()).thenReturn(dmm);
+		ServoyModelManager.setModelForTests(model);
+		return usersFile;
+	}
+
+	@Test
+	void aGroupThatPermissionsReferToIsDeclaredInTheUsersFile() throws Exception
+	{
+		String[] written = new String[1];
+		usersFileOf(mock(IProject.class), duplicateUids(), written);
+		Map<String, List<SecurityInfo>> access = new java.util.HashMap<>(Map.of("Editors", new ArrayList<>(List.of(new SecurityInfo(ELEMENT,
+			IRepository.VIEWABLE)))));
+
+		boolean permissionsAltered = withWrongValue(new DeclareGroupReferencedInPermissions(), "Editors").alterPermissionInfo(access);
+
+		org.junit.jupiter.api.Assertions.assertFalse(permissionsAltered, "the permissions keep their group name");
+		assertEquals(List.of("Administrators", "Editors"), readUsersAndGroups(written[0]).groups());
+		assertTrue(inputDialogs.constructed().isEmpty(), "a valid name is declared without asking");
+	}
+
+	@Test
+	void aGroupWithoutANameIsNamedByTheUserInTheUsersFileAndThePermissions() throws Exception
+	{
+		String[] written = new String[1];
+		usersFileOf(mock(IProject.class), duplicateUids(), written);
+		List<SecurityInfo> permissions = new ArrayList<>(List.of(new SecurityInfo(ELEMENT, IRepository.VIEWABLE)));
+		Map<String, List<SecurityInfo>> access = new java.util.HashMap<>();
+		access.put("", permissions);
+		inputs.add("Editors");
+
+		boolean permissionsAltered = withWrongValue(new DeclareGroupReferencedInPermissions(), "").alterPermissionInfo(access);
+
+		assertTrue(permissionsAltered);
+		assertEquals(Map.of("Editors", permissions), access);
+		assertEquals(List.of("Administrators", "Editors"), readUsersAndGroups(written[0]).groups());
+	}
 }
