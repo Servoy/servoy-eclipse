@@ -120,7 +120,6 @@ import com.servoy.j2db.dataprocessing.IDataServer;
 import com.servoy.j2db.debug.DebugClientHandler;
 import com.servoy.j2db.debug.DebugUtils;
 import com.servoy.j2db.debug.RemoteDebugScriptEngine;
-import com.servoy.j2db.persistence.Bean;
 import com.servoy.j2db.persistence.FlattenedForm;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IMethodTemplate;
@@ -871,25 +870,6 @@ public class Activator extends Plugin
 							{
 								McpRuntime.invalidateAll();
 								return;
-							}
-						}
-					}
-				});
-
-				// flush bean design instances of changed beans
-				servoyModel.addPersistChangeListener(false, new IPersistChangeListener()
-				{
-					public void persistChanges(final Collection<IPersist> changes)
-					{
-						for (IPersist persist : changes)
-						{
-							if (persist instanceof Bean)
-							{
-								FlattenedSolution editingFlattenedSolution = ModelUtils.getEditingFlattenedSolution(persist);
-								if (editingFlattenedSolution != null)
-								{
-									editingFlattenedSolution.flushBeanDesignInstance((Bean)persist);
-								}
 							}
 						}
 					}
