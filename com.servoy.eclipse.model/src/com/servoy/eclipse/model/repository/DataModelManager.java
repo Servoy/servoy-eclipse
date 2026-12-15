@@ -618,7 +618,8 @@ public class DataModelManager implements IServerInfoManager
 		if (t == null) return;
 		if (t.isPartition()) return; // partitions do not have a .dbi file of their own
 		IFile file = getDBIFile(t.getServerName(), t.getName());
-		if (file.exists())
+		// file is null when there is no resources project (for example in-memory tables or a solution without resources project)
+		if (file != null && file.exists())
 		{
 			writingMarkerFreeDBIFile = file;
 			try
