@@ -18,6 +18,7 @@
 package com.servoy.eclipse.model.repository;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -377,6 +378,32 @@ class DataModelManagerFilesTest
 		manager.removeAllColumnInfo(table("orders"));
 
 		assertNull(manager.getColumnDifference("example_data", "orders", null));
+	}
+
+	@Test
+	@DisplayName("removing the column info of a table without a resources project does nothing")
+	void removeAllColumnInfoWithoutResourcesProject() throws Exception
+	{
+		// there is no resources project, so getDBIFile returns null (this used to throw a NullPointerException)
+		DataModelManager noProject = new DataModelManager(null, serverManager);
+		noProject.suppressProblemMarkers(true);
+
+		assertDoesNotThrow(() -> noProject.removeAllColumnInfo(table("orders")));
+	}
+
+	@Test
+	@DisplayName("removing the column info of an in memory table without a resources project does nothing")
+	void removeAllColumnInfoOfInMemoryTableWithoutResourcesProject() throws Exception
+	{
+		// this is what databaseManager.removeDataSource of an in memory data source ends up doing in a solution without resources project
+		DataModelManager noProject = new DataModelManager(null, serverManager);
+		noProject.suppressProblemMarkers(true);
+		ITable inMemory = mock(ITable.class);
+		when(inMemory.getName()).thenReturn("orders");
+		when(inMemory.getServerName()).thenReturn(IServer.INMEM_SERVER);
+		when(inMemory.getDataSource()).thenReturn("mem:orders");
+
+		assertDoesNotThrow(() -> noProject.removeAllColumnInfo(inMemory));
 	}
 
 	@Test
