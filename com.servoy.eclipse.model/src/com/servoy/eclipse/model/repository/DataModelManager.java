@@ -360,7 +360,8 @@ public class DataModelManager implements IServerInfoManager
 	{
 		if (t == null) return;
 		IFile file = getDBIFile(t.getServerName(), t.getName());
-		if (file.exists())
+		// file is null when there is no resources project (for example in-memory tables or a solution without resources project)
+		if (file != null && file.exists())
 		{
 			writingMarkerFreeDBIFile = file;
 			try
