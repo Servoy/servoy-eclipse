@@ -2,7 +2,7 @@
 <feature
       id="com.servoy.css.core"
       label="Servoy CSS feature"
-      version="2026.3.3.qualifier"
+      version="2026.3.4.qualifier"
       provider-name="Servoy">
 
    <description>
