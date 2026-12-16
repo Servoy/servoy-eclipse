@@ -1,6 +1,6 @@
 ---
 name: sdd-java-eclipse-next
-description: "SDD pipeline for Servoy Java / Eclipse-OSGi repositories whose Java tests follow the current Java test rules (today: servoy-eclipse, servoy-client, Servoy-Copilot). Same pipeline as sdd-java-eclipse, with the new test rules in the Test Gen and Test Review phases (unit tests in the plugin's .tests fragment in the package of the class under test; integration tests in the plugin's .integration.tests project in <package of the class>.integration; shared infrastructure in the repo's integration support project; selection by the @Test annotations). Triggered by the /sdd command of a repo that names this skill; repos whose tests are not converted yet use sdd-java-eclipse."
+description: "SDD pipeline for Servoy Java / Eclipse-OSGi repositories whose Java tests follow the current Java test rules (today: servoy-eclipse, servoy-client, Servoy-Copilot, server). Same pipeline as sdd-java-eclipse, with the new test rules in the Test Gen and Test Review phases (unit tests in the plugin's .tests fragment in the package of the class under test; integration tests in the plugin's .integration.tests project in <package of the class>.integration; shared infrastructure in the repo's integration support project; selection by the @Test annotations). Triggered by the /sdd command of a repo that names this skill; repos whose tests are not converted yet use sdd-java-eclipse."
 metadata:
   opencode/autoinvoke: false
 ---
@@ -9,7 +9,7 @@ metadata:
 
 This skill is used by the repos whose Java tests have been converted to the current Java test rules
 (the rules of the Test Gen and Test Review phases below):
-their `/sdd` command names this skill (today: servoy-eclipse, servoy-client, Servoy-Copilot, whose command is `/sdd-java`). The other Java / Eclipse-OSGi repos
+their `/sdd` command names this skill (today: servoy-eclipse, servoy-client, Servoy-Copilot, whose command is `/sdd-java`, and server). The other Java / Eclipse-OSGi repos
 keep using `sdd-java-eclipse` until their tests are converted, one repo at a time.
 
 It is the `sdd-java-eclipse` pipeline with one difference: the **Test Gen** and **Test Review**
