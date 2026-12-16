@@ -178,9 +178,9 @@ public class ProfilerView extends ViewPart
 	public static final int TABLE_WIDTH_DEFAULT = 50;
 	public static final int MAX_NUMBER_OF_ROOTS_DEFAULT = 400;
 
-	private int maxNrOfRoots = MAX_NUMBER_OF_ROOTS_DEFAULT;
+	int maxNrOfRoots = MAX_NUMBER_OF_ROOTS_DEFAULT;
 
-	private static final class AggregateData
+	static final class AggregateData
 	{
 		private final String methodName;
 
@@ -408,10 +408,10 @@ public class ProfilerView extends ViewPart
 		}
 	}
 
-	private static final class AggregateDataComparator implements Comparator<AggregateData>
+	static final class AggregateDataComparator implements Comparator<AggregateData>
 	{
 
-		private final static Comparator<AggregateData> INSTANCE = new AggregateDataComparator();
+		final static Comparator<AggregateData> INSTANCE = new AggregateDataComparator();
 
 		/**
 		 * @see java.util.Comparator#compare(java.lang.Object, java.lang.Object)
@@ -423,7 +423,7 @@ public class ProfilerView extends ViewPart
 
 	}
 
-	private static class DataCallProfileDataAggregate extends DataCallProfileData
+	static class DataCallProfileDataAggregate extends DataCallProfileData
 	{
 		public DataCallProfileDataAggregate(String name, String datasource, String transaction_id, long startTime, long endTime, String query,
 			String argumentString, int count)
@@ -437,46 +437,46 @@ public class ProfilerView extends ViewPart
 	 */
 	public static final String ID = "com.servoy.eclipse.profiler.views.ProfilerView";
 
-	private TreeViewer methodCallViewer;
+	TreeViewer methodCallViewer;
 
-	private DrillDownAdapter drillDownAdapter;
+	DrillDownAdapter drillDownAdapter;
 
-	private Action clearData;
+	Action clearData;
 
-	private Action exportData;
+	Action exportData;
 
-	private Action configureContents;
+	Action configureContents;
 
-	private Action toggleAggregateView;
+	Action toggleAggregateView;
 
-	private Action toggleAverageAggregateView;
+	Action toggleAverageAggregateView;
 
-	private Action toggleProfile;
+	Action toggleProfile;
 
-	private Action openCallPostion;
+	Action openCallPostion;
 
-	private Action doubleClickAction;
+	Action doubleClickAction;
 
-	private MethodCallContentProvider methodCallContentProvider;
+	MethodCallContentProvider methodCallContentProvider;
 
-	private DataCallContentProvider dataCallContentProvider;
+	DataCallContentProvider dataCallContentProvider;
 
-	private TreeColumn argsColumn;
+	TreeColumn argsColumn;
 
-	private TableViewer sqlDataViewer;
+	TableViewer sqlDataViewer;
 
 	class MethodCallContentProvider implements IStructuredContentProvider, ITreeContentProvider, IProfileListener
 	{
 
-		private final List<ProfileData> invisibleRoot = new ArrayList<ProfileData>();
+		final List<ProfileData> invisibleRoot = new ArrayList<ProfileData>();
 
-		private final List<AggregateData> aggregateData = new ArrayList<AggregateData>();
+		final List<AggregateData> aggregateData = new ArrayList<AggregateData>();
 
-		private final List<AggregateData> aggregateRoots = new ArrayList<AggregateData>();
+		final List<AggregateData> aggregateRoots = new ArrayList<AggregateData>();
 
-		private boolean aggregateView = false;
+		boolean aggregateView = false;
 
-		private boolean averageAggregateView = false;
+		boolean averageAggregateView = false;
 
 		public void inputChanged(Viewer v, Object oldInput, Object newInput)
 		{
@@ -640,9 +640,9 @@ public class ProfilerView extends ViewPart
 	class DataCallContentProvider implements IStructuredContentProvider, IProfileListener
 	{
 
-		private final List<AggregateData> aggregateData = new ArrayList<AggregateData>();
+		final List<AggregateData> aggregateData = new ArrayList<AggregateData>();
 
-		private boolean aggregateView = false;
+		boolean aggregateView = false;
 
 		public void addProfileData(ProfileData profileData)
 		{
@@ -1019,18 +1019,18 @@ public class ProfilerView extends ViewPart
 		}
 	}
 
-	private TreeColumn methodNameColumn;
-	private TreeColumn ownTimeColumn;
-	private TreeColumn timeColumn;
-	private TreeColumn timeQueryColumn;
-	private TreeColumn totalTimeQueryColumn;
-	private TreeColumn fileColumn;
-	private TableColumn name;
-	private TableColumn time;
-	private TableViewerColumn query;
-	private TableViewerColumn arguments;
-	private TableColumn datasource;
-	private TableColumn transaction;
+	TreeColumn methodNameColumn;
+	TreeColumn ownTimeColumn;
+	TreeColumn timeColumn;
+	TreeColumn timeQueryColumn;
+	TreeColumn totalTimeQueryColumn;
+	TreeColumn fileColumn;
+	TableColumn name;
+	TableColumn time;
+	TableViewerColumn query;
+	TableViewerColumn arguments;
+	TableColumn datasource;
+	TableColumn transaction;
 	private Tree tree;
 
 	/**
@@ -1042,9 +1042,9 @@ public class ProfilerView extends ViewPart
 
 	SashForm sashForm;
 
-	private IMemento memento;
-	private String filter = null;
-	private WorkbenchJob refreshJob;
+	IMemento memento;
+	String filter = null;
+	WorkbenchJob refreshJob;
 
 	/**
 	 * This is a callback that will allow us to create the viewer and initialize
@@ -1435,7 +1435,7 @@ public class ProfilerView extends ViewPart
 	 * @param methodNameColumnWidthDefault
 	 * @return
 	 */
-	private int getSavedState(String settingString, int defaultValue)
+	int getSavedState(String settingString, int defaultValue)
 	{
 		if (memento != null)
 		{
@@ -1504,14 +1504,14 @@ public class ProfilerView extends ViewPart
 		getSite().registerContextMenu(menuMgr, sqlDataViewer);
 	}
 
-	private void contributeToActionBars()
+	void contributeToActionBars()
 	{
 		IActionBars bars = getViewSite().getActionBars();
 		fillLocalPullDown(bars.getMenuManager());
 		fillLocalToolBar(bars.getToolBarManager());
 	}
 
-	private void fillLocalPullDown(IMenuManager manager)
+	void fillLocalPullDown(IMenuManager manager)
 	{
 		manager.add(toggleProfile);
 		manager.add(new Separator());
@@ -1525,7 +1525,7 @@ public class ProfilerView extends ViewPart
 		manager.add(configureContents);
 	}
 
-	private void fillContextMenu(IMenuManager manager)
+	void fillContextMenu(IMenuManager manager)
 	{
 		ISelection selection = methodCallViewer.getSelection();
 		Object obj = ((IStructuredSelection)selection).getFirstElement();
@@ -1602,7 +1602,7 @@ public class ProfilerView extends ViewPart
 		drillDownAdapter.addNavigationActions(manager);
 	}
 
-	private void makeActions()
+	void makeActions()
 	{
 		clearData = new Action()
 		{
@@ -1884,7 +1884,7 @@ public class ProfilerView extends ViewPart
 		}
 	}
 
-	private void hookDoubleClickAction()
+	void hookDoubleClickAction()
 	{
 		methodCallViewer.addDoubleClickListener(new IDoubleClickListener()
 		{

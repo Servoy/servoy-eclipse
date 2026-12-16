@@ -908,6 +908,7 @@
 				<module>com.servoy.eclipse.core.tests</module>
 				<module>com.servoy.eclipse.cloud.tests</module>
 				<module>com.servoy.eclipse.debug.tests</module>
+				<module>com.servoy.eclipse.profiler.tests</module>
 				<module>com.servoy.eclipse.model.tests</module>
 				<module>com.servoy.eclipse.model.exporter.mobile.tests</module>
 				<module>com.servoy.eclipse.ui.tests</module>
