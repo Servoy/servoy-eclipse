@@ -70,12 +70,12 @@ class TestClientTestSuiteTest {
 
 	@AfterEach
 	void tearDown() {
-		TestClientTestSuite.setTestTarget(null, null);
 		plugin.close();
 		if (disableCompile == null)
 			System.clearProperty(ScriptEngine.SERVOY_DISABLE_SCRIPT_COMPILE_PROPERTY);
 		else
 			System.setProperty(ScriptEngine.SERVOY_DISABLE_SCRIPT_COMPILE_PROPERTY, disableCompile);
+		TestClientTestSuite.setTestTarget(null, null);
 	}
 
 	@Test
