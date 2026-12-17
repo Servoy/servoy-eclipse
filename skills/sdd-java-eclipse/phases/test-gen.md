@@ -13,16 +13,27 @@ The **PROJECT CONTEXT** block is authoritative for this repo's test infrastructu
 `AGENTS.md`'s test sections (`## Testing` and the "Test types, naming convention & how to Run
 Tests" section) first; they list the existing test projects, their runners and the launcher to
 use. These repos are Eclipse-plugin / OSGi (Tycho), and tests fall into two categories that are
-separated by **package**, not by class-name suffix:
+separated by **project**, not by package and not by class-name suffix. In both, the test class is
+in the **same package as the class it tests**:
 
-### Plain JUnit tests (lightweight, no OSGi) — package `<base>.plainjunit[.*]`
-- For pure Java logic that doesn't need the Eclipse workbench or OSGi container
+### Unit tests (lightweight, no OSGi) — the plugin's fragment `<plugin>.tests`
+- The default. For everything that can be tested with mocks (see "Unit test or integration test")
+- Lives in the `.tests` fragment of the plugin under test (`Fragment-Host:` that plugin), in the
+  package of the class under test, so package-private members are reachable without reflection
 - Run with: `eclipse-ide_runJUnitTests` (give `projectName` + `packageName`/`className`)
-- Faster, preferred when possible
+- Runs in every build
 
-### Plugin PDE integration tests (heavyweight, full OSGi) — package `<base>.integrationpde[.*]`
-- For code that needs the OSGi container, Eclipse workspace, extension points, or platform
-  services (e.g. `Platform.getBundle()`, workspace access, model/solution loading, UI)
+### Integration tests (heavyweight, full OSGi) — the plugin's project `<plugin>.integration.tests`
+- One integration project per plugin that needs one (e.g. `com.servoy.eclipse.ngclient.ui.integration.tests`),
+  holding the integration tests of that plugin only, in the package `<package of the class under
+  test>.integration` (the Jenkins test page groups by package, so the integration tests show apart
+  from the unit tests). A test that crosses plugins goes in the project of the plugin whose flow
+  it starts
+- Shared infrastructure (base classes, event pump, dialog guard, the shared launcher) lives in the
+  repo's support project (named in PROJECT CONTEXT, e.g. `com.servoy.eclipse.integration.support`),
+  a plain plugin without tests; the integration projects `Require-Bundle` it
+- Only for what a unit test cannot cover (see "Unit test or integration test")
+- Uses the public API only: never reflection, never package-private access
 - Run with: `eclipse-pde_runJUnitPluginTests`, passing the shared saved launch configuration
   as `launcherName` (named in AGENTS.md) plus `projectName` and `packageName`/`className`
 - These start a full Servoy Developer; expect 60–120 s+ startup. If the call times out, poll
@@ -31,20 +42,35 @@ separated by **package**, not by class-name suffix:
 - If the tests aren't found, pass `junitVersion` explicitly (`"6"` for Jupiter 6, `"4"` for
   JUnit 4) — auto-detection depends on the target project's build path
 
-**Decision rule:** If your test needs the OSGi container, the Eclipse workspace, platform
-services, or model/solution loading — **or calls code that transitively needs any of those**
-(e.g. something using `Activator.getInstance()`, which is `null` outside OSGi) → `integrationpde`.
-Otherwise → `plainjunit`. Package placement depends on what the *code under test* needs, not
-on what the test method itself calls. Never mix the two kinds in the same package.
+### Unit test or integration test
+
+**Unit test with mocks first.** For pretty much everything a unit test is possible: when the code
+under test reaches the OSGi container, the workspace, platform services or the model (also
+transitively, e.g. through `Activator.getInstance()`, which is `null` outside OSGi), replace that
+dependency with a mock (see "Reaching the code under test"). Mocks also cover what the real
+dependency does on a bad day: `null` returns and exceptions.
+
+**An integration test tests the integration, never one class.** Write one only for a complete
+happy flow or for the bindings between components (that they understand each other), not for the
+behaviour of one class. If you think a class "needs" an integration test, push through with
+mocks; write the integration test only when you wrote and ran the mock and it failed (quote the
+failure in your Output).
 
 **No suite classes.** Do not create `@Suite` / `AllXxxTests` aggregator classes — running a
 package or the whole project executes each test class exactly once, and suites go out of date.
 
+**Names.** The build hands every class of a test project to JUnit (`**/*.java`), which runs the
+classes that carry Jupiter test annotations; the class name does not select anything. Name a test
+class after the class it tests with the suffix `Test` all the same (the convention, and how a
+reader finds it); a helper or base class carries no test annotation. The name says nothing about
+unit or integration (the project does), so no `*IntegrationTest` / `*PDETest` suffix is needed.
+
 ## JUnit version
 
-Use the JUnit version the repo standardises on (JUnit 6 / Jupiter unless PROJECT CONTEXT or
-AGENTS.md says otherwise). Match the imports and annotations used by existing tests in the
-repo — do not mix JUnit 4 and Jupiter.
+JUnit 6 (Jupiter) and the latest Mockito, always. Never write a JUnit 4 test (`org.junit.Test`,
+`@RunWith`, `@Rule`): the build does not run them (no vintage engine). A test method carries a
+Jupiter test annotation: `@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or
+`@TestTemplate`.
 
 Typical Jupiter imports (the Jupiter API packages are unchanged from 5 to 6):
 ```java
@@ -94,9 +120,11 @@ them for a test that genuinely needs the build (e.g. Cypress), and only for that
 
 ### Test quality rules
 
-**No `Assume.*` to skip tests.** A test that silently passes because a precondition was not
-met provides zero value. Fix the setup instead. If the correct behaviour is unclear, **ask**
-before writing the test.
+**No `Assume.*` / `Assumptions.assume*` to skip tests.** When the condition is false the test is
+reported as skipped and the build stays green, so a missing key or database goes unnoticed for
+months. Fix the setup instead; a test that needs an external environment is an integration test
+and fails when that environment is missing. If the correct behaviour is unclear, **ask** before
+writing the test.
 
 **No green-for-the-sake-of-green tests.** Before writing a test, ask: "What would this catch
 if the code were broken?" If the answer is "nothing specific", don't write it. Red flag:
@@ -134,9 +162,8 @@ verifying and the spec explicitly calls for it. Otherwise test components in iso
 ### Best practices
 
 - Use `@Nested` inner classes to group related tests by scenario or method.
-- Use `@DisplayName` **only on `@Test` methods**, never on the test class or `@Nested`
-  classes — Tycho-surefire uses class-level display names as the JUnit-XML classname, which
-  dumps tests into `(root)` and breaks Jenkins package grouping.
+- `@DisplayName` is allowed on test classes, `@Nested` classes and test methods. It only changes
+  how a test is shown in the report.
 - No `public` modifier on test classes or methods (Jupiter doesn't require it).
 - `@BeforeEach` / `@AfterEach` for setup/teardown, never shared mutable static state.
 - `assertAll()` to group related assertions; `assertThrows()` for exceptions (never
@@ -158,27 +185,38 @@ Extract every acceptance criterion and functional requirement — these are the 
 ### 3. Understand the implementation
 For each class in the spec's implementation plan (or found via `eclipse-ide_fileSearch` /
 `eclipse-ide_searchTypes`): `eclipse-ide_getClassOutline`, `eclipse-ide_getMethodSource`,
-`eclipse-ide_findReferences`. Determine which classes need OSGi/workspace and which are pure
-logic — this drives the test-type decision.
+`eclipse-ide_findReferences`. Determine which dependencies need OSGi/workspace — those are the
+ones to mock in a unit test (see "Unit test or integration test").
 
 ### 4. Choose the right test project
-Use `eclipse-ide_listProjects` to find existing `*.tests` projects. If a `<plugin>.tests`
-project already exists for the plugin under test, use it and put the new tests in its
-`<base>.plainjunit[.*]` or `<base>.integrationpde[.*]` package (see the decision rule above).
+Use `eclipse-ide_listProjects` to find the test projects.
+- **Unit test:** the fragment `<plugin>.tests` of the plugin under test, in the package of the
+  class under test (e.g. a test of `com.servoy.eclipse.model.util.Foo` is
+  `com.servoy.eclipse.model.util.FooTest` in `com.servoy.eclipse.model.tests`).
+  "The plugin under test" is the plugin that **contains the class under test**, not the plugin
+  you are working in or the one the feature is named after: check the class's own project before
+  you pick. If a change touches classes of several plugins, put each test in the fragment of the
+  plugin that contains its class. A fragment shares the classloader of its host only, so a test in
+  the fragment of another bundle cannot reach package-private members (`IllegalAccessError`, even
+  for an identical package name). Never add the package of the class under test to the fragment's
+  `Import-Package`: the import hides the fragment's own classes of that package
+  (`ClassNotFoundException` in Surefire).
+- **Integration test:** the integration project of the plugin whose flow it starts
+  (`<plugin>.integration.tests`), in the package `<package of the class whose flow it starts>.integration`.
+- Never create a `plainjunit` / `integrationpde` package: that is the old layout.
 
-**"The plugin under test" is the plugin that contains the class under test**, not the plugin you
-happen to be working in or the one the feature is named after. A test of a class that lives in
-plugin `A` goes in `A.tests`, even when the feature was built from plugin `B` (which depends on
-`A`). Check the class's own project (`eclipse-ide_searchTypes` / the file path) before you pick
-the test project. If a change touches classes of several plugins, put each test in the project of
-the plugin that contains its class. A test project must be a **fragment** (`Fragment-Host:` that
-plugin): a test in a fragment of another bundle cannot reach package-private members of the class
-(`IllegalAccessError`, even for an identical package name), because a fragment shares the
-classloader of its host only. For the same reason never add the package of the class under test to
-the fragment's `Import-Package`: the import hides the fragment's own classes of that package
-(`ClassNotFoundException` in Surefire).
+**Shared test helpers** (classes without test annotations) follow the same placement:
+- A helper used by tests in several packages of the fragment: in `<plugin>.tests.utils`
+  (e.g. `com.servoy.eclipse.designer.tests.utils.DesignerTestSolution`).
+- A test that needs package-private members of another package of its host: a small
+  `XxxTestAccess` class in the fragment, in that package (e.g. `ModelTestAccess` in
+  `com.servoy.eclipse.model`); never reflection.
+- A helper of another fragment: a fragment cannot be named in `Require-Bundle`. The fragment that
+  owns the helper exports its package (`Export-Package`), the one that uses it imports it
+  (`Import-Package`), and its `pom.xml` replaces that fragment's signed jar by its `target/classes`
+  as it does for the host (see Maven wiring). Check PROJECT CONTEXT for an existing case first.
 
-If no test project exists yet for that plugin, create one following the repo's convention:
+If the unit fragment does not exist yet, create it following the repo's convention:
 
 ```
 <plugin>.tests/
@@ -188,23 +226,22 @@ If no test project exists yet for that plugin, create one following the repo's c
   META-INF/MANIFEST.MF (Fragment-Host: <plugin under test> — gives package-private access)
   build.properties    (source.. = test source folder)
   pom.xml             (eclipse-test-plugin packaging, parent = repo root)
-  testresources/servoy.properties  (only if it has integrationpde tests)
-  src/test/java/      (<base>.plainjunit / <base>.integrationpde packages)
+  src/test/java/      (packages of the classes under test)
 ```
 Then add the module to the root `pom.xml` (plugins profile) and import it:
 `eclipse-ide_openProject(directoryPath="<absolute-path>")`.
+If the plugin's integration project does not exist, do not create one: **stop and ask** in your Output.
 
-**Maven wiring.** Copy the `pom.xml` shape from an existing sibling `.tests` project (they are
-structurally identical): a default-build `tycho-surefire-plugin` that includes
-`**/plainjunit/**/*.java`, plus an `integration` profile (`-Pintegration`) with its own
-`tycho-surefire-plugin` execution that includes `**/integrationpde/**/*.java` and starts a
-full workbench. The tycho-surefire `<includes>` match on package path, so the package decides
-which build stage runs a test. If the repo has a CI stage that lists the integration modules
-(e.g. in the `Jenkinsfile`), add the new project to it.
-
-**Shared infrastructure projects are the exception** — a `.tests` project that other, unrelated
-bundles `Require-Bundle` for shared helpers must be a plain (non-fragment) plugin with an
-`Export-Package`; follow AGENTS.md for those.
+**Maven wiring.** The test configuration is written once in the repo's parent pom, per project
+type; a test project repeats none of it (PROJECT CONTEXT says how the repo does it). Copy the
+`pom.xml` of an existing sibling project of the same type and change only its names: no
+`<includes>` / `<excludes>` of its own (the parent selects `**/*.java` and JUnit finds the tests by
+their annotations), and the host plugin's `target/classes` on the test classpath instead of its
+signed jar comes from the parent (otherwise a test in a production package fails with
+`signer information does not match`). If the sibling pom configures the test run itself (its own
+includes, argLine, classpath), stop and ask: the repo's tests have not been converted yet.
+A new integration project also has to be added to the list of integration projects the build runs
+(named in PROJECT CONTEXT); a project missing from it is never run.
 
 **Reaching the code under test — reflection only as the last resort.** Test the code the way
 production code uses it:
@@ -216,27 +253,39 @@ production code uses it:
   mock of it: preferably a small `protected` getter in the production class, overridden in a test
   subclass to return a Mockito mock (a behaviour-preserving change; name it in your Output);
   `mockStatic` only where there is no instance to override (static utilities, singletons reached
-  inside platform classes). Drive the branches you need through those mocks, including the data
+  inside platform classes). A `mockStatic` applies only to the test's own thread: if the code under
+  test reaches the static from another thread (a `Job`, an executor, the UI thread), use a wrapper
+  method (point 2 of the closed list below) instead. Drive the branches you need through those mocks, including the data
   the method receives from them. Never mock the class under test. Mockito 5 is in the target
   platform: import `org.mockito` in the test bundle's MANIFEST.MF as `com.servoy.eclipse.model.tests` does.
 - **Persistence objects** (`Form`, `Relation`, …) only through the factories in PROJECT CONTEXT —
   without a recipe there: `new ChangeHandler(new SimplePersistFactory())` on a small
   `AbstractRootObject` subclass, then `getChangeHandler().createNewObject(parent, IRepository.FORMS / ...)`.
   Never `new` them and never reach their constructors by reflection.
-- **A fragment** test project (`Fragment-Host:` the defining bundle) may call package-private
-  members, but only from exactly the same package.
-- **Reflection** on a non-public member of Servoy code is the last resort: only when testing
+- **A unit test** lives in the fragment, in the package of the class, and may call package-private
+  members directly.
+- **An integration test** uses the public API only: no reflection, no package-private access.
+- **Production changes to make code testable: a closed list.** Allowed without asking, and only these:
+  1. a NEW package-private constructor or factory method that takes the collaborators, so the test
+     can pass mocks;
+  2. a NEW `protected` or package-private method that wraps a static call (for example
+     `Activator.getDefault()`), so the test can override it; the existing code calls that method
+     instead of the static call;
+  3. a `private` member made package-private.
+  Not allowed: making anything `public` only for a test; changing the signature of an existing
+  method; changing the logic of an existing method, other than replacing a static call by the method
+  of point 2. Name every such change in your Output. Anything else: **stop and ask**.
+- **Reflection** on a non-public member of Servoy code (unit tests only) is the last resort: only when testing
   through the public method would need real runtime built up through mocks (a JavaScript scope, a
   loaded solution, real workspace resources). Then put a short comment on the reflective helper
   that a reviewer can check: the public caller you checked (`Class#method`, `File.java:line`) and
   what it needs that a simple mock cannot give. A claim that does not hold makes the test a defect.
-- **Stop and ask** in your Output when the only clean way is to change a member's visibility, or
-  when you are not sure. Never move a test into the production package to gain access.
+- **Stop and ask** in your Output when you are not sure.
 
-Use a PDE integration test when the test is about the real platform itself: an end-to-end flow,
-the real persistence model, rendering/browser, the JSUnit/debug runtime, DLTK, a database, real
-workspace resources, or a mock you wrote and ran that failed (quote the failure). Everything else
-is plain JUnit with mocks.
+Use an integration test only for a complete flow or the bindings between components on the real
+platform: an end-to-end flow, the real persistence model, rendering/browser, the JSUnit/debug
+runtime, DLTK, a database, real workspace resources, or a mock you wrote and ran that failed (quote
+the failure). Everything else is a unit test with mocks.
 Never: reflection on a member that is already accessible (create objects with `new X()`), or to
 check that a member exists. Never set a `private final` field by reflection (it stops working on
 newer Java): use a constructor that takes the dependency, or a `protected` method the test can override. Allowed: `Proxy` test doubles, reading annotations a framework reads at
@@ -246,19 +295,14 @@ no other way in, with a comment saying why.
 Watch out for Servoy's own types (e.g. `com.servoy.j2db.util.UUID`, not `java.util.UUID`) —
 check PROJECT CONTEXT.
 
-**Package convention** (determines the runner and the Maven stage):
-| Test type | Package | Runner |
-|-----------|---------|--------|
-| Unit (pure logic) | `<base>.plainjunit[.*]` | `eclipse-ide_runJUnitTests` |
-| Integration (needs OSGi) | `<base>.integrationpde[.*]` | `eclipse-pde_runJUnitPluginTests` (+ shared `launcherName`) |
+**Project convention** (determines the runner and the Maven stage):
+| Test type | Project | Package | Runner |
+|-----------|---------|---------|--------|
+| Unit (default) | `<plugin>.tests` fragment | package of the class under test | `eclipse-ide_runJUnitTests` |
+| Integration (flows, bindings) | `<plugin>.integration.tests` | `<package of the class under test>.integration` | `eclipse-pde_runJUnitPluginTests` (+ shared `launcherName`) |
 
-The class-name suffix does not select the runner; the package does (the old `*Test` /
-`*IntegrationTest` suffix convention is gone). Check the project's `pom.xml` surefire
-`<includes>` to see the exact patterns — they may match every class under the package (e.g.
-`**/plainjunit/**/*.java`), so shared helpers and base classes must not live in a `plainjunit` /
-`integrationpde` package directly; put them in a `...utils` sub-package that is excluded or has
-no `@Test` methods. Don't point a run at such a `utils` sub-package — it has no `@Test` classes
-and reports zero tests.
+The project selects the runner and the build stage; the build runs every class in it that carries
+Jupiter test annotations. Shared helpers and base classes carry none.
 
 ### 5. Check for spec-defined test cases and existing test files
 If the spec has a test-cases section, implement every row exactly as named. Search for the
@@ -277,14 +321,14 @@ the built-in `edit` tool). After each file: `organizeImports` → `formatFile` �
 `getCompilationErrors` (fix all).
 
 ### 7. Run the tests
-Use the runner matching the package convention (see above). To run a whole project, use the PDE
-runner with the shared launcher and only `projectName` — it runs both plainjunit and
-integrationpde tests. For a quick check of plainjunit tests only, the plain runner is much
-faster. If a test fails with `ClassNotFoundException`, the project may need a rebuild — ask the
-user to Project > Clean the test project. If a JUnit 6 test fails with
-`NoSuchMethodError ... ExtensionContext$Namespace.getParts()`, see the troubleshooting entry in
-AGENTS.md (old JUnit 5 jars on the classpath). Diagnose and fix real failures; do not leave
-failing tests.
+Use the runner matching the project convention (see above): the plain runner for the unit
+fragment, the PDE runner with the shared launcher for the plugin's integration project.
+
+Then **always run the Maven build of the test module once** (for an integration test, with
+`-Pintegration`; the exact command is in PROJECT CONTEXT / AGENTS.md) and check in its report
+(`target/surefire-reports/TEST-*.xml`) that every new test class ran, with the number of test cases
+you wrote. A test that passes in the IDE but does not appear in the report is not run by the build:
+fix that before you finish.
 
 **Coverage while writing tests: run them with coverage in Eclipse.** Pass `withCoverage: "true"` to
 `tools["eclipse-ide"].runJUnitTests` (or `tools["eclipse-pde"].runJUnitPluginTests`). The result's
@@ -296,7 +340,18 @@ check that a test really reaches the path it claims (instead of tracing the code
 - the report is large: parse its JSON part and filter on `sourcefile` + `package`; map line numbers
   to methods with `tools["eclipse-ide"].getClassOutline` (`startLine` / `endLine`).
 
-The module coverage comes from the repo's Maven JaCoCo report (see AGENTS.md), not from this run.
+The module coverage before and after comes from the Maven JaCoCo report (below), not from this run.
+
+Coverage: where the module has a JaCoCo report, note the module's line coverage before your change
+(from the last report, or a build run before you add tests) and after it.
+- If the build fails only because a coverage `check` threshold is not met and the coverage did not
+  drop through your change, that is not a problem of this change: report it and stop. Do not write
+  tests outside the spec only to reach the threshold.
+- If the coverage dropped through your change, cover the new code; that is part of this change. If a test fails with `ClassNotFoundException`, the project may need a rebuild — ask the
+user to Project > Clean the test project. If a JUnit 6 test fails with
+`NoSuchMethodError ... ExtensionContext$Namespace.getParts()`, see the troubleshooting entry in
+AGENTS.md (old JUnit 5 jars on the classpath). Diagnose and fix real failures; do not leave
+failing tests.
 
 ### 8. Update AGENTS.md
 Only if the new tests introduce a new test project, runner, launcher or convention, update the
@@ -307,11 +362,14 @@ Tests") so future agents know how to run them. Don't list every new test class t
 List each test file created, its type, and the acceptance criteria it covers:
 
 ```
-- <project>/.../integrationpde/MyFeatureTest.java [Plugin JUnit]
-  - AC1: featureWorksWithValidInput
+- com.servoy.eclipse.model.integration.tests/src/test/java/com/servoy/eclipse/model/integration/MyFeatureFlowTest.java [Integration]
+  - AC1: featureWorksEndToEnd
+- com.servoy.eclipse.model.tests/src/test/java/com/servoy/eclipse/model/util/MyUtilTest.java [Unit]
   - AC2: featureHandlesNullGracefully
-- <project>/.../plainjunit/MyUtilTest.java [JUnit]
   - Edge: boundaryCondition
   - Error: nullInputThrows
 ```
-Then "Problems in existing tests" (not fixed): one line each, or "none".
+Then "Build check" (the Maven command, and for each new test class the number of test cases in its
+report), "Coverage" (module line coverage before and after, or "no JaCoCo report"),
+"Production changes for testability" (each one with its point of the closed list, or "none"),
+and "Problems in existing tests" (not fixed): one line each, or "none".

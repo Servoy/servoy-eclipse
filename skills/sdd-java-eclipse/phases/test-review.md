@@ -41,8 +41,8 @@ Read `AGENTS.md` and PROJECT CONTEXT for the testing approach, runners, and shar
 
 ### 3. Find and read the tests
 Use `eclipse-ide_fileSearch` with feature/class-name terms and `eclipse-ide_listProjects` to
-locate `*.tests` projects (tests live under their `<base>.plainjunit[.*]` and
-`<base>.integrationpde[.*]` packages). Read each test class in full — don't just check
+locate the test projects (unit tests in the plugin's `<plugin>.tests` fragment, integration tests
+in the plugin's `<plugin>.integration.tests` project in `<package of the class under test>.integration`). Read each test class in full — don't just check
 existence, read the body to understand what it verifies. Review only the tests this change
 created or modified (check `git status` / `git diff`); tests that existed before and were not
 touched are out of scope, even in a file you read — a separate audit covers them.
@@ -88,41 +88,60 @@ it:
       earlier runs. A missing cleanup is **blocking**.
 
 **Placement & structure**
-- [ ] Each test is in the test project of the plugin that **contains the class under test**:
-      check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
-      project of the tested class. A test of a class from plugin `A` in the `.tests` project of
-      another plugin `B` (even if `B` depends on `A` and the feature was built from `B`) is
-      **Blocking**: it cannot use package-private members (`IllegalAccessError`) and breaks
-      when it shares a package name with `A`. Also **Blocking**: a test project that is not a
-      fragment (unless it is the shared-helper exception from test-gen), and a package of the
-      class under test added to the test fragment's `Import-Package`.
-- [ ] Each test is in the right package for what the *code under test* needs, not just what the
-      test body calls: `<base>.integrationpde[.*]` if it (transitively) needs OSGi, the
-      workspace, `ServoyModel`/`Display`, or e.g. `Activator.getInstance()`; otherwise
-      `<base>.plainjunit[.*]`. The two kinds are never mixed in one package. A test in
-      `plainjunit` that only passes under the PDE runner is **blocking**.
-- [ ] Tests sit under a package the project's surefire `<includes>` actually matches
-      (`**/plainjunit/**/*.java` / `**/integrationpde/**/*.java`; check the `pom.xml`). A test
-      outside those packages is silently never run by the build. **Blocking.** Shared
-      helpers/base classes (no `@Test`) belong in a `...utils` sub-package, not mixed in with
-      the tests.
+- [ ] Each test class is in the **same package as the class it tests**. A new test in a
+      `plainjunit` / `integrationpde` package, or in any other package than its class, is
+      **Blocking**. An integration test is in `<package of the class>.integration`; an integration
+      test in the plain package of its class (or a unit test in a `.integration` package) is
+      **Blocking**: the Jenkins test page would mix them.
+- [ ] Each test is in the right **project**: a unit test in the `<plugin>.tests` fragment of the
+      plugin that **contains the class under test**; an integration test in the integration
+      project of the plugin whose flow it starts (`<plugin>.integration.tests`), never in another
+      plugin's integration project. Shared infrastructure goes in the repo's support project, not
+      in an integration project. Check the `Fragment-Host:` in the test project's `META-INF/MANIFEST.MF` against the
+      project of the tested class: a unit test of a class from plugin `A` in the fragment of another
+      plugin `B` (even if `B` depends on `A`) is **Blocking** (package-private access fails with
+      `IllegalAccessError`). A package of the class under test in the test fragment's
+      `Import-Package` is **Blocking** too (it hides the fragment's own classes). A unit test that
+      only passes under the PDE runner is **Blocking** (mock the dependency, or it is an
+      integration test).
+- [ ] An integration test tests a complete flow or the bindings between components, never the
+      behaviour of one class. An integration test of one class's behaviour is **Blocking**: it is a
+      unit test with mocks.
+- [ ] The build runs it: every test method carries a Jupiter test annotation (`@Test`,
+      `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate`); the build selects
+      tests by these annotations, not by the class name. A test method without one is **Blocking**
+      (it never runs). A test class named after its class with the `Test` suffix is the
+      convention; a different name is a remark, not Blocking. A JUnit 4 test (`org.junit.Test`, `@RunWith`, `@Rule`) is **Blocking**: the
+      build does not run it.
+- [ ] The test project's `pom.xml` has no `<includes>` / `<excludes>` of its own added by this
+      change (the parent pom selects `**/*.java`; JUnit finds the tests by their annotations). An include or exclude by package or name
+      added for a test is **Blocking**.
 - [ ] No `@Suite` / `AllXxxTests` aggregator classes added.
-- [ ] **Reflection only as the last resort.** For every reflective access to a non-public member of
+- [ ] **Production changes for testability** (check the production diff): each one is one of the
+      closed list: (1) a NEW package-private constructor or factory taking the collaborators;
+      (2) a NEW `protected` / package-private method wrapping a static call, which the existing code
+      now calls instead; (3) a `private` member made package-private. Anything else made for a test
+      (something made `public`, a changed signature, other changed logic) is **Blocking**.
+- [ ] **No reflection in integration tests.** An integration test uses the public API only; any
+      reflection or package-private access in the integration project is **Blocking**.
+- [ ] **Reflection only as the last resort (unit tests).** For every reflective access to a non-public member of
       Servoy code (`setAccessible`, `getDeclared*` + `invoke`/`newInstance`/`get`), redo the
       generator's check yourself before you read its comment: find the member's callers (grep) up to
       the first public method, and judge whether a test through that method is reasonable — with the
       class's own API, or with a simple mock of what that method depends on (a `protected` getter +
       Mockito, or `mockStatic` for a static singleton such as `Plugin.getDefault()` when there is no
-      instance to override; including the data it receives). "It needs plugin X" does not mean
+      instance to override; including the data it receives). A `mockStatic` of a static the code under
+      test reaches from another thread (a `Job`, an executor, the UI thread) does not apply there: the
+      test does not test what it claims, **Blocking** (use a wrapper method, point 2 of the closed list). "It needs plugin X" does not mean
       "cannot run in plain JUnit". Write one line per member under "Reflection check":
       the public caller (`Class#method`, `File:line`) and why it can or cannot be driven.
       Can be driven → **Blocking** ("test through <caller>"), whatever the comment says.
       Cannot (it would need real runtime built through mocks: a JavaScript scope, a loaded solution,
       workspace resources) → acceptable, with a comment on the reflective helper that says so and
       holds up; missing or wrong → **Blocking**, ask only for the comment.
-      Adding a `protected` getter is a normal test seam. Widening a member's visibility is a
-      production decision: mention it, never make it the blocking fix. Package access only from a
-      `Fragment-Host` test project in the same package; never propose moving the test.
+      Adding a `protected` getter is a normal test seam, and so is any other change of the closed
+      list (Placement & structure); propose it as the fix when it removes the reflection. Package
+      access is the normal way in for a unit test in the fragment, in the package of the class.
       Always **Blocking**: reflection on an accessible member, reflection to check that a member
       exists, setting a `private final` field by reflection, constructor reflection on persistence objects (use `new ChangeHandler(new
       SimplePersistFactory())` set on a small `AbstractRootObject` subclass via `setChangeHandler`,
@@ -148,23 +167,31 @@ it:
       (`getParameterCount()`, `ps.length`, `toolCount`) is brittle even when the framework reads
       those annotations. The exception covers asserting the specific values the feature relies on
       (a tool's name, a parameter's name/description/required flag), not how many there are.
-- [ ] A new PDE integration test is right when it tests the real platform itself (an end-to-end
-      flow, the real persistence model, rendering/browser, the JSUnit/debug runtime, DLTK, a
-      database, real workspace resources) or states the mock it tried and how it failed.
-      Otherwise **Blocking**: it belongs in plain JUnit with mocks.
+- [ ] A new integration test is right when it tests a complete flow or binding on the real platform
+      (an end-to-end flow, the real persistence model, rendering/browser, the JSUnit/debug runtime,
+      DLTK, a database, real workspace resources) or states the mock it tried and how it failed.
+      Otherwise **Blocking**: it belongs in the unit fragment with mocks.
 - [ ] Shared PDE helpers (event pump, build/app-server waits, dialog guard, solution
       activation) are reused from the project AGENTS.md names, not re-implemented or copied.
       Where AGENTS.md says a sibling repo keeps a `Copy`-suffixed duplicate, the matching edit
       was made in both places.
 
-**Coverage check**
+**Build and coverage**
+- [ ] The generator's Output shows the Maven build of the test module and, for each new test class,
+      its test cases in the build report. A new test class missing from the report (or no build
+      check at all) is **Blocking**: the build does not run it.
 - [ ] To check a claim that a test covers a path, or to find untested branches of the class under
       test, run the test class with `withCoverage: "true"` (`tools["eclipse-ide"].runJUnitTests` /
       `tools["eclipse-pde"].runJUnitPluginTests`) and read `coverage.report`, instead of tracing the
       code by hand. That run covers only the classes you ran; the module figure comes from Maven.
+- [ ] Coverage: a drop of the module's line coverage caused by this change is **Blocking**. A build
+      that fails only on an existing coverage threshold, without a drop through this change, is not a
+      finding of this change (mention it under Suggestions); never ask for tests outside the spec
+      only to reach the threshold.
 
 **Skipping**
-- [ ] No `Assume.*` used to silently skip tests. Silent skips are **blocking**.
+- [ ] No `Assume.*` / `Assumptions.assume*` used to skip tests: when the condition is false the
+      test is reported as skipped and the build stays green. Silent skips are **blocking**.
 
 **Independence**
 - [ ] No shared mutable static state; each test runs in isolation and in any order;
@@ -172,8 +199,7 @@ it:
 
 **Naming & readability**
 - [ ] Test names describe scenario and expected outcome; bodies concise.
-- [ ] `@DisplayName` only on `@Test` methods, NOT on test classes or `@Nested` classes
-      (class-level `@DisplayName` breaks Jenkins package grouping — tests land in `(root)`). **Blocking.**
+- [ ] `@DisplayName` is allowed on test classes, `@Nested` classes and test methods; never a finding.
 
 **Edge cases**
 - [ ] Null/empty inputs tested where applicable; boundary values tested; concurrent scenarios
@@ -223,8 +249,9 @@ Then produce the full review:
 
 **Blocking** — an acceptance criterion has zero behavioral coverage, a test has a bug that
 makes it vacuous (always passes), or a test breaks a checklist item marked **Blocking** above
-(reflection that is not the last resort or lacks its justification, structural or brittle
-tests). Must fix.
+(wrong package or project, a test the build does not run, a production change outside the closed
+list, reflection that is not the last resort or lacks its justification, reflection in an
+integration test, structural or brittle tests). Must fix.
 
 **Non-blocking** — could add more edge cases, better naming, or structural improvements. Nice
 to have.

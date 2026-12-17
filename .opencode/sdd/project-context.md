@@ -5,7 +5,7 @@ as a multi-module Maven/Tycho project consisting of ~40+ OSGi plugin bundles.
 
 ## SDD variant
 
-This repo uses the **sdd-java-eclipse-next** shared skill: the Java / Eclipse-OSGi pipeline with the
+This repo uses the **sdd-java-eclipse** shared skill: the Java / Eclipse-OSGi pipeline with the
 current Java test rules (its Java tests have been converted to them).
 
 ## Technology stack
