@@ -84,54 +84,6 @@ it:
 **Skipping**
 - [ ] No `Assumptions.*` used to silently skip tests. Silent skips are **blocking**.
 
-**The build runs it** (JUnit Jupiter repos)
-- [ ] Every test method carries a Jupiter test annotation (`@Test`, `@ParameterizedTest`,
-      `@RepeatedTest`, `@TestFactory`, `@TestTemplate`). A test method without one never runs:
-      **blocking**. A JUnit 4 test (`org.junit.Test`, `@RunWith`, `@Rule`) is **blocking**: there is
-      no vintage engine.
-- [ ] Every new test class is in the surefire report of a Maven build run without `-Dtest`
-      (`target/surefire-reports/TEST-*.xml`), with the number of test cases the generator reported.
-      Surefire's default includes select by class NAME (`Test*`, `*Test`, `*Tests`, `*TestCase`):
-      a class that matches none is never run and the build stays green. A new class missing from the
-      report, or no build check in the generator's Output, is **blocking**.
-- [ ] No `<includes>` / `<excludes>` added to the surefire configuration for a test, and no
-      `@Suite` / `AllXxxTests` class: **blocking**.
-- [ ] A drop of the module's line coverage caused by this change is **blocking**. A build that fails
-      only on a coverage threshold the change did not lower is reported, not blocking.
-
-**Reaching the code under test** (reflection only as the last resort)
-- [ ] For every reflective access to a non-public member (`setAccessible`, `getDeclared*` +
-      `invoke` / `newInstance` / `get`), redo the generator's check yourself before reading its
-      comment: find the member's callers up to the first public method and judge whether a test
-      through that method, with a mock of what it depends on, is reasonable. Write one line per
-      member under "Reflection check": the public caller (`Class#method`, `File:line`) and why it
-      can or cannot be driven. Can be driven: **blocking** ("test through <caller>"), whatever the
-      comment says. Cannot, or what the test checks IS the set of members (for example every public
-      constant of a class): acceptable with a comment on the reflective code that says why and holds
-      up; a missing or wrong comment is **blocking**.
-- [ ] Always **blocking**: reflection on an accessible member, reflection to check that a member
-      exists, setting a `private final` field by reflection, reflection on a `Serializable` class
-      that declares a `serialVersionUID` (make the member package-private instead).
-- [ ] `java.lang.reflect.Proxy` to stub an interface: **blocking**, use a Mockito mock (with an
-      answer when the stub needs behaviour).
-- [ ] Production changes made for testability (check the production diff) are one of the closed
-      list: (1) a NEW package-private constructor or factory taking the collaborators; (2) a NEW
-      `protected` / package-private method wrapping a static call, which the existing code now
-      calls; (3) a `private` member made package-private (visibility only, with a comment on why).
-      Anything else made for a test (something made `public`, a changed signature, other changed
-      logic) is **blocking**. A `Serializable` class without a declared `serialVersionUID` keeps
-      its member private (the computed id includes the non-private members).
-
-**What the test asserts**
-- [ ] No structural tests: a test that only checks that a class, constructor, method, field or
-      modifier exists or has a given signature or modifier, that a class implements an interface or
-      extends another, or that a member does NOT exist. The compiler already guarantees it and no
-      production line runs: **blocking**. Exception: metadata a framework reads at runtime.
-- [ ] No brittle tests that pin a value changing with every unrelated addition (the number of
-      methods, entries or registered items): **blocking**.
-- [ ] Existing tests that this change does not need are untouched; problems seen in them are listed
-      under "Problems in existing tests (report only)" and never affect the verdict.
-
 **Independence**
 - [ ] No shared mutable static state; each test runs in isolation and in any order;
       `@BeforeEach`/`@AfterEach` used correctly.
@@ -171,19 +123,9 @@ Then produce the full review:
 
 1. `TestClass#method` — <why this test is broken or vacuous>
 
-### Reflection check
-
-One line per reflective access to a non-public member: `Class#member` — the public caller
-(`Class#method`, `File.java:line`) and why it can or cannot be driven. "none" when the tests use no
-reflection.
-
 ### Suggestions (non-blocking)
 
 1. Consider adding a test for <scenario> — <why it matters>
-
-### Problems in existing tests (report only)
-
-One line each, or "none". They never affect the verdict; the user decides.
 
 ### Summary
 <Two-sentence verdict focusing on the most critical gap.>
@@ -191,10 +133,8 @@ One line each, or "none". They never affect the verdict; the user decides.
 
 ### Severity guidelines
 
-**Blocking** — an acceptance criterion has zero behavioral coverage, a test has a bug that
-makes it vacuous (always passes), or a test breaks a checklist item marked **blocking** above
-(a test the build does not run, reflection that is not the last resort or lacks its justification,
-a production change outside the closed list, a structural or brittle test). Must fix.
+**Blocking** — an acceptance criterion has zero behavioral coverage, or a test has a bug that
+makes it vacuous (always passes). Must fix.
 
 **Non-blocking** — could add more edge cases, better naming, or structural improvements. Nice
 to have.

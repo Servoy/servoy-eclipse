@@ -60,58 +60,6 @@ test (`src/test/java/<same/package>/<Class>Test.java`). Add JUnit 6 + Mockito (o
 named in PROJECT CONTEXT) to the module's `pom.xml` test-scope dependencies only if they are not
 already inherited from the parent. Pin exact versions.
 
-**How the build finds the test.** With JUnit Jupiter, a test is a method that carries a Jupiter
-test annotation (`@Test`, `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate`).
-Surefire's default `includes` select classes by NAME (`Test*.java`, `*Test.java`, `*Tests.java`,
-`*TestCase.java`): a class that matches none of them never runs, and the build stays green. So
-name a test class after the class it tests with the suffix `Test`, and if the repo's surefire
-configuration lists `<includes>` / `<excludes>` of its own, do not add to them to make a test run:
-tell the user, the preferred selection is `**/*.java` (JUnit finds the tests by their annotations,
-the class name selects nothing). Helpers and base classes carry no test annotation. Never write a
-JUnit 4 test (`org.junit.Test`, `@RunWith`, `@Rule`) in a Jupiter repo: there is no vintage engine.
-No `@Suite` / `AllXxxTests` aggregator classes: running a package or the whole module executes each
-class once, and suites go out of date.
-
-**Reaching the code under test: reflection only as the last resort.** Test the code the way
-production code uses it:
-- **Through the public API.** For a private or package-private member, find its callers (search the
-  production sources, follow non-public callers up to the first public method) and test it through
-  that public method.
-- **Replace what that method depends on, not the code.** When the public method needs something
-  heavy (a server, a singleton, the file system, the network), give the test a mock of it: a
-  Mockito mock passed through a constructor or a small `protected` getter that a test subclass
-  overrides, or `mockStatic` where there is no instance to override. Never mock the class under test.
-- **The test is in the package of the class**, so it may call package-private members directly.
-- **Production changes to make code testable: a closed list.** Allowed, and only these: (1) a NEW
-  package-private constructor or factory that takes the collaborators; (2) a NEW `protected` or
-  package-private method that wraps a static call, which the existing code calls instead; (3) a
-  `private` member made package-private (visibility only: no signature, no logic), with a short
-  comment on why it is not private. Not allowed: making anything `public` only for a test,
-  changing the signature or the logic of an existing method. Name every such change in your Output.
-  Anything else: stop and ask.
-- **Reflection** on a non-public member is the last resort: only when no test through the public
-  method, with mocks, can reach it, or when what you test IS the set of members (for example every
-  public constant of a class, so that one added later is covered too). Put a short comment on the
-  reflective code saying why. A class that is `Serializable` without a declared `serialVersionUID`
-  is a case of its own: its computed id includes the non-private members, so making one
-  package-private changes the id; keep it private and read it by reflection, with that reason in
-  a comment.
-- **Never** use reflection on a member that is already accessible, to check that a member exists, or
-  to set a `private final` field (use a constructor that takes the dependency, or a `protected`
-  method the test overrides).
-- A dynamic proxy (`java.lang.reflect.Proxy`) is reflection as well: stub an interface with a
-  Mockito mock, with an answer when the stub needs behaviour (`mock(type, invocation -> ...)`).
-
-**No structural tests.** Do not test that a class, constructor, method, field or modifier exists,
-has a given signature or modifier, or that a class implements an interface or extends another
-(`getMethod`, `getDeclaredConstructor`, `Modifier.isFinal`, `isAssignableFrom`, ...): if it is wrong
-the code does not compile, the compiler enforces it and no production line is executed. A test that a
-member does NOT exist is structural too. Call the member and assert on what it does. The exception is
-metadata the compiler cannot check and a framework reads at runtime.
-
-**No brittle tests.** Do not pin a value that changes with every unrelated addition (the number of
-methods, entries or registered items); assert on the entries the feature adds or relies on.
-
 ### 5. Check for spec-defined test cases / existing test files
 If the spec lists named test cases, implement each. If a test class already exists, add only
 the missing cases.
@@ -142,23 +90,11 @@ mvn -q -pl <module> test -Dtest=<ClassUnderTest>Test
 ```
 Fix real failures; do not leave failing tests. Do not commit `target/`.
 
-Then run the Maven build of the module once without `-Dtest` and check in the report
-(`target/surefire-reports/TEST-*.xml`) that every new test class ran, with the number of test cases
-you wrote. A test that passes in the IDE or with `-Dtest=` but is not in the build's report is not
-run by the build (usually its name matches no surefire include): fix that before you finish. Where
-the module has a coverage report (JaCoCo), note the line coverage before and after your change; if
-the build fails only on a coverage threshold that your change did not lower, report it and stop.
-Do not write tests outside the spec only to reach a threshold.
-
 ### 8. Update AGENTS.md
 Add the new test classes (and what they cover) to the `## Testing` section of `AGENTS.md`.
 
 ### 9. Output
-List each test file created, and the acceptance criteria it covers. After the list add "Build check"
-(the Maven command, and for each new test class the number of test cases in its report), "Production
-changes for testability" (each one with its point of the closed list, or "none") and "Problems in
-existing tests" (not fixed: do not change an existing test this change does not need; one line
-each, or "none"):
+List each test file created, and the acceptance criteria it covers:
 ```
 - sqwad-server/src/test/java/com/servoy/ai/sqwad/engine/GraphBuilderTest.java
   - AC1: buildsGraphFromConfig
