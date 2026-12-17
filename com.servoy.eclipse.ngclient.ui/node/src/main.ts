@@ -16,6 +16,11 @@ if (environment.production) {
 bootstrapApplication(AppComponent, {
   providers: [
     provideRouter(APP_ROUTES),
+    // SVY-21841: withXhr() is required. Angular 22 defaults HttpClient to the fetch backend, which emits no upload progress events,
+    // so the progress bar of plugins.file.showFileOpenDialog (file-upload-window) stays at 0. HttpClient has no per-request backend
+    // switch, so this applies to ALL HttpClient calls of the NG client (and of web packages injecting the root HttpClient).
+    // If it is dropped: give the upload its own HttpClient on the XHR backend (e.g. a child injector providing HttpXhrBackend) and
+    // keep progress/errorText/isUploading of the upload dialog as signals, because the app runs zoneless.
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
     provideAnimations(),
     provideZonelessChangeDetection(),
