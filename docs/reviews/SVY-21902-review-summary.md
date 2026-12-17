@@ -2,7 +2,9 @@
 
 NG2 client: masked time field (`HH:mm|mask`) stops pushing values after an invalid entry. TypeError in `FormattingService.unformat`.
 
-**Risk: MODERATE.** `unformat` now returns an Invalid Date instead of throwing (or returning `undefined`) for an unparseable DATETIME entry. This also reaches ordinary full-date fields, and the behaviour was verified by reading the code only, nothing was run in a browser.
+**Risk: MODERATE** at the time of review. The first fix made `unformat` return an Invalid Date instead of throwing (or returning `undefined`) for an unparseable DATETIME entry. This also reached ordinary full-date fields, and the behaviour was verified by reading the code only, nothing was run in a browser. The follow-up `c166253ca1` removes that behaviour change (see the update below).
+
+**Update 2026-12-17:** the two Medium findings below (Invalid Date left in `realValue`, and the changed behaviour of full-date fields) were addressed by the follow-up `c166253ca1` ("SVY-21902 return undefined instead of Invalid Date when no heuristic format matches [ai]"). It is on `lts_2024`, `lts_2025`, `lts_2026`, `release` and `master` (identical patch-id on all five). It restores `findClosestDate` to return `undefined` for an empty map and guards `unformat` with `d && !isNaN(d.getTime())`. The spec now expects `undefined` for `HH:08` and adds `abc` in `dd/MM/yyyy`. Checked in git only; not re-run and not tried in a browser. The residual items are listed under "Possible improvements / follow-ups".
 
 Reviewed scope: `servoy-eclipse` `master`, `2391ec5877` (fix in `formatting.service.ts` plus 4 Vitest cases) and `4ef8bfc65c` (triage and spec docs only). The fix is already on `release`, `lts_2026`, `lts_2025` and `lts_2024`, so the release-target check matched. No security relevance.
 
@@ -25,12 +27,13 @@ Reviewed scope: `servoy-eclipse` `master`, `2391ec5877` (fix in `formatting.serv
 
 ## Possible improvements / follow-ups
 
-- After an invalid masked entry `FormatDirective` keeps an Invalid Date in `realValue` (`formatcontrolvalueaccessor.directive.ts:130,158`). The push throws in `DateType.fromClientToServer` (`date_converter.ts:19`) with no `try/catch` in `form.service.ts`. The next valid time entry then skips the year/month/day merge and probably takes today's date instead of the model's date.
-- Full-date fields: an unparseable entry used to return `undefined` (clearing the value) and now returns an Invalid Date. The new tests only cover `HH:mm`; a spec for `unformat('abc', 'dd/MM/yyyy', 'DATETIME', validDate, true)` is missing.
-- The spec (`docs/SVY-21902-unformat-invalid-date-guard.spec.md`, sections 6 and 7) leaves caller-side handling (revert, clear, error state; whether `date_converter` should throw) out of scope with open questions and no linked follow-up case. The reporter's concern ("a single typo silently saves a wrong time") is not addressed by this change.
-- The directive no longer logs an unparseable entry, since `unformat` no longer throws.
-- Tests 3 and 4 of the 4 new cases pass with or without the fix; only tests 1 and 2 pin the regression.
-- Doc drift: the spec's section 2 describes `6a95cafbc1` as the `findClosestDate` rewrite, but it is an end-of-line normalisation commit (the empty-map case dates from `63520f019b` / `8776a20c63`, SVY-19340). The commit body says "Vitest/Jasmine"; the file uses Vitest.
+- **Resolved by `c166253ca1`:** after an invalid masked entry `FormatDirective` kept an Invalid Date in `realValue` (`formatcontrolvalueaccessor.directive.ts:130,158`), and the push threw in `DateType.fromClientToServer` (`date_converter.ts:19`). Now `unformat` returns `undefined`, `realValue` holds `undefined`, and `date_converter.ts:15` turns it into `null` without throwing.
+- **Resolved by `c166253ca1`:** full-date fields. An unparseable entry such as `abc` in `dd/MM/yyyy` returns `undefined` again, as before the first fix, and a spec case now pins it.
+- **Still open:** a typo in the masked time field now clears the server value (`null`) instead of keeping the old one. That matches how full-date fields have always behaved, but the reporter's concern ("a single typo silently saves a wrong time") becomes "silently saves nothing". Reverting like the calendar does needs a product decision and a directive change (spec sections 6 and 7, no linked follow-up case).
+- **Still open:** a valid time entered after an invalid one has no model date left to merge (`currentValue` is `undefined`), so it takes today's date. Verify the server value in a running client.
+- **Still open:** the directive no longer logs an unparseable entry, since `unformat` no longer throws.
+- **Still open, docs:** `docs/SVY-21902-triage.md` and `docs/SVY-21902-unformat-invalid-date-guard.spec.md` on master still describe the Invalid Date approach (`new Date(NaN)`, `!isNaN(d.getTime())`); `c166253ca1` did not touch them. The spec's section 2 also describes `6a95cafbc1` as the `findClosestDate` rewrite, but it is an end-of-line normalisation commit (the empty-map case dates from `63520f019b` / `8776a20c63`, SVY-19340). The first commit's body says "Vitest/Jasmine"; the file uses Vitest.
+- Test note: in the original four cases only tests 1 and 2 pinned the regression. In the follow-up the two `HH:08` cases and the new `abc` case do; the heuristics-off and valid-time cases are no-regression pins.
 
 ## Open questions for the author
 
