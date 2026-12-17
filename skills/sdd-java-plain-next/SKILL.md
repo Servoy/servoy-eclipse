@@ -1,6 +1,6 @@
 ---
 name: sdd-java-plain-next
-description: "SDD pipeline for plain-Java repositories (standard Maven, or Gradle as in rhino) whose Java tests follow the current Java test rules (today: servoy_jasperreports, servoy-extensions, rhino). Same pipeline as sdd-java-plain, with the new test rules in the Test Gen and Test Review phases (test in the package of the class under test; selection by the Jupiter test annotations, not by the class name; reflection only as the last resort, with a closed list of production changes for testability; no structural or brittle tests; the build report checked for every new test class). Triggered by the /sdd command of a repo that names this skill; repos whose tests are not converted yet use sdd-java-plain."
+description: "SDD pipeline for plain-Java repositories (standard Maven, or Gradle as in rhino) whose Java tests follow the current Java test rules (today: servoy_jasperreports, servoy-extensions, rhino, servoy-mobile). Same pipeline as sdd-java-plain, with the new test rules in the Test Gen and Test Review phases (test in the package of the class under test; selection by the Jupiter test annotations, not by the class name; reflection only as the last resort, with a closed list of production changes for testability; no structural or brittle tests; the build report checked for every new test class). Triggered by the /sdd command of a repo that names this skill; repos whose tests are not converted yet use sdd-java-plain."
 metadata:
   opencode/autoinvoke: false
 ---
@@ -9,7 +9,7 @@ metadata:
 
 This skill is used by the plain-Java / standard-Maven repos whose Java tests have been converted to the
 current Java test rules (the rules of the Test Gen and Test Review phases below): their `/sdd` command
-names this skill (today: servoy_jasperreports, servoy-extensions, rhino). The other plain-Java repos keep using
+names this skill (today: servoy_jasperreports, servoy-extensions, rhino, servoy-mobile). The other plain-Java repos keep using
 `sdd-java-plain` until their tests are converted, one repo at a time.
 
 It is the `sdd-java-plain` pipeline with one difference: the **Test Gen** and **Test Review** phases.
