@@ -5,7 +5,7 @@
     <booleanAttribute key="askclear" value="false"/>
     <booleanAttribute key="automaticAdd" value="true"/>
     <booleanAttribute key="automaticIncludeRequirements" value="true"/>
-    <booleanAttribute key="automaticValidate" value="true"/>
+    <booleanAttribute key="automaticValidate" value="false"/>
     <stringAttribute key="bootstrap" value=""/>
     <stringAttribute key="checked" value="[NONE]"/>
     <booleanAttribute key="clearConfig" value="true"/>
@@ -14,13 +14,19 @@
     <stringAttribute key="configLocation" value="${workspace_loc}/.metadata/.plugins/org.eclipse.pde.core/PDEIntegrationTestsBase"/>
     <booleanAttribute key="default" value="false"/>
     <setAttribute key="deselected_workspace_bundles">
+        <setEntry value="com.servoy.eclipse.docgenerator"/>
+        <setEntry value="com.servoy.eclipse.docgenerator.client"/>
+        <setEntry value="com.servoy.eclipse.docgenerator.tests"/>
+        <setEntry value="com.servoy.eclipse.docgenerator.ui"/>
         <setEntry value="com.servoy.eclipse.firststeps"/>
         <setEntry value="com.servoy.eclipse.jre.linux.x86_64"/>
         <setEntry value="com.servoy.eclipse.jre.macosx.aarch64"/>
         <setEntry value="com.servoy.eclipse.jre.macosx.x86_64"/>
+        <setEntry value="com.servoy.eclipse.jre.win32.aarch64"/>
         <setEntry value="com.servoy.eclipse.nodejs.linux.gtk.x86_64"/>
         <setEntry value="com.servoy.eclipse.nodejs.macosx.cocoa.aarch64"/>
         <setEntry value="com.servoy.eclipse.nodejs.macosx.cocoa.x86_64"/>
+        <setEntry value="com.servoy.eclipse.nodejs.win32.win32.aarch64"/>
     </setAttribute>
     <booleanAttribute key="includeOptional" value="true"/>
     <stringAttribute key="location" value="${workspace_loc}/../tests-pde-integration-base"/>
@@ -223,7 +229,6 @@
         <setEntry value="org.eclipse.e4.ui.model.workbench@default:default"/>
         <setEntry value="org.eclipse.e4.ui.progress@default:default"/>
         <setEntry value="org.eclipse.e4.ui.services@default:default"/>
-        <setEntry value="org.eclipse.e4.ui.swt.win32@default:false"/>
         <setEntry value="org.eclipse.e4.ui.widgets@default:default"/>
         <setEntry value="org.eclipse.e4.ui.workbench.addons.swt@default:default"/>
         <setEntry value="org.eclipse.e4.ui.workbench.renderers.swt@default:default"/>
@@ -428,12 +433,16 @@
         <setEntry value="com.servoy.eclipse.cloud@default:default"/>
         <setEntry value="com.servoy.eclipse.core.tests@default:default"/>
         <setEntry value="com.servoy.eclipse.core@default:default"/>
+        <setEntry value="com.servoy.eclipse.cypress.integration.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.cypress.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.cypress@default:default"/>
         <setEntry value="com.servoy.eclipse.debug@default:default"/>
+        <setEntry value="com.servoy.eclipse.designer.integration.tests@default:false"/>
+        <setEntry value="com.servoy.eclipse.designer.rfb.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.designer.rfb@default:default"/>
         <setEntry value="com.servoy.eclipse.designer.rib@default:default"/>
         <setEntry value="com.servoy.eclipse.designer.tests@default:false"/>
+        <setEntry value="com.servoy.eclipse.designer.wpm.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.designer.wpm@default:default"/>
         <setEntry value="com.servoy.eclipse.designer@default:default"/>
         <setEntry value="com.servoy.eclipse.developer.mcp.tests@default:false"/>
@@ -443,11 +452,16 @@
         <setEntry value="com.servoy.eclipse.exporter.solution@default:default"/>
         <setEntry value="com.servoy.eclipse.exporter.war@default:default"/>
         <setEntry value="com.servoy.eclipse.extension.compatibility@default:default"/>
+        <setEntry value="com.servoy.eclipse.integration.support@default:default"/>
         <setEntry value="com.servoy.eclipse.jre.win32.x86_64@default:default"/>
+        <setEntry value="com.servoy.eclipse.jsunit.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.jsunit@default:default"/>
         <setEntry value="com.servoy.eclipse.model.exporter.mobile@default:default"/>
+        <setEntry value="com.servoy.eclipse.model.integration.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.model.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.model@default:default"/>
+        <setEntry value="com.servoy.eclipse.ngclient.tests@default:false"/>
+        <setEntry value="com.servoy.eclipse.ngclient.ui.integration.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.ngclient.ui.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.ngclient.ui@default:default"/>
         <setEntry value="com.servoy.eclipse.ngclient@default:default"/>
