@@ -540,21 +540,20 @@ service.format('aa11BB22', myformat,false);
     });
 
     describe('SVY-21902 unformat with no heuristic match', () => {
-        it('returns an invalid date without throwing when no heuristic matches and currentValue is valid', () => {
+        it('returns undefined without throwing when no heuristic matches and currentValue is valid', () => {
             const currentValue = new Date(2024, 4, 10, 0, 0);
-            const unformat = () => service.unformat('HH:08', 'HH:mm', 'DATETIME', currentValue, true);
-            expect(unformat).not.toThrow();
-            const result = unformat() as Date;
-            expect(result).toBeInstanceOf(Date);
-            expect(isNaN(result.getTime())).toBe(true);
+            expect(() => service.unformat('HH:08', 'HH:mm', 'DATETIME', currentValue, true)).not.toThrow();
+            expect(service.unformat('HH:08', 'HH:mm', 'DATETIME', currentValue, true)).toBeUndefined();
         });
 
-        it('returns an invalid date without throwing when no heuristic matches and currentValue is null', () => {
-            const unformat = () => service.unformat('HH:08', 'HH:mm', 'DATETIME', null, true);
-            expect(unformat).not.toThrow();
-            const result = unformat() as Date;
-            expect(result).toBeInstanceOf(Date);
-            expect(isNaN(result.getTime())).toBe(true);
+        it('returns undefined without throwing when no heuristic matches and currentValue is null', () => {
+            expect(() => service.unformat('HH:08', 'HH:mm', 'DATETIME', null, true)).not.toThrow();
+            expect(service.unformat('HH:08', 'HH:mm', 'DATETIME', null, true)).toBeUndefined();
+        });
+
+        it('returns undefined for an unparseable full date so the value is cleared as before', () => {
+            const currentValue = new Date(2024, 4, 10, 0, 0);
+            expect(service.unformat('abc', 'dd/MM/yyyy', 'DATETIME', currentValue, true)).toBeUndefined();
         });
 
         it('returns an invalid date without throwing when heuristics are disabled', () => {
