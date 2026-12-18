@@ -58,7 +58,13 @@ public class StartClientHandler extends StartDebugHandler implements IElementUpd
 	static final String START_MOBILE_CLIENT = "com.servoy.eclipse.ui.StartMobileClient";
 	static final String START_NG_DESKTOP_CLIENT = "com.servoy.eclipse.ui.StartNGDesktopClient";
 
-	final static IDialogSettings fDialogSettings = Activator.getDefault().getDialogSettings();
+	/**
+	 * The dialog settings of the UI plugin, where the last used client command is kept.
+	 */
+	static IDialogSettings getDialogSettings()
+	{
+		return Activator.getDefault().getDialogSettings();
+	}
 
 	public StartClientHandler()
 	{
@@ -90,11 +96,19 @@ public class StartClientHandler extends StartDebugHandler implements IElementUpd
 			}
 		};
 		job.setUser(true);
-		job.schedule();
+		schedule(job);
 		return null;
 	}
 
-	private String getStartTitle(String commandId)
+	/**
+	 * Schedules the job that launches the client.
+	 */
+	void schedule(Job job)
+	{
+		job.schedule();
+	}
+
+	String getStartTitle(String commandId)
 	{
 		if (commandId == null) return "No Solution Active";
 		switch (commandId)
@@ -140,7 +154,7 @@ public class StartClientHandler extends StartDebugHandler implements IElementUpd
 
 	}
 
-	private String getCommandId()
+	String getCommandId()
 	{
 		IDeveloperServoyModel servoyModel = ServoyModelManager.getServoyModelManager().getServoyModel();
 		ServoyProject activeProject = servoyModel.getActiveProject();
@@ -155,11 +169,11 @@ public class StartClientHandler extends StartDebugHandler implements IElementUpd
 					return START_WEB_CLIENT;
 				case SolutionMetaData.NG_CLIENT_ONLY :
 				case SolutionMetaData.NG_MODULE :
-					return START_NG_DESKTOP_CLIENT.equals(fDialogSettings.get("lastDebugCommandId")) ? START_NG_DESKTOP_CLIENT : START_NG_CLIENT;
+					return START_NG_DESKTOP_CLIENT.equals(getDialogSettings().get("lastDebugCommandId")) ? START_NG_DESKTOP_CLIENT : START_NG_CLIENT;
 				case SolutionMetaData.MOBILE :
 					return START_MOBILE_CLIENT;
 				default :
-					return fDialogSettings.get("lastDebugCommandId") != null ? fDialogSettings.get("lastDebugCommandId") : START_NG_CLIENT;//default NG
+					return getDialogSettings().get("lastDebugCommandId") != null ? getDialogSettings().get("lastDebugCommandId") : START_NG_CLIENT;//default NG
 			}
 		}
 		return null;
@@ -167,7 +181,7 @@ public class StartClientHandler extends StartDebugHandler implements IElementUpd
 
 	public static void setLastCommand(String commandId)
 	{
-		fDialogSettings.put("lastDebugCommandId", commandId);
+		getDialogSettings().put("lastDebugCommandId", commandId);
 		ICommandService cmdService = PlatformUI.getWorkbench().getService(ICommandService.class);
 		cmdService.refreshElements("com.servoy.eclipse.ui.StartClient", null);
 	}

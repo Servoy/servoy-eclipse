@@ -70,7 +70,7 @@ public class DebugStarter implements IDebuggerStarter
 	}
 
 
-	private static long lastTimeStarted = 0;
+	static long lastTimeStarted = 0;
 
 	public static boolean startDebugger(IDebuggerStartListener listener)
 	{

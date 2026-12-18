@@ -1,6 +1,7 @@
 package com.servoy.eclipse.debug.handlers;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 
@@ -76,13 +77,21 @@ public class ExternalBrowserInstance extends AbstractWebBrowser
 			String[] cmd = cmdOptions.toArray(new String[cmdOptions.size()]);
 			Trace.trace(Trace.FINEST, "Launching " + join(" ", cmd)); //$NON-NLS-1$//$NON-NLS-2$
 
-			process = Runtime.getRuntime().exec(cmd);
+			process = exec(cmd);
 		}
 		catch (Exception e)
 		{
 			Trace.trace(Trace.SEVERE, "Could not launch external browser", e); //$NON-NLS-1$
 			WebBrowserUtil.openError(NLS.bind("Could not launch external web browser for {0}. Check the Web Browser preferences.", urlText));
 		}
+	}
+
+	/**
+	 * Starts the browser process with this command line.
+	 */
+	Process exec(String[] cmd) throws IOException
+	{
+		return Runtime.getRuntime().exec(cmd);
 	}
 
 	/**

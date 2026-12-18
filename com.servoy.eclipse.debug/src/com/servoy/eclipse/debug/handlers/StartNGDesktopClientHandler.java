@@ -230,7 +230,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		monitor.done();
 	}
 
-	private static Path validatePathWithinBase(Path path, Path baseDir) throws IOException
+	static Path validatePathWithinBase(Path path, Path baseDir) throws IOException
 	{
 		Path normalized = path.normalize().toAbsolutePath();
 		Path normalizedBase = baseDir.normalize().toAbsolutePath();
@@ -241,7 +241,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		return normalized;
 	}
 
-	private boolean archiveUpdateNeeded() throws IOException
+	boolean archiveUpdateNeeded() throws IOException
 	{
 		String versionFilename = NGDESKTOP_PREFIX + "-archive.version";
 		Path basePath = Paths.get(LOCAL_PATH).normalize().toAbsolutePath();
@@ -263,7 +263,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		return false;
 	}
 
-	private byte[] getBytes(InputStream in) throws IOException
+	byte[] getBytes(InputStream in) throws IOException
 	{
 		try
 		{
@@ -304,7 +304,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		return cancelled[0];
 	}
 
-	private void downloadVersionFile() throws IOException
+	void downloadVersionFile() throws IOException
 	{
 		String versionFilename = NGDESKTOP_PREFIX + "-archive.version";
 		Path basePath = Paths.get(LOCAL_PATH).normalize().toAbsolutePath();
@@ -320,7 +320,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		}
 	}
 
-	private void deleteVersionFile()
+	void deleteVersionFile()
 	{//this will enforce a new download
 		try
 		{
@@ -337,7 +337,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		}
 	}
 
-	private JSONObject getJsonObj(File configFile, String url)
+	JSONObject getJsonObj(File configFile, String url)
 	{
 		String jsonFile = Utils.getTXTFileContent(configFile, Charset.forName("UTF-8"));
 		JSONObject configObject = new JSONObject(jsonFile);
@@ -361,7 +361,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		return configObject;
 	}
 
-	private void updateJsonFile(Solution solution)
+	void updateJsonFile(Solution solution)
 	{
 		String solutionUrl = "http://localhost:" + ApplicationServerRegistry.get().getWebServerPort() + "/solution/" + solution.getName() + "/index.html";
 		String resourceStr = Utils.isAppleMacOS() ? "/" + NGDESKTOP_APP_NAME + ".app/Contents/Resources" : File.separator + "resources";
@@ -387,7 +387,7 @@ public class StartNGDesktopClientHandler extends StartDebugHandler implements IR
 		}
 	}
 
-	private void runNgDesktop(IProgressMonitor monitor)
+	void runNgDesktop(IProgressMonitor monitor)
 	{
 		// Now try opening servoyNGDesktop app.
 		try
@@ -656,7 +656,7 @@ class DownloadNgDesktop implements IRunnableWithProgress
 		}
 	}
 
-	private Set<PosixFilePermission> getPosixFilePermissions(TarArchiveEntry entry)
+	Set<PosixFilePermission> getPosixFilePermissions(TarArchiveEntry entry)
 	{
 		int mode = entry.getMode();
 		Set<PosixFilePermission> perms = new HashSet<>();

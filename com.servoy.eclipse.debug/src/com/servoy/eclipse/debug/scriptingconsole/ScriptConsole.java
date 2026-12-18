@@ -203,6 +203,14 @@ public class ScriptConsole extends TextConsole implements IEvaluateConsole
 
 
 	/**
+	 * Schedules the job after this delay; the page's job that refreshes the list of clients is scheduled through it.
+	 */
+	void schedule(Job job, long delay)
+	{
+		job.schedule(delay);
+	}
+
+	/**
 	 * @param mem
 	 */
 	public void saveState(IMemento mem)
@@ -227,18 +235,18 @@ public class ScriptConsole extends TextConsole implements IEvaluateConsole
 	 * @author jcompagner
 	 *
 	 */
-	private final class ScriptConsolePage extends TextConsolePage
+	final class ScriptConsolePage extends TextConsolePage
 	{
 		private ListViewer clientsList;
 		private SashForm form;
 		private ScriptConsoleViewer text;
 		private IDebugClient selectedClient;
-		private final HashMap<Scriptable, StringBuilder> previousScripts = new HashMap<Scriptable, StringBuilder>();
+		final HashMap<Scriptable, StringBuilder> previousScripts = new HashMap<Scriptable, StringBuilder>();
 		private TextViewerAction proposalsAction;
 		private ActionHandler proposalsHandler;
 
 		private IHandlerActivation activateHandler;
-		private TestClientsJob testClientsJob;
+		TestClientsJob testClientsJob;
 
 		/**
 		 * @param console
@@ -378,7 +386,7 @@ public class ScriptConsole extends TextConsole implements IEvaluateConsole
 			activateHandler = handlerService.activateHandler(ITextEditorActionDefinitionIds.CONTENT_ASSIST_PROPOSALS, proposalsHandler);
 
 			testClientsJob = new TestClientsJob(Messages.ScriptingConsole_testClientsJobName);
-			testClientsJob.schedule(20 * 1000);
+			schedule(testClientsJob, 20 * 1000);
 
 			Object[] clients = new Object[0];
 			if (ApplicationServerRegistry.get() != null && ApplicationServerRegistry.get().getDebugClientHandler() != null)
@@ -398,7 +406,7 @@ public class ScriptConsole extends TextConsole implements IEvaluateConsole
 			return text;
 		}
 
-		private class TestClientsJob extends Job
+		class TestClientsJob extends Job
 		{
 			private List<IDebugClient> activeClients;
 			private boolean canceled;
@@ -461,7 +469,7 @@ public class ScriptConsole extends TextConsole implements IEvaluateConsole
 				}
 				if (!canceled)
 				{
-					schedule(10 * 1000);
+					ScriptConsole.this.schedule(this, 10 * 1000);
 				}
 				return Status.OK_STATUS;
 			}

@@ -62,7 +62,8 @@ public class ScriptContextFixture implements AutoCloseable
 	public final IDeveloperServoyModel developerModel = mock(IDeveloperServoyModel.class);
 	public final MockedStatic<ServoyModelFinder> finder;
 	public final MockedStatic<ServoyLog> log;
-	private final MockedStatic<com.servoy.eclipse.ui.Activator> uiActivator;
+	/** The UI plugin; its getDefault() is null unless a test stubs it. */
+	public final MockedStatic<com.servoy.eclipse.ui.Activator> uiActivator;
 	private final MockedStatic<com.servoy.eclipse.core.Activator> coreActivator;
 	public final com.servoy.eclipse.core.Activator core = mock(com.servoy.eclipse.core.Activator.class);
 

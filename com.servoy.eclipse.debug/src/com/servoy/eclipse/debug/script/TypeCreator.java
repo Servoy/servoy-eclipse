@@ -834,7 +834,7 @@ public class TypeCreator extends TypeCache
 		return null;
 	}
 
-	private volatile Job clearJob = null;
+	volatile Job clearJob = null;
 
 
 	private void clearCache()
@@ -863,6 +863,14 @@ public class TypeCreator extends TypeCache
 			}
 		};
 		clearJob = job;
+		schedule(job);
+	}
+
+	/**
+	 * Schedules a job that clears or flushes the caches, with the workspace root as its rule.
+	 */
+	void schedule(Job job)
+	{
 		job.setRule(ResourcesPlugin.getWorkspace().getRoot());
 		job.schedule();
 	}
@@ -1001,8 +1009,7 @@ public class TypeCreator extends TypeCache
 										return Status.OK_STATUS;
 									}
 								};
-								job.setRule(ResourcesPlugin.getWorkspace().getRoot());
-								job.schedule();
+								schedule(job);
 							}
 						}
 					});

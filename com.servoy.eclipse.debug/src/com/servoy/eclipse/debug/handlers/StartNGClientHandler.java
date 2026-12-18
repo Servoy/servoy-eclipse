@@ -61,7 +61,7 @@ import com.servoy.j2db.server.shared.ApplicationServerRegistry;
  */
 public class StartNGClientHandler extends StartDebugHandler implements NGClientStarter, IRunnableWithProgress, IHandler
 {
-	private IWebBrowser webBrowser;
+	IWebBrowser webBrowser;
 	private IEclipsePreferences eclipsePreferences;
 
 	protected static final String COMMAND_PARAMETER = "com.servoy.eclipse.debug.browser";
@@ -97,7 +97,7 @@ public class StartNGClientHandler extends StartDebugHandler implements NGClientS
 			}
 		};
 		job.setUser(true);
-		job.schedule();
+		schedule(job);
 		return null;
 	}
 
@@ -237,11 +237,27 @@ public class StartNGClientHandler extends StartDebugHandler implements NGClientS
 		}
 	}
 
+	/**
+	 * Schedules the job that starts the client.
+	 */
+	void schedule(Job job)
+	{
+		job.schedule();
+	}
+
+	/**
+	 * The instance preferences of the core plugin, where the last used browser is kept.
+	 */
+	IEclipsePreferences getPreferences()
+	{
+		return InstanceScope.INSTANCE.getNode(Activator.PLUGIN_ID);
+	}
+
 	private String getLastUsedBrowserName()
 	{
 		if (eclipsePreferences == null)
 		{
-			eclipsePreferences = InstanceScope.INSTANCE.getNode(Activator.PLUGIN_ID);
+			eclipsePreferences = getPreferences();
 		}
 		return eclipsePreferences.get(LAST_USED_BROWSER, Messages.prefSystemBrowser);
 	}
@@ -250,7 +266,7 @@ public class StartNGClientHandler extends StartDebugHandler implements NGClientS
 	{
 		if (eclipsePreferences == null)
 		{
-			eclipsePreferences = InstanceScope.INSTANCE.getNode(Activator.PLUGIN_ID);
+			eclipsePreferences = getPreferences();
 		}
 		eclipsePreferences.put(LAST_USED_BROWSER, browserName);
 		try
