@@ -712,12 +712,6 @@ public class DesignApplication implements IApplication, IMessagesCallback
 		return getClient().isEventDispatchThread();
 	}
 
-	public boolean isRunningRemote()
-	{
-		// do not call getClient() here, this my be called from getPluginManager() within a sync block
-		return false; // Design client is not running remote
-	}
-
 	public ImageIcon loadImage(String name)
 	{
 		return getClient().loadImage(name);

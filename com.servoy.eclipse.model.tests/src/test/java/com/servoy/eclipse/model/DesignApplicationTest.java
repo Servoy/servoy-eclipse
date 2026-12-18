@@ -214,7 +214,7 @@ class DesignApplicationTest
 	void ownAnswers()
 	{
 		assertAll(() -> assertEquals("Servoy Client", application.getApplicationName()), () -> assertEquals(IApplication.CLIENT, application.getApplicationType()),
-			() -> assertTrue(application.isInDeveloper()), () -> assertFalse(application.isRunningRemote()),
+			() -> assertTrue(application.isInDeveloper()),
 			() -> assertTrue(application.haveRepositoryAccess()), () -> assertTrue(application.closeSolution(false, null)),
 			() -> assertEquals("function()", application.generateBrowserFunction("function()")),
 			() -> assertEquals(System.getProperty("os.name"), application.getClientOSName()),
