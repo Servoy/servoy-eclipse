@@ -34,12 +34,27 @@ public class JSUnitDebugFrame implements DebugFrame
 	private final DebugFrame wrapper;
 	private final JSUnitDebugger debugger;
 	private final String name;
+	private final String sourceName;
+	private final String exceptionName;
 	private Scriptable currentScope;
 
 	public JSUnitDebugFrame(JSUnitDebugger debugger, String name, DebugFrame frame)
 	{
+		this(debugger, name, null, name, frame);
+	}
+
+	/**
+	 * @param name the name the coverage is recorded under (the outermost enclosing function, see
+	 *            {@link JSUnitDebugger#getCoverageFunctionName(org.mozilla.javascript.debug.DebuggableScript)})
+	 * @param sourceName the source the function was compiled from, or null when unknown
+	 * @param exceptionName the name of the function itself, under which an exception thrown outside a running test is stored
+	 */
+	public JSUnitDebugFrame(JSUnitDebugger debugger, String name, String sourceName, String exceptionName, DebugFrame frame)
+	{
 		this.debugger = debugger;
 		this.name = name;
+		this.sourceName = sourceName;
+		this.exceptionName = exceptionName;
 		this.wrapper = frame;
 	}
 
@@ -82,12 +97,18 @@ public class JSUnitDebugFrame implements DebugFrame
 		if (wrapper != null) wrapper.onLineChange(cx, lineNumber);
 		if (currentScope instanceof GlobalScope globalScope)
 		{
-			debugger.addLineNumberHit("scopes", globalScope.getScopeName(), name, lineNumber);
+			addLineNumberHit("scopes", globalScope.getScopeName(), lineNumber);
 		}
 		if (currentScope instanceof FormScope formScope)
 		{
-			debugger.addLineNumberHit("forms", formScope.getScopeName(), name, lineNumber);
+			addLineNumberHit("forms", formScope.getScopeName(), lineNumber);
 		}
+	}
+
+	private void addLineNumberHit(String type, String scopeName, int lineNumber)
+	{
+		if (sourceName != null) debugger.addLineNumberHit(type, scopeName, sourceName, name, lineNumber);
+		else debugger.addLineNumberHit(type, scopeName, name, lineNumber);
 	}
 
 	/*
@@ -113,7 +134,7 @@ public class JSUnitDebugFrame implements DebugFrame
 			// this throw was from jsUnit code , skip  last call is "at JsUnit.js:789 (TestCase_runBare)"
 			if (!stack.matches("^\\sat JsUnit.js\\:\\d+ \\(TestCase_runBare\\)(?s).*"))
 			{
-				String testName = name;
+				String testName = exceptionName;
 				if (JSUnitToJavaRunner.getCurentlyExecutingTest() != null)
 				{
 					testName = JSUnitToJavaRunner.getCurentlyExecutingTest();

@@ -195,7 +195,7 @@ public class RunClientTests extends RunJSUnitTests
 				java.io.File.separator + "jsunit-coverage.json";
 
 			FlattenedSolution fs = testApp != null ? testApp.getFlattenedSolution() : null;
-			JSUnitCoverageWriter.write(suite.getLineNumbers(), suite.getReachableLines(), solutionName, fs, outputPath);
+			JSUnitCoverageWriter.write(suite.getLineNumbers(), suite.getLineNumbersBySource(), suite.getReachableLines(), solutionName, fs, outputPath);
 		}
 		catch (Exception e)
 		{

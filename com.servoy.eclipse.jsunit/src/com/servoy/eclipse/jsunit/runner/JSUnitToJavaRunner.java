@@ -55,6 +55,8 @@ public class JSUnitToJavaRunner
 	private static final String jsUnitToJava;
 	private static String curentlyExecutingTest = null;
 	private Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers;
+	// type -> scopeName -> sourceName -> functionName -> lineNumber -> hits (see JSUnitDebugger.getLineNumbersBySource)
+	private Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource;
 	// sourceName -> functionName -> reachable line numbers (captured at compile time)
 	private Map<String, Map<String, Set<Integer>>> reachableLines;
 
@@ -324,6 +326,10 @@ public class JSUnitToJavaRunner
 					// just one call will actually get the line numbers, the rest should be empty
 					lineNumbers = jsUnitDebugger.getLineNumbers();
 				}
+				if (jsUnitDebugger != null && jsUnitDebugger.getLineNumbersBySource().size() > 0)
+				{
+					lineNumbersBySource = jsUnitDebugger.getLineNumbersBySource();
+				}
 				if (jsUnitDebugger != null && jsUnitDebugger.getReachableLines() != null && jsUnitDebugger.getReachableLines().size() > 0)
 				{
 					reachableLines = jsUnitDebugger.getReachableLines();
@@ -339,6 +345,14 @@ public class JSUnitToJavaRunner
 	public Map<String, Map<String, Map<String, Map<Integer, Integer>>>> getLineNumbers()
 	{
 		return lineNumbers;
+	}
+
+	/**
+	 * @return the hits per source, see {@link JSUnitDebugger#getLineNumbersBySource()}, or null if no debug run has occurred
+	 */
+	public Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> getLineNumbersBySource()
+	{
+		return lineNumbersBySource;
 	}
 
 	/**

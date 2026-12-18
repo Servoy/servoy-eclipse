@@ -37,6 +37,10 @@ public class JSUnitDebugger implements Debugger
 	private final Map<String, Throwable> exceptions = new HashMap<String, Throwable>();
 	// type -> scopeName -> functionName -> lineNumber -> hits
 	private final Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new HashMap<String, Map<String, Map<String, Map<Integer, Integer>>>>();
+	// type -> scopeName -> sourceName -> functionName -> lineNumber -> hits: the same hits as lineNumbers, kept apart per source
+	// the code was compiled from, so functions with the same name from different solutions (like "(anon:5)" in the globals
+	// of the main solution and of a module, which share one runtime scope) are not merged (SVY-21638)
+	private final Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource = new HashMap<>();
 	// sourceName -> functionName -> reachable line numbers (all executable lines in the compiled source)
 	private final Map<String, Map<String, Set<Integer>>> reachableLines = new HashMap<String, Map<String, Set<Integer>>>();
 
@@ -100,8 +104,12 @@ public class JSUnitDebugger implements Debugger
 	{
 		collectReachableLines(fnOrScript);
 		String functionName = getCoverageFunctionName(fnOrScript);
-		if (wrapper != null) return new JSUnitDebugFrame(this, functionName, wrapper.getFrame(cx, fnOrScript));
-		return new JSUnitDebugFrame(this, functionName, null);
+		String sourceName = fnOrScript.getSourceName();
+		if (sourceName == null) sourceName = "unknown";
+		// exceptions keep being recorded under the name of the function itself, as before SVY-21638
+		String exceptionName = fnOrScript.getFunctionName();
+		if (wrapper != null) return new JSUnitDebugFrame(this, functionName, sourceName, exceptionName, wrapper.getFrame(cx, fnOrScript));
+		return new JSUnitDebugFrame(this, functionName, sourceName, exceptionName, null);
 	}
 
 	/**
@@ -158,9 +166,36 @@ public class JSUnitDebugger implements Debugger
 			.merge(lineNumber, 1, Integer::sum);
 	}
 
+	/**
+	 * Records a hit like {@link #addLineNumberHit(String, String, String, int)} and also under the source the code was
+	 * compiled from (see {@link #getLineNumbersBySource()}).
+	 */
+	public void addLineNumberHit(String type, String scopeName, String sourceName, String functionName, int lineNumber)
+	{
+		addLineNumberHit(type, scopeName, functionName, lineNumber);
+		lineNumbersBySource.computeIfAbsent(type, k -> new HashMap<>())
+			.computeIfAbsent(scopeName, k -> new HashMap<>())
+			.computeIfAbsent(sourceName, k -> new HashMap<>())
+			.computeIfAbsent(functionName, k -> new HashMap<>())
+			.merge(lineNumber, 1, Integer::sum);
+	}
+
 	public Map<String, Map<String, Map<String, Map<Integer, Integer>>>> getLineNumbers()
 	{
 		return lineNumbers;
+	}
+
+	/**
+	 * Returns the hits per source the code was compiled from: type ("scopes"/"forms") -&gt; scope or form name -&gt; source
+	 * name -&gt; function name -&gt; line number -&gt; hits. The source name is the one Rhino reports, which is also the key of
+	 * {@link #getReachableLines()}: "&lt;solution&gt;/scopes/&lt;scope&gt;/&lt;method&gt;" or "&lt;solution&gt;/forms/&lt;form&gt;/&lt;method&gt;"
+	 * for a method; for the initializer of a variable (where "var cb = function(){}" functions live) the path of the .js
+	 * file, or only the variable name when the solution was not read from files. The source tells which solution declared
+	 * the code, which the function name alone can not tell for the shared globals scope (SVY-21638).
+	 */
+	public Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> getLineNumbersBySource()
+	{
+		return lineNumbersBySource;
 	}
 
 	/**

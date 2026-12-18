@@ -52,6 +52,8 @@ public class JSUnitSuite extends TestSuite
 	private String[] stackElementFilters;
 	private boolean useDebugger;
 	private Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers;
+	// type -> scopeName -> sourceName -> functionName -> lineNumber -> hits (saved from runner on releaseScopes)
+	private Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource;
 	// sourceName -> functionName -> reachable line numbers (saved from runner on releaseScopes)
 	private Map<String, Map<String, Set<Integer>>> reachableLines;
 
@@ -200,6 +202,7 @@ public class JSUnitSuite extends TestSuite
 	protected void releaseScopes()
 	{
 		this.lineNumbers = runner.getLineNumbers();
+		this.lineNumbersBySource = runner.getLineNumbersBySource();
 		this.reachableLines = runner.getReachableLines();
 		runner = null;
 	}
@@ -287,6 +290,21 @@ public class JSUnitSuite extends TestSuite
 			return runner.getLineNumbers();
 		}
 		return lineNumbers;
+	}
+
+	/**
+	 * Returns the hits per source the code was compiled from, see {@link JSUnitDebugger#getLineNumbersBySource()}.
+	 * Available after the suite has run (scopes have been released).
+	 *
+	 * @return map of type -> scopeName -> sourceName -> functionName -> lineNumber -> hits, or null if no debug run has occurred
+	 */
+	public Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> getLineNumbersBySource()
+	{
+		if (runner != null)
+		{
+			return runner.getLineNumbersBySource();
+		}
+		return lineNumbersBySource;
 	}
 
 	/**
