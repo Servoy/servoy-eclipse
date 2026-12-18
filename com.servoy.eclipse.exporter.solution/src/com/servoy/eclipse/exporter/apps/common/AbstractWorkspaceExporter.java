@@ -278,7 +278,8 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 			// parser and prints a spurious "[Fatal Error] :1:1: Premature end of file." line to System.err.
 			// The export is unaffected; filter out only that noise line while importing/opening projects.
 			PrintStream originalErr = System.err;
-			System.setErr(new PrematureEndOfFileFilterStream(originalErr));
+			PrematureEndOfFileFilterStream errFilter = new PrematureEndOfFileFilterStream(originalErr);
+			System.setErr(errFilter);
 			try
 			{
 				importExistingAndOpenClosedProjects(wr, workspace, importedProjects, existingClosedProjects);
@@ -313,6 +314,8 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 			}
 			finally
 			{
+				// hand over a last line that has no line terminator yet, then restore the real stream
+				errFilter.flush();
 				System.setErr(originalErr);
 			}
 
@@ -657,18 +660,24 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 
 	/**
 	 * A {@link PrintStream} wrapper that drops the single spurious line
-	 * <code>[Fatal Error] :1:1: Premature end of file.</code> that WST's
+	 * <code>[Fatal Error] :1:1: Premature end of file.</code> (in any JVM locale) that WST's
 	 * {@code ServerPreferenceModifyListener} causes a handler-less JAXP parser to write to
 	 * {@code System.err} when projects are opened on a fresh workspace (SVY-21579). Every other
 	 * byte/line is forwarded unchanged to the wrapped stream so genuine errors are never hidden.
 	 * <p>
 	 * The JAXP default error handler emits the line via {@code System.err.println(String)}, so
 	 * filtering is done line-by-line: bytes are buffered until a line terminator and the completed
-	 * line is forwarded only when it is not the known noise line.
+	 * line is forwarded only when it is not the known noise line. The noise line is recognised by its
+	 * <code>[Fatal Error] :1:1:</code> prefix (empty system id), not by the localized message text, so the error of a
+	 * really empty project file, which carries its file name, is still shown.
 	 */
 	static final class PrematureEndOfFileFilterStream extends PrintStream
 	{
-		private static final String NOISE = "Premature end of file.";
+		// JAXP prints the WST noise as "[Fatal Error] :1:1: <localized message>": an EMPTY system id (the WST listener
+		// parses a String, not a file) at line 1, column 1. Matching only this prefix keeps the filter independent of the
+		// JVM locale (the message text is localized) and leaves the error of a really empty project file alone: that one
+		// carries the file name, e.g. "[Fatal Error] .classpath:1:1: ...".
+		private static final String NOISE_PREFIX = "[Fatal Error] :1:1:";
 
 		// the real stream we forward to; written to directly (never via super.*) so the
 		// StreamEncoder inside PrintStream cannot route bytes back into this.write (SVY-21579)
@@ -712,10 +721,14 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 		{
 			byte[] bytes = lineBuffer.toByteArray();
 			lineBuffer.reset();
-			String line = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-			// drop the known spurious "[Fatal Error] ... Premature end of file." line only
-			if (line.contains(NOISE) && line.contains("[Fatal Error]")) return;
+			// drop only the WST noise line (empty system id); everything else is forwarded unchanged
+			if (isWstNoise(bytes)) return;
 			delegate.write(bytes, 0, bytes.length);
+		}
+
+		private static boolean isWstNoise(byte[] lineBytes)
+		{
+			return new String(lineBytes, java.nio.charset.StandardCharsets.UTF_8).startsWith(NOISE_PREFIX);
 		}
 
 		@Override
@@ -726,8 +739,7 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 			{
 				byte[] bytes = lineBuffer.toByteArray();
 				lineBuffer.reset();
-				String line = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-				if (!(line.contains(NOISE) && line.contains("[Fatal Error]")))
+				if (!isWstNoise(bytes))
 				{
 					delegate.write(bytes, 0, bytes.length);
 				}
