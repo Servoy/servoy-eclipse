@@ -7,7 +7,6 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -90,10 +89,7 @@ public class PrematureEndOfFileFilterStreamTest
 		assertEquals("caf\u00e9\n", sink.toString(StandardCharsets.ISO_8859_1));
 	}
 
-	// FIXME SVY-21579: the filter matches the English message text anywhere in the line, so it also hides
-	// the error for a really empty project file (.classpath, .project, .settings/*.xml).
 	@Test
-	@Disabled("SVY-21579 FIXME: the filter also hides the error for an empty project file")
 	@DisplayName("the error for an empty project file with a system id is forwarded")
 	public void forwardsEmptyFileError()
 	{
@@ -102,10 +98,7 @@ public class PrematureEndOfFileFilterStreamTest
 		assertEquals("[Fatal Error] .classpath:1:1: Premature end of file.\n", forwarded());
 	}
 
-	// FIXME SVY-21579: JAXP localizes the message (de, es, fr, it, ja, ko, pt_BR, sv, zh), so with a
-	// non-English JVM locale the noise line is not recognised and still printed.
 	@Test
-	@Disabled("SVY-21579 FIXME: the localized noise line is not recognised")
 	@DisplayName("the WST noise line is dropped when the JVM locale is German")
 	public void dropsLocalizedWstNoiseLine()
 	{
