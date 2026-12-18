@@ -27,6 +27,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,6 +64,9 @@ class TypeProviderTest
 	private List<ScriptMethod> globalMethods;
 	private List<Form> forms;
 
+	/** The constant types ElementResolver knew before; the type creator behind the provider registers more when it initializes. */
+	private final Map<String, String> constantTypeNames = new HashMap<>(ElementResolver.constantTypeNames);
+
 	@BeforeEach
 	void setUp()
 	{
@@ -77,7 +81,15 @@ class TypeProviderTest
 	@AfterEach
 	void tearDown()
 	{
-		fx.close();
+		try
+		{
+			fx.close();
+		}
+		finally
+		{
+			ElementResolver.constantTypeNames.clear();
+			ElementResolver.constantTypeNames.putAll(constantTypeNames);
+		}
 	}
 
 	private static ScriptMethod method(String name, String scope, boolean constructor, boolean isPrivate)

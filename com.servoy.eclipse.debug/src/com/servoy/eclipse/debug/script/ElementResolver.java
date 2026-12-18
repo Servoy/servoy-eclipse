@@ -78,7 +78,7 @@ import com.servoy.j2db.util.DataSourceUtils;
  */
 public class ElementResolver implements IElementResolver
 {
-	private static final Map<String, String> constantTypeNames = new HashMap<String, String>();
+	static final Map<String, String> constantTypeNames = new HashMap<String, String>();
 
 	public static void registerConstantType(String name, String typeName)
 	{
