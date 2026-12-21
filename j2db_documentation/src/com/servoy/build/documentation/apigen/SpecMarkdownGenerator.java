@@ -794,7 +794,7 @@ public class SpecMarkdownGenerator
 	 */
 	public static String turnHTMLJSDocIntoMarkdown(String htmlDoc, int indentLevel)
 	{
-		// DO ADD NEW UNIT tests to SpecMarkdownGeneratorTest from the test repo for every new bug encountered / tweak made
+		// DO ADD NEW UNIT tests to SpecMarkdownGeneratorTest in j2db_documentation.tests for every new bug encountered / tweak made
 		if (htmlDoc == null) return null;
 
 		Matcher matcher = splitPatternForHTMLToMarkdownConversion.matcher(htmlDoc);
@@ -1434,7 +1434,7 @@ public class SpecMarkdownGenerator
 	 */
 	public static String applyDescriptionMagicOnDescriptions(String htmlDoc)
 	{
-		// DO ADD NEW UNIT tests to SpecMarkdownGeneratorTest from the test repo for every new bug encountered / tweak made
+		// DO ADD NEW UNIT tests to SpecMarkdownGeneratorTest in j2db_documentation.tests for every new bug encountered / tweak made
 		if (htmlDoc == null) return null;
 
 		StringBuilder sb = new StringBuilder(htmlDoc.length() + htmlDoc.length() / 4);
