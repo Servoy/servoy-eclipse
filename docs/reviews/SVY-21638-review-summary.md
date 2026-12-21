@@ -63,13 +63,13 @@ Commits on `release`: servoy-eclipse `9fd826c75a` (after the proof test `635ed7f
 
 - **Finding 1 (totals change):** intended, not changed. Measured: TestSol (100 tests) gives exactly the same coverage before and after; the totals only move where there are callbacks or object literal methods. Consumers with thresholds still need to be told.
 - **Finding 2 (module `(anon:N)` attributed to the active solution):** fixed. The proof test now asserts the module, without FIXME. Also fixed: two unnamed functions on the same line in the globals of two solutions are no longer merged.
-- **Finding 3 (`endsWith` lookup of reachable lines):** fixed. The reachable lines of a function are taken from its own source. The same problem existed in `findReachableForScope` for `globals` (first `*/globals.js` found); fixed the same way.
+- **Finding 3 (`endsWith` lookup of reachable lines):** fixed. The reachable lines of a function are taken from its own source, on the by-source path (`collectBySource`), which `RunClientTests` uses. The old name-based path is unchanged: `findReachableForScope` (for `globals` it takes the first `*/globals.js` found) and `findReachableForFunction` still use the `endsWith` lookup. That path is only a fallback, used when `lineNumbersBySource` is missing or empty, or when there is no flattened solution. It has no production caller; only the old `buildJson(4 params)` overload is still called by 3 test classes. Callers of that overload keep the old behaviour.
 - **Finding 4 (exception key):** fixed. An exception in a callback outside a running test is stored under the name of the function itself again.
 - **LCOV (`test/j2db_test/.../ServoyJSUnitTestRunner.java`):** same attribution rule, so the lines of a module's unnamed global go to `SF:<module>/globals.js`. Four tests of `ServoyJSUnitTestRunnerGlobalCoverageTest` failed since `5de09de` (FNF counts only declared script methods); their fixtures now declare named methods.
 
 **Answers to the questions**
 
-1. Callback lines are counted for the enclosing method; FN/FNDA are written only for real script methods. Whether the reporter agrees is still open.
+1. Callback lines are counted for the enclosing method (`DA` records). In the LCOV, every anonymous or nested function also gets its own `FN`/`FNDA` record, as the reporter asked (variant A, `944d2aa919` / test `9f8e008`): `FN:<first line>,<label>` and `FNDA:<calls>,<label>`, for example `FNDA:3,doubleAll/(anon:25)`. They count in `FNF`, and in `FNH` when called. The JSON report of the Developer is unchanged.
 2. The LCOV is written by `test/j2db_test/.../ServoyJSUnitTestRunner.java`, from the same debugger data. `FNH` can no longer exceed `FNF`.
 3. The tests run on Java 21 (as Jenkins) and on Java 25: `com.servoy.eclipse.jsunit.tests` 20/20, `j2db_test` coverage package 35/35 on both. With Byte Buddy 1.18.17 in the target, the Mockito tests run on Java 25. The new tests are Mockito free.
 4. By the source the function was compiled from (see above).
