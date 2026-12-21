@@ -40,6 +40,7 @@ import org.mozilla.javascript.Scriptable;
 
 import com.servoy.eclipse.jsunit.runner.JSUnitCoverageWriter;
 import com.servoy.eclipse.jsunit.runner.JSUnitDebugger;
+import com.servoy.eclipse.jsunit.runner.JSUnitToJavaRunner;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.IServiceProvider;
 import com.servoy.j2db.persistence.IColumnTypes;
@@ -77,10 +78,16 @@ public class JSUnitCoverageSourceAttributionTest
 	private Context cx;
 	private JSUnitDebugger debugger;
 	private Scriptable topLevel;
+	private String previouslyExecutingTest;
 
 	@BeforeEach
 	public void setUp() throws Exception
 	{
+		// the currently executing test is static: a test that ran a suite before (in the same JVM) can leave it set, and
+		// then exceptions are stored under that name instead of the function name
+		previouslyExecutingTest = JSUnitToJavaRunner.getCurentlyExecutingTest();
+		JSUnitToJavaRunner.setCurentlyExecutingTest(null);
+
 		active = JSUnitCoverageWriterAnonGlobalAttributionProofTest.newSolution(ACTIVE);
 		module = JSUnitCoverageWriterAnonGlobalAttributionProofTest.newSolution(MODULE);
 		active.setModulesNames(MODULE);
@@ -104,6 +111,7 @@ public class JSUnitCoverageSourceAttributionTest
 	public void tearDown()
 	{
 		Context.exit();
+		JSUnitToJavaRunner.setCurentlyExecutingTest(previouslyExecutingTest);
 	}
 
 	/** the application of a scope: only gives the flattened solution (no mocking library) */
