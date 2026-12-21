@@ -69,7 +69,7 @@ public class FormSpecRunner
 		}
 	}
 
-	private final FormSpecGenerator specGenerator = new FormSpecGenerator();
+	private final FormSpecGenerator specGenerator;
 	private volatile Process activeProcess;
 
 	/** Guards one-time cleanup of leftover preserved artifacts from previous Developer sessions. */
@@ -78,6 +78,17 @@ public class FormSpecRunner
 	/**
 	 * Cancels the currently running Cypress process, if any.
 	 */
+	public FormSpecRunner()
+	{
+		this(new FormSpecGenerator());
+	}
+
+	/** Seam for tests: the generator that locates the form specs. */
+	FormSpecRunner(FormSpecGenerator specGenerator)
+	{
+		this.specGenerator = specGenerator;
+	}
+
 	public void cancel()
 	{
 		Process p = activeProcess;
@@ -370,13 +381,12 @@ public class FormSpecRunner
 				return "Error: Form name must not be null or empty.";
 			}
 
-			ServoyProject activeProject = getActiveProject();
-			if (activeProject == null)
+			String solutionName = getActiveSolutionName();
+			if (solutionName == null)
 			{
 				return "Error: No active Servoy project.";
 			}
 
-			String solutionName = activeProject.getSolution().getName();
 			// SVY-21514: the spec of a module form is named <ownerSolution>.<form>, so try the owner first, then the active solution
 			String ownerName = specGenerator.resolveOwnerSolutionName(formName);
 			Path specFilePath = ownerName == null ? null : specGenerator.findExistingSpecFile(formName, ownerName);
@@ -572,6 +582,25 @@ public class FormSpecRunner
 	ServoyProject getActiveProject()
 	{
 		return ServoyModelFinder.getServoyModel().getActiveProject();
+	}
+
+	/** Seam for tests: the name of the active solution, or null when there is no active Servoy project. */
+	String getActiveSolutionName()
+	{
+		ServoyProject activeProject = getActiveProject();
+		return activeProject == null ? null : activeProject.getSolution().getName();
+	}
+
+	/** Seam for tests: whether the Servoy application server is running. */
+	boolean isApplicationServerRunning()
+	{
+		return ApplicationServerRegistry.exists();
+	}
+
+	/** Seam for tests: the database server with the given name, or null. */
+	IServerInternal getServer(String serverName) throws Exception
+	{
+		return (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, false);
 	}
 
 	/** Seam for tests: the port of the running Servoy web server. */
@@ -834,10 +863,10 @@ public class FormSpecRunner
 
 		try
 		{
-			if (!com.servoy.j2db.server.shared.ApplicationServerRegistry.exists())
+			if (!isApplicationServerRunning())
 				return "Error: Servoy application server is not running.";
 
-			IServerInternal server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, false);
+			IServerInternal server = getServer(serverName);
 			if (server == null) return "Error: Database server '" + serverName + "' not found.";
 
 			StringBuilder cols = new StringBuilder();
@@ -886,10 +915,10 @@ public class FormSpecRunner
 
 		try
 		{
-			if (!com.servoy.j2db.server.shared.ApplicationServerRegistry.exists())
+			if (!isApplicationServerRunning())
 				return "Error: Servoy application server is not running.";
 
-			IServerInternal server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, false);
+			IServerInternal server = getServer(serverName);
 			if (server == null) return "Error: Database server '" + serverName + "' not found.";
 
 			String sql = "DELETE FROM " + tableName + " WHERE " + whereColumn + " = ?";

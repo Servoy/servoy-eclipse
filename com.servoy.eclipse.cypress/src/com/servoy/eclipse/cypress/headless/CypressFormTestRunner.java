@@ -307,7 +307,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * @return null if all is OK; otherwise a newline-separated description of problems
 	 *         encountered (mirrors the original method's contract).
 	 */
-	private String createTableFromColumnInfo(IServerInternal server, String tableName, String dbiFileContent) {
+	String createTableFromColumnInfo(IServerInternal server, String tableName, String dbiFileContent) {
 		TableDef tableInfo;
 		try {
 			tableInfo = DatabaseUtils.deserializeTableInfo(dbiFileContent);
