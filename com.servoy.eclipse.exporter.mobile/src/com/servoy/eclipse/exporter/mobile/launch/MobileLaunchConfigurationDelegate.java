@@ -18,6 +18,7 @@ import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.model.LaunchConfigurationDelegate;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.browser.IWebBrowser;
 import org.eclipse.ui.internal.browser.BrowserManager;
@@ -33,6 +34,7 @@ import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.util.EditorUtil;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
 
 
@@ -44,7 +46,7 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 	{
 		String browserID = configuration.getAttribute(IMobileLaunchConstants.BROWSER_ID, "");
 
-		MobileExporter exporter = new MobileExporter(null);
+		MobileExporter exporter = createExporter();
 
 		File tmpExportFolder = null;
 		try
@@ -207,12 +209,17 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 		}
 
 		//open browser
+		openBrowser(findWebBrowser(browserID), launch, configuration, monitor);
+	}
+
+	protected IWebBrowser findWebBrowser(String browserID) throws PartInitException
+	{
 		IWebBrowser webBrowser = getBrowser(browserID);
 		if (webBrowser == null)
 		{
 			webBrowser = PlatformUI.getWorkbench().getBrowserSupport().getExternalBrowser();
 		}
-		openBrowser(webBrowser, launch, configuration, monitor);
+		return webBrowser;
 	}
 
 	protected boolean httpCheckOK(IProgressMonitor monitor, long startTimestamp, int maxWaitTime, String url)
@@ -285,18 +292,28 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 		}
 	}
 
-	private File getWarExportDir(ILaunchConfiguration configuration) throws CoreException
+	protected MobileExporter createExporter()
+	{
+		return new MobileExporter(null);
+	}
+
+	protected IApplicationServerSingleton getApplicationServer()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
+	File getWarExportDir(ILaunchConfiguration configuration) throws CoreException
 	{
 		File warExportDir = null;
-//		String warLocation = configuration.getAttribute(IMobileLaunchConstants.WAR_LOCATION, ""); // this is currently never set; if we want to add it to the launcher organize dialog in the future, it might be set; see StartMobileClientActionDelegate
-//		if (warLocation.length() == 0)
-//		{
-		warExportDir = new File(ApplicationServerRegistry.get().getServoyApplicationServerDirectory(), "server/webapps");
-//		}
-//		else
-//		{
-//			warExportDir = new File(warLocation);
-//		}
+		//		String warLocation = configuration.getAttribute(IMobileLaunchConstants.WAR_LOCATION, ""); // this is currently never set; if we want to add it to the launcher organize dialog in the future, it might be set; see StartMobileClientActionDelegate
+		//		if (warLocation.length() == 0)
+		//		{
+		warExportDir = new File(getApplicationServer().getServoyApplicationServerDirectory(), "server/webapps");
+		//		}
+		//		else
+		//		{
+		//			warExportDir = new File(warLocation);
+		//		}
 		return warExportDir;
 	}
 
@@ -340,7 +357,7 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 		int timeout = Integer.valueOf(configuration.getAttribute(IMobileLaunchConstants.TIMEOUT, IMobileLaunchConstants.DEFAULT_TIMEOUT)).intValue();
 		String company = configuration.getAttribute(IMobileLaunchConstants.COMPANY_NAME, "");
 		String license = configuration.getAttribute(IMobileLaunchConstants.LICENSE_CODE, "");
-		boolean validLicense = ApplicationServerRegistry.get().checkMobileLicense(company, license);
+		boolean validLicense = getApplicationServer().checkMobileLicense(company, license);
 
 		exporter.setSolutionName(solutionName);
 		exporter.setOutputFolder(exportFolder);

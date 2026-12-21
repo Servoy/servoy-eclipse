@@ -52,6 +52,7 @@ import com.servoy.eclipse.warexporter.Activator;
 import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.IServerInternal;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.SecuritySupport;
 import com.servoy.j2db.util.Utils;
@@ -172,9 +173,7 @@ public class ExportWarModel extends AbstractWarExportModel
 				return Status.OK_STATUS;
 			}
 		};
-		searchForUsedAndUnderTheHoodWebObjectsJob.setRule(ResourcesPlugin.getWorkspace().getRoot());
-		searchForUsedAndUnderTheHoodWebObjectsJob.setUser(false);
-		searchForUsedAndUnderTheHoodWebObjectsJob.schedule();
+		scheduleSearchJob(searchForUsedAndUnderTheHoodWebObjectsJob);
 
 		Cipher desCipher = null;
 		try
@@ -676,12 +675,24 @@ public class ExportWarModel extends AbstractWarExportModel
 		return selectedServerNames;
 	}
 
+	protected void scheduleSearchJob(WorkspaceJob job)
+	{
+		job.setRule(ResourcesPlugin.getWorkspace().getRoot());
+		job.setUser(false);
+		job.schedule();
+	}
+
+	protected IApplicationServerSingleton getApplicationServer()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
 	public ServerConfiguration getServerConfiguration(String serverName)
 	{
 		ServerConfiguration serverConfiguration = servers.get(serverName);
 		if (serverConfiguration == null)
 		{
-			IServerInternal server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName);
+			IServerInternal server = (IServerInternal)getApplicationServer().getServerManager().getServer(serverName);
 			if (server != null)
 			{
 				serverConfiguration = new ServerConfiguration(serverName, server.getConfig(), server.getSettings());
@@ -689,7 +700,7 @@ public class ExportWarModel extends AbstractWarExportModel
 			}
 			else if (serverName.equals(IServer.REPOSITORY_SERVER))
 			{
-				server = (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, true);
+				server = (IServerInternal)getApplicationServer().getServerManager().getServer(serverName, false, true);
 				serverConfiguration = server != null ? new ServerConfiguration(serverName, server.getConfig(), server.getSettings())
 					: new ServerConfiguration(serverName);
 				servers.put(serverName, serverConfiguration);
@@ -731,7 +742,7 @@ public class ExportWarModel extends AbstractWarExportModel
 	@Override
 	public String getServoyApplicationServerDir()
 	{
-		return ApplicationServerRegistry.get().getServoyApplicationServerDirectory();
+		return getApplicationServer().getServoyApplicationServerDirectory();
 	}
 
 	public void addPluginLocations(String pluginsDir)

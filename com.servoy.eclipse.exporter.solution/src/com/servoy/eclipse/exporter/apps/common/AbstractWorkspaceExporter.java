@@ -65,6 +65,7 @@ import com.servoy.j2db.Messages;
 import com.servoy.j2db.dataprocessing.IDataServer;
 import com.servoy.j2db.persistence.ITableLoader;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.server.shared.IUserManager;
 import com.servoy.j2db.server.shared.IUserManagerFactory;
 import com.servoy.j2db.server.starter.IServerStarter;
@@ -160,20 +161,20 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 				// initialize app server
 				initializeApplicationServer(configuration);
 
-				if (ApplicationServerRegistry.get() != null)
+				if (getApplicationServer() != null)
 				{
-					initialAutoBuild = ResourcesPlugin.getWorkspace().isAutoBuilding();
+					initialAutoBuild = getWorkspace().isAutoBuilding();
 
 					try
 					{
 						if (initialAutoBuild)
 						{
 							outputExtra("Temporarily disabling auto-build.");
-							IWorkspaceDescription description = ResourcesPlugin.getWorkspace().getDescription();
+							IWorkspaceDescription description = getWorkspace().getDescription();
 							description.setAutoBuilding(false); // this doesn't actually apply
 							try
 							{
-								ResourcesPlugin.getWorkspace().setDescription(description); // apply
+								getWorkspace().setDescription(description); // apply
 							}
 							catch (CoreException e)
 							{
@@ -199,10 +200,10 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 					}
 					finally
 					{
-						ApplicationServerRegistry.get().doNativeShutdown();
+						getApplicationServer().doNativeShutdown();
 						try
 						{
-							ResourcesPlugin.getWorkspace().save(true, null);
+							getWorkspace().save(true, null);
 						}
 						catch (CoreException e)
 						{
@@ -262,6 +263,21 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 		}
 	}
 
+	protected IWorkspace getWorkspace()
+	{
+		return ResourcesPlugin.getWorkspace();
+	}
+
+	protected IApplicationServerSingleton getApplicationServer()
+	{
+		return ApplicationServerRegistry.get();
+	}
+
+	protected ExportServoyModel getExportServoyModel()
+	{
+		return ServoyModelProvider.getModel();
+	}
+
 	protected void checkAndExportSolutions(T configuration)
 	{
 		List<IProject> importedProjects = new ArrayList<IProject>();
@@ -270,7 +286,7 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 		{
 			outputExtra("Importing existing projects into workspace and opening closed ones if needed. " +
 				(configuration.shouldAggregateWorkspace() ? "(checking child folders for projects as well)" : ""));
-			IWorkspace workspace = ResourcesPlugin.getWorkspace();
+			IWorkspace workspace = getWorkspace();
 			File wr = workspace.getRoot().getLocation().toFile();
 
 			// SVY-21579: opening projects triggers WST's ServerPreferenceModifyListener, which (on a fresh
@@ -319,7 +335,7 @@ public abstract class AbstractWorkspaceExporter<T extends IArgumentChest> implem
 				System.setErr(originalErr);
 			}
 
-			ExportServoyModel sm = ServoyModelProvider.getModel();
+			ExportServoyModel sm = getExportServoyModel();
 
 			String[] solutionNames = configuration.getSolutionNames();
 			for (int i = 0; i < solutionNames.length && exitCode == EXIT_OK; i++)
