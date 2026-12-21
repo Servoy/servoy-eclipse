@@ -85,7 +85,7 @@ class CypressFormTestRunnerRunTest
 		Map<String, String> formOutputs = Map.of();
 
 		@Override
-		IApplicationServerSingleton getApplicationServer()
+		protected IApplicationServerSingleton getApplicationServer()
 		{
 			return applicationServer;
 		}

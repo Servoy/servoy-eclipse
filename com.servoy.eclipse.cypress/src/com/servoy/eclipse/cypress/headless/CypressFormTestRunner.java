@@ -118,7 +118,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	}
 
 	/** Seam for tests: the running Servoy application server, or null. */
-	IApplicationServerSingleton getApplicationServer() {
+	protected IApplicationServerSingleton getApplicationServer() {
 		return ApplicationServerRegistry.get();
 	}
 
