@@ -194,6 +194,28 @@ public class SpecMarkdownGenerator
 		boolean doMergeSpecAndDoc = Boolean.parseBoolean(mergeSpecAndDoc);
 
 		File gitBookRepoDir = new File(gitRepoPath);
+		String err = generateDocs(gitBookRepoDir, scanPackagesPath, doGenerateExtent, doClearDirs, doMergeSpecAndDoc);
+		if (err != null)
+		{
+			System.out.println(err);
+			System.exit(1);
+		}
+
+		// Print the summary after all validations
+		printSummary();
+
+		System.out.println("\nDONE.");
+	}
+
+	/**
+	 * Writes the Markdown of the web packages listed in the scanPackagesPath file into the gitbook repository. Seam for tests: main() without the
+	 * argument parsing and System.exit().
+	 *
+	 * @return null when done, otherwise the error that main() prints before it exits
+	 */
+	static String generateDocs(File gitBookRepoDir, String scanPackagesPath, boolean doGenerateExtent, boolean doClearDirs, boolean doMergeSpecAndDoc)
+		throws TemplateNotFoundException, MalformedTemplateNameException, ParseException, IOException, JSONException, TemplateException
+	{
 		servicesRootDir = new File(gitBookRepoDir, PATH_TO_NG_SERVICE_DOCS);
 		componentsRootDir = new File(gitBookRepoDir, PATH_TO_NG_COMPONENT_DOCS);
 		servicePackagesDir = new File(gitBookRepoDir, PATH_TO_NG_SERVICE_PACKAGE_DOCS);
@@ -203,8 +225,7 @@ public class SpecMarkdownGenerator
 
 		if (!gitBookRepoDir.exists() || !gitBookRepoDir.isDirectory())
 		{
-			System.out.println("the given '" + gitBookRepoDir.getAbsolutePath() + "'gitbook repository dir (first arg) has to exist and be a directory.");
-			System.exit(1);
+			return "the given '" + gitBookRepoDir.getAbsolutePath() + "'gitbook repository dir (first arg) has to exist and be a directory.";
 		}
 
 		if (doClearDirs)
@@ -216,8 +237,7 @@ public class SpecMarkdownGenerator
 
 			if (err != null)
 			{
-				System.out.println(err);
-				System.exit(1);
+				return err;
 			}
 		}
 
@@ -243,11 +263,7 @@ public class SpecMarkdownGenerator
 		generateNGComponentOrServicePackageContentForDir(generateComponentExtendsAsWell, doMergeSpecAndDoc, ngPackageDirsToScan,
 			new NGPackageMarkdownDocGenerator(),
 			new HashMap<>());
-
-		// Print the summary after all validations
-		printSummary();
-
-		System.out.println("\nDONE.");
+		return null;
 	}
 
 	private static void initTypeReferencePathTable()
@@ -426,7 +442,7 @@ public class SpecMarkdownGenerator
 					new JSONObject(Utils.getTXTFileContent(packageInfoFile)).optString("description", null),
 					packageType, new HashMap<String, Object>(globalRootEntries));
 			}
-//			else System.err.println("    * cannot find the package's webpackage.json; skipping information about the package...");
+			//			else System.err.println("    * cannot find the package's webpackage.json; skipping information about the package...");
 
 			docGenerator.currentPackageWasProcessed();
 		}
@@ -1630,7 +1646,7 @@ public class SpecMarkdownGenerator
 		if (isSpecDoc)
 		{
 			totalUndocumentedFunctions++;
-//			System.out.println("\033[38;5;215mWarning: JSDoc was not found for: " + apiDocName + "\033[0m");
+			//			System.out.println("\033[38;5;215mWarning: JSDoc was not found for: " + apiDocName + "\033[0m");
 			return;
 		}
 
@@ -2472,7 +2488,7 @@ public class SpecMarkdownGenerator
 	private JSONObject extractParamTagElements(String input, Pattern pattern)
 	{
 
-//		 // Match {type} name description
+		//		 // Match {type} name description
 
 
 		Matcher matcher = pattern.matcher(input.trim());
@@ -2515,47 +2531,47 @@ public class SpecMarkdownGenerator
 		return result;
 	}
 
-//	public class FunctionInfo
-//	{
-//		private final List<Parameter> parameters;
-//		private final String returnType;
-//		private final String returnDoc; // Added for return description
-//		private final boolean deprecated;
-//
-//		public FunctionInfo(List<Parameter> parameters, String returnType, String returnDoc, boolean deprecated)
-//		{
-//			this.parameters = parameters;
-//			this.returnType = returnType;
-//			this.returnDoc = returnDoc; // Set return description
-//			this.deprecated = deprecated;
-//		}
-//
-//		public List<Parameter> getParameters()
-//		{
-//			return parameters;
-//		}
-//
-//		public String getReturnType()
-//		{
-//			return returnType;
-//		}
-//
-//		public String getReturnDoc()
-//		{ // Getter for return description
-//			return returnDoc;
-//		}
-//
-//		public boolean isDeprecated()
-//		{
-//			return deprecated;
-//		}
-//
-//		@Override
-//		public String toString()
-//		{
-//			return "Parameters: " + parameters + ", Return Type: " + returnType + ", Return Doc: " + returnDoc;
-//		}
-//	}
+	//	public class FunctionInfo
+	//	{
+	//		private final List<Parameter> parameters;
+	//		private final String returnType;
+	//		private final String returnDoc; // Added for return description
+	//		private final boolean deprecated;
+	//
+	//		public FunctionInfo(List<Parameter> parameters, String returnType, String returnDoc, boolean deprecated)
+	//		{
+	//			this.parameters = parameters;
+	//			this.returnType = returnType;
+	//			this.returnDoc = returnDoc; // Set return description
+	//			this.deprecated = deprecated;
+	//		}
+	//
+	//		public List<Parameter> getParameters()
+	//		{
+	//			return parameters;
+	//		}
+	//
+	//		public String getReturnType()
+	//		{
+	//			return returnType;
+	//		}
+	//
+	//		public String getReturnDoc()
+	//		{ // Getter for return description
+	//			return returnDoc;
+	//		}
+	//
+	//		public boolean isDeprecated()
+	//		{
+	//			return deprecated;
+	//		}
+	//
+	//		@Override
+	//		public String toString()
+	//		{
+	//			return "Parameters: " + parameters + ", Return Type: " + returnType + ", Return Doc: " + returnDoc;
+	//		}
+	//	}
 
 	public class ConversionException extends Exception
 	{
@@ -2577,7 +2593,7 @@ public class SpecMarkdownGenerator
 			isService = service;
 			if (deprecationString != null || replacementInCaseOfDeprecation != null)
 			{
-//				System.err.println("* skipping " + (service ? "service" : "component") + " " + displayName + " because it is deprecated.");
+				//				System.err.println("* skipping " + (service ? "service" : "component") + " " + displayName + " because it is deprecated.");
 				return;
 			}
 

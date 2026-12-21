@@ -42,7 +42,7 @@ public class FullPineconeEmbeddingsGenerator extends AbstractAIInfoGenerator
 
 	private final PineconeInfoKeeper pineconeInfoKeeper;
 
-	private FullPineconeEmbeddingsGenerator()
+	FullPineconeEmbeddingsGenerator()
 	{
 		super();
 
@@ -96,7 +96,18 @@ public class FullPineconeEmbeddingsGenerator extends AbstractAIInfoGenerator
 		String pluginDirURI = args[3];
 		String ngPackagesFileLocationsURI = args[4];
 
-		FullPineconeEmbeddingsGenerator pineconeEmbeddingsGenerator = new FullPineconeEmbeddingsGenerator();
+		new FullPineconeEmbeddingsGenerator().generateAndWrite(jsLibURI, servoyDocURI, designDocURI, pluginDirURI, ngPackagesFileLocationsURI, new File("."));
+		System.out.println("DONE.");
+	}
+
+	/**
+	 * Generates the pinecone items and writes them into the given folder. Seam for tests: main() without the argument parsing, writing into a
+	 * chosen folder instead of the current directory.
+	 */
+	void generateAndWrite(String jsLibURI, String servoyDocURI, String designDocURI, String pluginDirURI, String ngPackagesFileLocationsURI,
+		File outputFolder) throws Exception
+	{
+		FullPineconeEmbeddingsGenerator pineconeEmbeddingsGenerator = this;
 		pineconeEmbeddingsGenerator.generate(jsLibURI, servoyDocURI, designDocURI, pluginDirURI, ngPackagesFileLocationsURI,
 			new InfoFromNGPackagesGenerator(pineconeEmbeddingsGenerator.getFTLCfg(), pineconeEmbeddingsGenerator.pineconeInfoKeeper,
 				"pinecone_ng_package_template.md",
@@ -106,14 +117,14 @@ public class FullPineconeEmbeddingsGenerator extends AbstractAIInfoGenerator
 				"pinecone_ng_webobject_type_template.md"),
 			null);
 
-		pineconeEmbeddingsGenerator.writePineconeItemsToFile();
-		System.out.println("DONE.");
+		pineconeEmbeddingsGenerator.writePineconeItemsToFile(outputFolder);
 	}
 
-	private void writePineconeItemsToFile() throws FileNotFoundException, IOException
+	private void writePineconeItemsToFile(File outputFolder) throws FileNotFoundException, IOException
 	{
+		File itemsFile = new File(outputFolder, SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS);
 		// write the generated texts to disk so they can be used afterwards by a tool from build/com.servoy.ai.tools project - to upsert them to pinecone
-		try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS)))
+		try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(itemsFile)))
 		{
 			out.writeObject(pineconeInfoKeeper.pineconeItemsToUpsert);
 		}
@@ -124,11 +135,11 @@ public class FullPineconeEmbeddingsGenerator extends AbstractAIInfoGenerator
 			b.append(item.getText()).append("\n-------------------\n");
 		}
 
-		Files.writeString(new File(SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS + ".txt").toPath(), b, StandardCharsets.UTF_8);
+		Files.writeString(new File(outputFolder, SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS + ".txt").toPath(), b, StandardCharsets.UTF_8);
 
-		System.out.println("Doc items were written to " + new File(SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS).getAbsolutePath());
+		System.out.println("Doc items were written to " + itemsFile.getAbsolutePath());
 		System.out.println(
-			"Doc items (human friendly) were written to " + new File(SharedStaticContent.STORED_ALL_UNEMBEDDED_PINECONE_ITEMS).getAbsolutePath() + ".txt");
+			"Doc items (human friendly) were written to " + itemsFile.getAbsolutePath() + ".txt");
 	}
 
 }

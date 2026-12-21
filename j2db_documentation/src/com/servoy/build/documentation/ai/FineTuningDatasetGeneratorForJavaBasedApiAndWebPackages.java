@@ -51,7 +51,7 @@ public class FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages extends Abs
 
 	private final FineTuningInfoKeeper fineTuningInfoKeeper;
 
-	private FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages()
+	FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages()
 	{
 		super();
 
@@ -77,7 +77,19 @@ public class FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages extends Abs
 		String pluginDirURI = args[3];
 		String ngPackagesFileLocationsURI = args[4];
 
-		FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages fineTunningGenerator = new FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages();
+		new FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages().generateAndWrite(jsLibURI, servoyDocURI, designDocURI, pluginDirURI,
+			ngPackagesFileLocationsURI, new File("."));
+		System.out.println("DONE.");
+	}
+
+	/**
+	 * Generates the fine tuning entries and writes them into the given folder. Seam for tests: main() without the argument parsing, writing into
+	 * a chosen folder instead of the current directory.
+	 */
+	void generateAndWrite(String jsLibURI, String servoyDocURI, String designDocURI, String pluginDirURI, String ngPackagesFileLocationsURI,
+		File outputFolder) throws Exception
+	{
+		FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages fineTunningGenerator = this;
 		fineTunningGenerator.generate(jsLibURI, servoyDocURI, designDocURI, pluginDirURI, ngPackagesFileLocationsURI,
 			new FineTuningInfoFromNGPackagesGenerator(fineTunningGenerator.getFTLCfg(), fineTunningGenerator.fineTuningInfoKeeper,
 				"fine_tuning_ng_package_template.md",
@@ -87,8 +99,7 @@ public class FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages extends Abs
 				"fine_tuning_ng_webobject_type_template.md"),
 			fineTunningGenerator); // this arg will be stored in "utils" in the root of the template model so that functions from it can be used in the template
 
-		fineTunningGenerator.writeFineTuningFile();
-		System.out.println("DONE.");
+		fineTunningGenerator.writeFineTuningFile(outputFolder);
 	}
 
 	public String asJSONValue(Object content)
@@ -103,12 +114,13 @@ public class FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages extends Abs
 		return SYSTEM_MESSAGE_WHEN_FINE_TUNNING;
 	}
 
-	private void writeFineTuningFile() throws FileNotFoundException, IOException
+	private void writeFineTuningFile(File outputFolder) throws FileNotFoundException, IOException
 	{
+		File file = new File(outputFolder, SharedStaticContent.STORED_DOC_FINE_TUNING_ITEMS);
 		// write the generated texts to disk so they can be used afterwards by a tool from build/com.servoy.ai.tools project - to fine tune an OpenAI model
-		Files.writeString(new File(SharedStaticContent.STORED_DOC_FINE_TUNING_ITEMS).toPath(), fineTuningInfoKeeper.getFullContentFromAllPasses(),
+		Files.writeString(file.toPath(), fineTuningInfoKeeper.getFullContentFromAllPasses(),
 			StandardCharsets.UTF_8);
-		System.out.println("Fine tuning entries were written to " + new File(SharedStaticContent.STORED_DOC_FINE_TUNING_ITEMS).getAbsolutePath());
+		System.out.println("Fine tuning entries were written to " + file.getAbsolutePath());
 	}
 
 	/** It keeps generated info, and, as the web objects of a package get generated before the packge itself, it will swap the two in the end result, so that the order makes sense. */
