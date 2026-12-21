@@ -32,7 +32,15 @@ public class MarkdownDeleteDuplicates
 
 	public static void deleteDuplicates() throws IOException
 	{
-		Path filesToDeletePath = Paths.get(System.getProperty("user.dir"), FILES_TO_DELETE);
+		deleteDuplicates(Paths.get(System.getProperty("user.dir")));
+	}
+
+	/**
+	 * Seam for tests: deletes the files listed in filesToDelete_processed.txt of the given folder.
+	 */
+	static void deleteDuplicates(Path folder) throws IOException
+	{
+		Path filesToDeletePath = folder.resolve(FILES_TO_DELETE);
 
 		// Check if the file exists
 		if (!Files.exists(filesToDeletePath))

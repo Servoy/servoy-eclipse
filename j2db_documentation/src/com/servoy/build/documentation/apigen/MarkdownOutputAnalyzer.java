@@ -33,12 +33,19 @@ import java.util.Set;
 public class MarkdownOutputAnalyzer
 {
 
-	private static final Path duplicatesFile = Paths.get(System.getProperty("user.dir"), "duplicates.txt");
-	private static final Path filesToDeleteFile = Paths.get(System.getProperty("user.dir"), "filesToDelete.txt");
-	private static Path csvDuplicatesFile = Paths.get(System.getProperty("user.dir"), "duplicates.csv");
-
 	public static void analyze() throws IOException
 	{
+		analyze(Paths.get(System.getProperty("user.dir")));
+	}
+
+	/**
+	 * Seam for tests: reads duplicates.txt from the given folder and writes filesToDelete.txt and duplicates.csv into it.
+	 */
+	static void analyze(Path folder) throws IOException
+	{
+		Path duplicatesFile = folder.resolve("duplicates.txt");
+		Path filesToDeleteFile = folder.resolve("filesToDelete.txt");
+		Path csvDuplicatesFile = folder.resolve("duplicates.csv");
 
 		if (Files.exists(filesToDeleteFile))
 		{
