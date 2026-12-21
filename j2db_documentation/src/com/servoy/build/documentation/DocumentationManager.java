@@ -90,7 +90,7 @@ public class DocumentationManager implements IAggregatedDocumentation, IDocument
 		}
 	}
 
-	private void solveDependencies()
+	void solveDependencies()
 	{
 		for (IObjectDocumentation objDoc : objects.values())
 		{
