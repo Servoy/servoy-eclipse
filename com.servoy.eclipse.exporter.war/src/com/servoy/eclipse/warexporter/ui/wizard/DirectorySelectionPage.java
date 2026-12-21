@@ -144,7 +144,7 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 		if (checkboxTableViewer != null) checkboxTableViewer.removeCheckStateListener(this);
 	}
 
-	private String[] appendRequiredLabelAndFolderBrackets(Object[] fileNames)
+	String[] appendRequiredLabelAndFolderBrackets(Object[] fileNames)
 	{
 		ArrayList<String> appendRequiredFileNames = new ArrayList<String>();
 		List<String> requiredFilesAsList = requiredFiles != null && requiredFiles.length > 0 ? Arrays.asList(requiredFiles) : null;
@@ -166,7 +166,7 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 
 	}
 
-	private String[] removeRequiredLabelAndFolderBrackets(Object[] fileNames)
+	String[] removeRequiredLabelAndFolderBrackets(Object[] fileNames)
 	{
 		ArrayList<String> removeRequiedFileNames = new ArrayList<String>();
 		List<String> requiredFilesAsList = requiredFiles != null && requiredFiles.length > 0 ? Arrays.asList(requiredFiles) : null;
@@ -188,7 +188,7 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 		return removeRequiedFileNames.toArray(new String[removeRequiedFileNames.size()]);
 	}
 
-	private class DirectoryContentProvider implements IStructuredContentProvider
+	class DirectoryContentProvider implements IStructuredContentProvider
 	{
 		public void dispose()
 		{

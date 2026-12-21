@@ -914,6 +914,7 @@
 				<module>com.servoy.eclipse.exporter.solution.tests</module>
 				<module>com.servoy.eclipse.exporter.war.tests</module>
 				<module>com.servoy.eclipse.exporter.mobile.tests</module>
+				<module>com.servoy.eclipse.exporter.ngdesktop.tests</module>
 				<module>com.servoy.eclipse.ui.tests</module>
 				<module>com.servoy.eclipse.ui.tweaks.tests</module>
 				<module>com.servoy.eclipse.designer.tests</module>

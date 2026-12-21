@@ -214,41 +214,61 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 			groupLayout.createSequentialGroup().add(
 				groupLayout.createParallelGroup(GroupLayout.LEADING, false).add(
 					groupLayout.createSequentialGroup().add(161).add(configLabel).add(6).add(configPath, GroupLayout.PREFERRED_SIZE, 351,
-						GroupLayout.PREFERRED_SIZE).add(configBrowseButton, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE)).add(
-					groupLayout.createSequentialGroup().add(161).add(lblApplicationName).add(34).add(applicationNameCombo, GroupLayout.PREFERRED_SIZE, 431,
-						GroupLayout.PREFERRED_SIZE)).add(
-					groupLayout.createSequentialGroup().add(161).add(lblVersion).add(82).add(txtVersion, GroupLayout.PREFERRED_SIZE, 431,
-						GroupLayout.PREFERRED_SIZE)).add(
-					groupLayout.createSequentialGroup().add(161).add(lblDescription).add(61).add(txtDescription, GroupLayout.PREFERRED_SIZE, 431,
-						GroupLayout.PREFERRED_SIZE)).add(
-					groupLayout.createSequentialGroup().add(23).add(
-						groupLayout.createParallelGroup(GroupLayout.LEADING, false).add(
-							groupLayout.createSequentialGroup().add(138).add(iconLabel).add(98).add(iconPath, GroupLayout.PREFERRED_SIZE, 351,
-								GroupLayout.PREFERRED_SIZE).add(iconBrowseButton, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE)).add(
-							certificatesLabel, GroupLayout.PREFERRED_SIZE, 103, GroupLayout.PREFERRED_SIZE).add(
-							groupLayout.createSequentialGroup().add(lblConfigurationType).add(11).add(
-								groupLayout.createParallelGroup(GroupLayout.LEADING).add(btnUsePhonegap, GroupLayout.PREFERRED_SIZE, 256,
-									GroupLayout.PREFERRED_SIZE).add(btnUseConfigXml, GroupLayout.PREFERRED_SIZE, 217, GroupLayout.PREFERRED_SIZE).add(
-									btnPublic, GroupLayout.PREFERRED_SIZE, 431, GroupLayout.PREFERRED_SIZE).add(certificatesViewer.getTable(),
-									GroupLayout.DEFAULT_SIZE, 576, Short.MAX_VALUE))).add(btnOpenPhonegapLink)))).addContainerGap()));
+						GroupLayout.PREFERRED_SIZE).add(configBrowseButton, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE))
+					.add(
+						groupLayout.createSequentialGroup().add(161).add(lblApplicationName).add(34).add(applicationNameCombo, GroupLayout.PREFERRED_SIZE, 431,
+							GroupLayout.PREFERRED_SIZE))
+					.add(
+						groupLayout.createSequentialGroup().add(161).add(lblVersion).add(82).add(txtVersion, GroupLayout.PREFERRED_SIZE, 431,
+							GroupLayout.PREFERRED_SIZE))
+					.add(
+						groupLayout.createSequentialGroup().add(161).add(lblDescription).add(61).add(txtDescription, GroupLayout.PREFERRED_SIZE, 431,
+							GroupLayout.PREFERRED_SIZE))
+					.add(
+						groupLayout.createSequentialGroup().add(23).add(
+							groupLayout.createParallelGroup(GroupLayout.LEADING, false).add(
+								groupLayout.createSequentialGroup().add(138).add(iconLabel).add(98).add(iconPath, GroupLayout.PREFERRED_SIZE, 351,
+									GroupLayout.PREFERRED_SIZE).add(iconBrowseButton, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE))
+								.add(
+									certificatesLabel, GroupLayout.PREFERRED_SIZE, 103, GroupLayout.PREFERRED_SIZE)
+								.add(
+									groupLayout.createSequentialGroup().add(lblConfigurationType).add(11).add(
+										groupLayout.createParallelGroup(GroupLayout.LEADING).add(btnUsePhonegap, GroupLayout.PREFERRED_SIZE, 256,
+											GroupLayout.PREFERRED_SIZE).add(btnUseConfigXml, GroupLayout.PREFERRED_SIZE, 217, GroupLayout.PREFERRED_SIZE).add(
+												btnPublic, GroupLayout.PREFERRED_SIZE, 431, GroupLayout.PREFERRED_SIZE)
+											.add(certificatesViewer.getTable(),
+												GroupLayout.DEFAULT_SIZE, 576, Short.MAX_VALUE)))
+								.add(btnOpenPhonegapLink))))
+				.addContainerGap()));
 		groupLayout.setVerticalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
 			groupLayout.createSequentialGroup().addContainerGap().add(
 				groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(1).add(lblConfigurationType)).add(
-					btnUseConfigXml)).add(8).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(configLabel).add(
-					groupLayout.createSequentialGroup().add(2).add(configPath, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)).add(
-					configBrowseButton)).add(13).add(btnUsePhonegap).addPreferredGap(LayoutStyle.UNRELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblApplicationName)).add(
-					applicationNameCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)).add(15).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblVersion)).add(txtVersion,
-					GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)).add(8).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblDescription)).add(txtDescription,
-					GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE)).add(8).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(1).add(iconLabel)).add(
-					groupLayout.createSequentialGroup().add(1).add(iconPath, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)).add(
-					iconBrowseButton)).addPreferredGap(LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(certificatesLabel, GroupLayout.PREFERRED_SIZE, 25, GroupLayout.PREFERRED_SIZE).add(
-					certificatesViewer.getTable(), 80, 80, 80)).addPreferredGap(LayoutStyle.RELATED).add(btnPublic).add(25).add(btnOpenPhonegapLink).addContainerGap()));
+					btnUseConfigXml))
+				.add(8).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(configLabel).add(
+						groupLayout.createSequentialGroup().add(2).add(configPath, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+							GroupLayout.PREFERRED_SIZE))
+						.add(
+							configBrowseButton))
+				.add(13).add(btnUsePhonegap).addPreferredGap(LayoutStyle.UNRELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblApplicationName)).add(
+						applicationNameCombo, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
+				.add(15).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblVersion)).add(txtVersion,
+						GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE))
+				.add(8).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(3).add(lblDescription)).add(txtDescription,
+						GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE))
+				.add(8).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().add(1).add(iconLabel)).add(
+						groupLayout.createSequentialGroup().add(1).add(iconPath, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+							GroupLayout.PREFERRED_SIZE))
+						.add(
+							iconBrowseButton))
+				.addPreferredGap(LayoutStyle.RELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(certificatesLabel, GroupLayout.PREFERRED_SIZE, 25, GroupLayout.PREFERRED_SIZE).add(
+						certificatesViewer.getTable(), 80, 80, 80))
+				.addPreferredGap(LayoutStyle.RELATED).add(btnPublic).add(25).add(btnOpenPhonegapLink).addContainerGap()));
 		container.setLayout(groupLayout);
 
 		applicationNameCombo.addSelectionListener(new SelectionAdapter()
@@ -397,7 +417,7 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 		return null;
 	}
 
-	private String getConfigApplicationName(File configFile) throws Exception
+	String getConfigApplicationName(File configFile) throws Exception
 	{
 		try
 		{

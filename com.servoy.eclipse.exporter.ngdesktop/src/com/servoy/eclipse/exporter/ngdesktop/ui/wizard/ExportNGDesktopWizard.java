@@ -199,7 +199,7 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 	}
 
 	//fail to customize reason phrase into Spring - so extract from the
-	private String getReasonPhrase(String content)
+	String getReasonPhrase(String content)
 	{
 		try
 		{
@@ -214,7 +214,7 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 		}
 	}
 
-	private String formatRequest(IDialogSettings settings)
+	String formatRequest(IDialogSettings settings)
 	{
 		try
 		{
@@ -252,7 +252,7 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 		return null;
 	}
 
-	private String getNgDesktopVersion(String selectedVersion)
+	String getNgDesktopVersion(String selectedVersion)
 	{
 		return StartNGDesktopClientHandler.getNgDesktopVersion(selectedVersion);
 	}
@@ -265,7 +265,7 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 		addPage(exportPage);
 	}
 
-	private StringBuilder validate(IDialogSettings settings)
+	StringBuilder validate(IDialogSettings settings)
 	{
 		final StringBuilder errorMsg = new StringBuilder();
 		final boolean winPlatform = settings.getBoolean("win_export");
@@ -362,8 +362,7 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 
 		if (strValue != null && !strValue.trim().isEmpty() && !isValidUrl(strValue))
 		{
-			final boolean result = MessageDialog.open(MessageDialog.QUESTION, UIUtils.getActiveShell(), "NG Desktop Export",
-				"URL can't be validated. Use it anyway? \n" + strValue, SWT.YES);
+			final boolean result = confirmUnvalidatedUrl(strValue);
 			if (!result)
 			{
 				errorMsg.append("Invalid URL: " + strValue + "\n");
@@ -403,7 +402,13 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 	}
 
 
-	private String getEncodedData(String resourcePath) throws IOException
+	boolean confirmUnvalidatedUrl(String url)
+	{
+		return MessageDialog.open(MessageDialog.QUESTION, UIUtils.getActiveShell(), "NG Desktop Export",
+			"URL can't be validated. Use it anyway? \n" + url, SWT.YES);
+	}
+
+	String getEncodedData(String resourcePath) throws IOException
 	{// expect absolute path
 		if (resourcePath != null) try (FileInputStream fis = new FileInputStream(new File(resourcePath)))
 		{

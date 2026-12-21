@@ -153,3 +153,178 @@ Raw bundle number for `exporter.solution`. For `war` and `mobile`, the per-class
 | Per-class JaCoCo baseline not yet measured; class lists in 2.2 are from file sizes. | Developer (step 0) | Open |
 | Is 70% on `exporter.solution` reachable without testing `WarWorkspaceExporter` deep paths that need a real app-server layout? If not, which seam depth is acceptable? | Developer / reviewer | Open |
 | `PhoneGapConnector`: prefer a local `HttpServer` or a `protected` connection seam? Default: the local server if the class takes a base URL, else the seam. | Developer | Open |
+
+---
+
+# Round 2 — remaining non-widget logic
+
+## 1. Goal
+Raise the raw JaCoCo line coverage of the three low exporter bundles further, with unit tests on the logic that does not need a live widget: wizard model wiring, validation, request and command-line building, file copying, launch-configuration helpers, providers and handlers. Targets (bundle line coverage, approved by the owner as estimates): `exporter.war` about 20%, `exporter.mobile` about 30%, `exporter.ngdesktop` about 25%. `exporter.solution` (85.4%) is done and out of scope. Same rules as round 1: unit tests with mocks only, no SWT Display or Shell, no widget driving, no integration tests, no logic moved out of wizards.
+
+## 2. Background
+
+### 2.1 Baseline (Jenkins master/servoy-eclipse build 739, JaCoCo line coverage)
+| Bundle | Covered / lines | Coverage | Lines needed for the target |
+|---|---|---|---|
+| `exporter.war` | 492 / 3409 | 14.4% | 20% = 682, so +190 |
+| `exporter.mobile` | 362 / 1718 | 21.1% | 30% = 516, so +154 |
+| `exporter.ngdesktop` | 0 / 525 | 0% | 25% = 132, so +132 |
+
+Missed lines per class (build 739):
+- war: `ExportWarWizard` 440, `FileSelectionPage` 381, `SetupPipelineWizard` 324, `ServerConfigurationPage` 254, `DeployConfigurationPage` 204, `ServoyPropertiesSelectionPage` 200, `SetupPipelineDetailsPage` 156, `LicensePage` 154, `AbstractWebObjectSelectionPage` 128, `DatabaseImportPropertiesPage` 126, `DirectorySelectionPage` 113, `SetupPipelineJenkinsCustomPage` 101, `ServersSelectionPage` 91, `DefaultAdminConfigurationPage` 83, plus smaller ones (`ComponentsSelectionPage`, `ServicesSelectionPage`, `ListSelectionPage`, `WarExportProvider`, `Activator`).
+- mobile: `WarExportPage` 281, `MobileLaunchConfigurationTab` 280, `PhoneGapApplicationPage` 261, `ExportMobileWizard` 159, `StartMobileClientContribution` 112, `ExportOptionsPage` 91, `LicensePage` 60, `MediaOrderPage` 54, `StartMobileClientHandler` 35, `MobileLaunchConfigurationDelegate` 23, `PhoneGapConnector` 12, `Activator` 9, `MobileExportProvider` 6.
+- ngdesktop: `ExportPage` 308, `ExportNGDesktopWizard` 199, `Activator` 9, `ElectronClientHandler` 9, `NGDesktopExporterProvider` 8.
+
+Refresh the per-class figures, if needed, from `https://build.servoy.com/jenkins/job/master/job/servoy-eclipse/739/artifact/<bundle>/target/site/jacoco/jacoco.xml` (header `Authorization: Basic $env:JENKINS_MCP`, strip the DOCTYPE before parsing; skill `jenkins`).
+
+### 2.2 State after round 1
+- Commits `abdd0acd53` (tests and seams) and `bdb6b1797b` (SWT profiles in `exporter.mobile.tests/pom.xml`).
+- `com.servoy.eclipse.exporter.war.tests` holds `ExportWarModelTest`, `SetupPipelineProviderTest`. Its `pom.xml` has **no** `swt-<os>-<arch>` profiles yet.
+- `com.servoy.eclipse.exporter.mobile.tests` holds `MobileLaunchConfigurationDelegateTest`, `MobileLaunchUtilsTest`, `PhoneGapApplicationTest`, `PhoneGapConnectorTest`. Its `pom.xml` has the five `swt-*` profiles (build 736 crashed the surefire fork without them: the flat classpath holds every SWT fragment, win32 first, and loading SWT on Linux picked the win32 `Platform` class, which calls `System.exit`).
+- Seams already in production from round 1: `protected` wrappers of static calls in `AbstractWorkspaceExporter`, `ExportWarModel` and `MobileLaunchConfigurationDelegate`. Reuse them; do not add a second seam for the same call.
+- Root `pom.xml` `plugins` modules: exporter test fragments at lines 914-916 (`exporter.solution.tests`, `exporter.war.tests`, `exporter.mobile.tests`). No `exporter.ngdesktop.tests` exists.
+
+### 2.3 Allowed production changes (closed list, `skills/sdd-java-eclipse/phases/test-gen.md`)
+1. A new package-private constructor or factory that takes the collaborators.
+2. A new `protected` or package-private method that wraps a static call; the existing code calls it instead.
+3. A `private` member made package-private.
+
+Nothing else: no new `public`, no signature changes, no logic changes. Every change is named in the test-gen output. Round 1 already showed that wizard classes are allowed to receive these seams in round 2 (the human-approved approach lifts round 1's "no wizard, page or handler is modified" criterion, within the closed list).
+
+## 3. Design
+
+### 3.1 Hazards and general rules
+- **No Display.** A test must never reach `Display.getDefault()`, `Display.getCurrent()`, `new Shell`, `MessageDialog.open*`, `FileDialog`, `DirectoryDialog`, `PlatformUI.getWorkbench()`, `getShell()` of a wizard without a container, or the constructor of any widget. `Display.getDefault()` creates a display; `MessageDialog` with a null shell still opens one. A branch that only leads to such a call is left uncovered, or is routed through a point-2 wrapper that the test overrides.
+- **Loading SWT classes is allowed, creating a Display is not.** Mocking a `WizardPage` subclass or a `Text` loads SWT classes, which is fine on the classpath of the build OS only. Therefore every fragment whose tests load SWT classes gets the `swt-<os>-<arch>` profiles: `exporter.war.tests` (new in round 2) and `exporter.ngdesktop.tests` (new fragment), copied from `com.servoy.eclipse.exporter.mobile.tests/pom.xml` lines 27-106 unchanged.
+- **Widget fields stay null.** A method that reads a widget field (`xxxText.getText()`, `checkboxTableViewer`, `List.getItems()`) is out of reach. Only methods that compute from the model, dialog settings, collaborators or files are tested.
+- **Pages and collaborators are Mockito mocks.** A wizard's page fields are set to mocks (after making them package-private, point 3). `getContainer()` is satisfied with `wizard.setContainer(mock(IWizardContainer.class))` (public JFace API); `IWizardContainer.run(...)` on the mock does nothing, so the runnable of an export job is not executed.
+- **`mockStatic` is thread-local.** `ServoyModelManager`, `ServoyModelFinder`, `ApplicationServerRegistry`, `Activator.getDefault()`, `DebugPlugin.getDefault()`, `BuilderUtils`, `WebComponentSpecProvider`/`WebServiceSpecProvider`, `ServoyModel.getWorkspace()`, `SecurePreferencesFactory`, `BrowserManager` are mocked with `mockStatic` only when the code under test calls them on the test thread. Code inside a `Job` runs on a worker thread and is not tested.
+- **`mockConstruction`** for `OpenWizardAction` (providers) and, where a wizard does `new ExportWarModel(...)` directly, for `ExportWarModel`.
+- **Clipboard and AWT.** `Toolkit.getDefaultToolkit().getSystemClipboard()` throws `HeadlessException` on Jenkins; route it through a point-2 wrapper.
+- Persist objects are never created with `new`; `ServoyProject`, `Solution`, `SolutionMetaData` are Mockito mocks.
+- Files go in `@TempDir`. Test images for the ngdesktop icon check are written with `javax.imageio.ImageIO` (headless AWT is fine for image IO).
+- Assertions pin one outcome each (exact JSON fields, exact command line substring, exact error message, exact files on disk). No `Assume`, no reflection, no multi-outcome assertions.
+- Do not write a test that asserts a behaviour listed as a suspected defect in section 7; test the correct inputs around it and report the defect.
+
+### 3.2 exporter.war
+
+#### `ExportWarWizard` (440 missed; estimate +200 to +230)
+| Method | What to test | Seam |
+|---|---|---|
+| `appendToBuilder` (3 overloads) | null/non-null string, true/false flag, empty collection with ` -b`/` -pi`/` -l`/` -d` gives `<none>`, empty collection with other args gives nothing, size equal to `totalItems` gives nothing, otherwise the space-separated list. | none (public) |
+| `copyWarToCommandLine` (about 110 lines) | Build the full command line from a mocked `ExportWarModel` with the page mocks: `.bat`/`.sh` by `os.name`, `-data` from the mocked workspace root, `-s` solution name, `-o` parent dir, `-warFileName` only when it differs from `<solution>.war`, `-pfw` from `getServoyPropertiesFileName()` (non-null only; the null branch opens a `FileDialog`), each boolean flag, `-sdcount` only with sample data, `-importUserPolicy` only when not 1, `-contextFileName` vs the `-antiResourceLocking...` group, `-license.N.*`, `-userHomeDirectory` only when it differs from `user.home`, `-ng2` only for other values than null/""/"true", and the three `-crefs`/`-srefs` cases (defaults only, all, user-picked list). Assert the string passed to the clipboard wrapper and the returned `null`. | Point 2: `void copyToClipboard(String)` wrapping the `Toolkit` clipboard call. Point 3: page fields (`nonActiveSolutionPage`, `driverSelectionPage`, `pluginSelectionPage`, `serversSelectionPage`, `componentsSelectionPage`, `servicesSelectionPage`) and `exportModel`. `mockStatic(ServoyModel.class)` for `getWorkspace()`, `mockStatic(ServoyModelManager.class)` for the flattened solution name. |
+| `performFinish` (non-dialog paths) | Current page is a `FileSelectionPage` mock with `getNextPage() == null` returns false; page `storeInput` calls; non-active-solutions branch with `exportNonActiveSolutionsDialog` false; properties file set and `checkAndAutoUpgradeLicenses()` of the model returning `{false, code, msg}` shows the properties page and sets the exact error; no properties file and an invalid license shows the license page; converters question already asked (dialog setting true) skips the dialog; jasperreports required plugins added; `saveSettings` called and `getContainer().run` invoked; `run` throwing returns false. | Point 3 on page fields, `exportNonActiveSolutionsDialog`, `exportModel`. Branches with `Display.getDefault()` (license auto-upgrade warning, missing properties file, converters question, non-active components question) stay uncovered. |
+| `checkAndAutoUpgradeLicenses` (private) | valid license returns null; upgrade returns null pair returns the code; upgrade succeeds with a new code calls `replaceLicenseCode`; upgrade succeeds with the same code does not. The `code != null && !left` branch calls `Display.getDefault()` and stays uncovered. | Point 3; `mockStatic(ApplicationServerRegistry.class)`. |
+| `getNextPage(IWizardPage)` | routing: file page with non-active export and with/without non-active solutions; database page without non-active solutions; next page equal to the components page triggers the initialization once; `disableFinishButton` reset after the components page. | Point 3 on page fields and `disableFinishButton`; pages added through `addPage` of mocks so `super.getNextPage` works. |
+| `ensureComponentAndServicePagesAreInitialized`, `setupComponentAndServicePages`, `storeInputForComponentAndServicePages` | ready model initializes both pages once; not-ready model calls `getContainer().run` and `waitForSearchJobToFinish`; search error sets the two warnings. | Point 3. |
+| `canFinish`, `restoreDefaults`, `init`, `createErrorPage`, constructor | `disableFinishButton` true/false; current page implementing `IRestoreDefaultPage` restored; `init` with no active project, no resources project, error markers with and without ignorable db-down markers (error page vs `ExportConfirmationPage`); constructor sets the dialog settings from `ExportWarModel.getDialogSettings()`. | `mockStatic` of `ExportWarModel.getDialogSettings`, `ServoyModelManager`, `BuilderUtils`, `TableDefinitionUtils`; `mockConstruction(ExportWarModel.class)` in `init`. Point 3 on `errorPage`, `exportConfirmationPage` to assert them. |
+| `addPages` | Optional: only if every page constructor is widget-free (check `FileSelectionPage`, `DatabaseImportPropertiesPage`, `DeployConfigurationPage`, `ServoyPropertiesSelectionPage`, `LicensePage`, `ServerConfigurationPage`, `DefaultAdminConfigurationPage` constructors first). Assert the page order, the non-active solution list (same resources project, not an active module, sorted) and one `ServerConfigurationPage` per server plus `repository_server`. If a constructor touches the workbench, skip `addPages`. | `mockStatic` for `ApplicationServerRegistry`, `ServoyModelManager`, `WebComponentSpecProvider`, `WebServiceSpecProvider`. |
+
+#### `SetupPipelineWizard` and `PipelineJsonBuilder` (324 missed; estimate +170 to +200)
+| Method | What to test | Seam |
+|---|---|---|
+| `PipelineJsonBuilder.build` (package-private class) | every top-level field, `exporterSettings` with and without `non_activeSolutions`. | none |
+| `canFinish` | props path set and existing returns true; set and missing returns false; empty path and all three pages complete returns true; one incomplete returns false. | Point 3 on `jenkinsPage`, `detailsPage`, `solutionsPage`. |
+| `createJenkinsCustomDir` | `@TempDir` solution parent: creates `jenkins-custom/custom-jars` and `server/webapps/ROOT`; with props path calls the properties rewrite; without it calls `exportModel.generatePropertiesFileContent` on `servoy.properties.template`; `IOException` from it becomes `ExportException("Couldn't generate the properties file")`. | Point 3 on the method and `exportModel`. |
+| `copyPlugins`, `copyDrivers`, `copyBeans`, `copyConfigFiles`, `copyFaviconFiles` | against a fake app-server dir in `@TempDir`: default plugins/drivers skipped (nothing created when all are default), non-default file and folder plugins copied, missing driver skipped, beans tree copied, each config file copied only when set, only the existing favicons copied. | Point 3 on each method. |
+| `changeAndWritePropertiesFile`, `shouldEncrypt` | password/passphrase keys get `enc_prefix` (already-prefixed ones untouched), `user.home` written when set, socket factory properties when allowed (and `useTwoWaySocket` removed), license merge: existing licenses from the file, valid model licenses added, duplicates skipped, invalid ones logged and skipped, upgraded codes replaced; unreadable source gives `ExportException("Failed to overwrite properties file")`. | Point 3; `mockStatic(SecuritySupport.class)` for `encrypt`/`getCryptKey`, `mockStatic(ApplicationServerRegistry.class)` for `checkClientLicense`. |
+| `init`, constructor, `pipelineExists`, `getExportAction` | `init` builds the model (`mockConstruction`); `getExportAction` returns an action for SOLUTION and NG_CLIENT_ONLY, null otherwise and without an active project. | `mockStatic(ServoyModelFinder.class)`, `mockConstruction(OpenWizardAction.class)`. |
+| `performFinish` | Out of reach: every exit opens a `MessageDialog` and the request goes to a fixed `SETUP_PIPELINE_URL`. Not tested. | n/a |
+
+#### Pages (estimate +80 to +120 over all)
+| Class | Methods | Seam |
+|---|---|---|
+| `ServerConfigurationPage` | `getNextPage` (next selected server's page, null after the last); constructor if widget-free. | none expected |
+| `ServoyPropertiesSelectionPage` | `getNextPage` with and without a properties file (wizard mock for `super.getNextPage`). | none |
+| `ComponentsSelectionPage`, `ServicesSelectionPage` | `getWebObjectsExplicitlyUsedBySolution`, `joinWithLastUsed` (null, all contained, removed spec skipped), `getAvailableItems` (excluded packages, under-the-hood, already picked, with and without `alreadyPickedAtListCreationShouldBeInThere`). | Mocked `SpecProviderState`; protected fields set from the same package. |
+| `AbstractWebObjectSelectionPage` | constructor, `checkThatAllPickableArePresentIn`. | none |
+| `DirectorySelectionPage` | constructors, `appendRequiredLabelAndFolderBrackets`, `removeRequiredLabelAndFolderBrackets`, `hasElements` and the content provider over a `@TempDir` directory. | Point 3 on the two label helpers. |
+| `ServersSelectionPage` | constructor, `appendRequiredLabel`, `removeRequiredLabel`, the content provider's `getElements` with a mocked `IServerManagerInternal`. | Point 3. |
+| `WarExportProvider` | `getExportAction` branches. | `mockStatic`, `mockConstruction(OpenWizardAction.class)` |
+
+`FileSelectionPage`, `DeployConfigurationPage`, `LicensePage`, `DatabaseImportPropertiesPage`, `DefaultAdminConfigurationPage`, `ListSelectionPage`, `SetupPipelineDetailsPage`, `SetupPipelineJenkinsCustomPage` read widgets in all their logic (`canFlipToNextPage`, `isPageComplete`, `validatePage`, `restoreDefaults`, `storeInput`) and are not targeted. `SetupPipelineDetailsPage.extractRepoName` (point 3) may be added if cheap.
+
+**war estimate:** +450 to +550 lines on top of 492 gives 942-1042 / 3409 = **27.6%-30.6%** if all rows land; a conservative +300 (only `ExportWarWizard` command line/finish/routing and `SetupPipelineWizard` file logic) gives 792 / 3409 = **23.2%**. The 20% target (+190) is reachable.
+
+### 3.3 exporter.mobile
+
+| Class | Methods | Seam | Estimate |
+|---|---|---|---|
+| `ExportMobileWizard` (159) | constructor (dialog section created when missing, reused when present, window title), `init` (no active project, error markers, sets the solution name), `createErrorPage`, `addPages` (error page only; media order page only when the media order is non-empty), `performFinish` and `saveDialogProperties` (a page whose `saveProperties` returns false stops; WAR path with current page = finish page skips the export; WAR export error sets the message and returns false; `CAN_FINISH_<solution>` stored), `exportWar` preference write, `canFinish` (setting, current page, page with error), `CustomizedFinishPage.canFlipToNextPage/getOpenUrl/isOpenUrl/setApplicationURL`. | Point 1: a package-private constructor taking `MobileExporter` and the six pages (and the finish page); the public constructor builds them and delegates, behaviour unchanged. Point 2: `IEclipsePreferences getPreferences()` wrapping `InstanceScope.INSTANCE.getNode(PLUGIN_ID)` (used by `exportWar` and `CustomizedFinishPage.setApplicationURL`). `mockStatic` for the UI `Activator`, `ServoyModelManager`, `BuilderUtils`. `exportToPhoneGap` schedules a `Job` (worker thread): only the exception branch is tested, if at all. Browser opening (`PlatformUI`) is avoided by `getOpenUrl() == null`. | +90 to +110 |
+| `StartMobileClientContribution` (112) | `getLaunchConfigsForProject` (null project, non-mobile, default configs found, missing defaults created, custom configs filtered, `CoreException` logged), `isDefaultConfigName` (exact, `_N` suffix, other suffix), `getDefaultConfigName`, `createDefaultLaunchConfig` (unique name loop, every attribute set, chrome vs default browser), `getAllLaunchConfigurations`, `getLaunchConfigByName`, `getIcon`, `addContributions` label logic (Run→Debug, 40-char cut, separator only when non-empty) if `CommandContributionItem` can be built with a mocked `IServiceLocator`. | `mockStatic(DebugPlugin.class)` returning a mocked `ILaunchManager`; `mockStatic` for `ApplicationServerRegistry`, `MobileExporter.getDefaultServerURL`, `MobileLaunchConfigurationDelegate.getBrowser`, `ServoyModelManager`. Point 3 on `isDefaultConfigName`, `addContributions`, `getIcon`. Round 1 excluded this class because no pure helper existed; with `mockStatic(DebugPlugin)` the static helpers are reachable without moving code. | +60 to +80 |
+| `MobileLaunchConfigurationTab` (280) | static map init, `getName`, `setDefaults` (every attribute on a mocked working copy), `getAvailableBrowsers` (system browser → default, known external browser by id, unknown browser logged and skipped, exception logged) through a test subclass overriding `getDefaultApplicationURL()` (already `protected`). | `mockStatic(BrowserManager.class)`, `mockStatic(WebBrowserUIPlugin.class)` for `findBrowsers`, `mockStatic(ServoyModelManager.class)`, `mockStatic(MobileExporter.class)`. No production change. `createControl`, `initializeFrom`, `performApply`, `isValid` use widgets. | +35 to +45 |
+| `PhoneGapApplicationPage` (261) | `getConfigApplicationName` against `@TempDir` `config.xml` files: name present, empty name, missing name, unparsable XML (exact exception messages); constructor. | Point 3 on `getConfigApplicationName`. | +12 to +18 |
+| `StartMobileClientHandler` (35) | static init and `getDefaultApplicationURL`. `execute` schedules a `Job` whose body runs on a worker thread: not tested. | `mockStatic` of the UI `Activator` before the class is loaded (static field), `ServoyModelManager`, `ApplicationServerRegistry`. | +5 to +8 |
+| `MobileExportProvider` (6) | both branches. | `mockStatic(ServoyModelFinder.class)`, `mockConstruction(OpenWizardAction.class)` | +6 |
+| `ExportOptionsPage`, `LicensePage`, `MediaOrderPage`, `WarExportPage` | constructors only (their logic reads widgets or calls `ApplicationServerRegistry` plus `getShell()`). Constructors are covered as a side effect of the `ExportMobileWizard` public-constructor test. | none | +15 to +25 |
+| `MobileLaunchConfigurationDelegate` (23), `PhoneGapConnector` (12) | top up the remaining branches from round 1 if a missed line is reachable with the existing seams. | existing | +5 to +15 |
+
+**mobile estimate:** +230 to +300 on top of 362 gives 592-662 / 1718 = **34.5%-38.5%**; conservative +160 (contribution, tab, provider, handler, config parsing, no wizard) gives 522 / 1718 = **30.4%**. The 30% target (+154) is reachable but needs either `ExportMobileWizard` or the full `StartMobileClientContribution` row; without both it stays near 27%.
+
+### 3.4 exporter.ngdesktop (new fragment `com.servoy.eclipse.exporter.ngdesktop.tests`)
+
+| Class | Methods | Seam | Estimate |
+|---|---|---|---|
+| `ExportNGDesktopWizard` (199) | constructor (section `NGDesktopExportWizard:<solution>` with an active project, `NGDesktopExportWizard` without); `validate` every branch: no platform, icon missing / directory / too large / smaller than 512x512 / valid, image missing / too large, copyright too long, width/height non-positive and non-numeric, include-update without URL, invalid URL rejected and accepted (through the wrapper), missing/too long application name, missing/invalid/valid email; `formatRequest` (each optional field present and absent, base64 icon/image from `@TempDir`, `storageTimeout` 168 vs 0, `devVersion`); `getReasonPhrase` (statusMessage, default, invalid JSON); `getEncodedData` (null path, file); `isValidUrl` (valid, malformed, bad URI); `addPages`; `init`. | Point 2: `boolean confirmUnvalidatedUrl(String url)` wrapping the `MessageDialog.open(QUESTION, UIUtils.getActiveShell(), ...)` call in `validate`; the test subclass overrides it. Point 3 on `validate`, `formatRequest`, `getReasonPhrase`, `getEncodedData`, `getNgDesktopVersion`. `mockStatic` of the bundle `Activator.getDefault()` (returns a mock with a real `DialogSettings`) and `ServoyModelManager`; `mockStatic(StartNGDesktopClientHandler.class)` for `getNgDesktopVersion` if loading that class pulls in UI state. `performFinish` and `createPageControls` are not tested (`exportPage.saveState()` reads widgets; the method spins an SWT event loop on `getShell()`). | +110 to +130 |
+| `ExportPage` (308) | constructor; `getAppName` (null/blank → "ngdesktop"), `getVersionIndex` (found, missing), `getApplicationUrl` (from settings, default `http://localhost:<port>/solution/<name>/index.html`), `getDlgInitPath` (existing path, fallback `user.home`), `getInitialImportPath`, `getLoginUsername` (value, `StorageException` → null), `getSelectedPlatforms`. | Point 3 on these private helpers and on `remoteVersions`. `mockStatic` for `ApplicationServerRegistry`, `ServoyModelManager`, `SecurePreferencesFactory`. `createControl`, the listeners, `setIncludeUpdateState`, `isUpdatableVersion`, `isDeprecatedVersion`, `getUpdateUrl`, `saveState` read widgets: not tested. | +25 to +30 |
+| `NGDesktopExporterProvider` (8) | SOLUTION, NG_CLIENT_ONLY, other type, no project. | `mockStatic(ServoyModelFinder.class)`, `mockConstruction(OpenWizardAction.class)` | +6 to +8 |
+| `ElectronClientHandler` (9) | `aboutToStartDebugClient`, `run` (empty bodies), `execute` returns null and schedules a job whose body returns `OK_STATUS`. Test `execute` only if `Job.schedule()` works without OSGi in the runner; otherwise only the two empty methods. | none | +2 to +9 |
+| `Activator` (9) | constructor and `getDefault`; `start`/`stop` need a real bundle (`AbstractUIPlugin`) and are not tested. | none | +2 |
+
+**ngdesktop estimate:** +145 to +180 of 525 gives **27.6%-34.3%**; conservative +132 gives exactly **25.1%**. The 25% target is reachable only if `validate` and `formatRequest` are fully covered; without the `ExportPage` helpers or the provider it falls to about 22-23%.
+
+### 3.5 Maven/Tycho wiring
+- `com.servoy.eclipse.exporter.war.tests/pom.xml`: add the `<profiles>` block of `com.servoy.eclipse.exporter.mobile.tests/pom.xml` (lines 27-106), with the comment adjusted to name the war tests.
+- New `com.servoy.eclipse.exporter.ngdesktop.tests`, copied from `com.servoy.eclipse.exporter.mobile.tests`: `pom.xml` (artifactId, `<test.host>com.servoy.eclipse.exporter.ngdesktop</test.host>`, comment, profiles kept), `META-INF/MANIFEST.MF` (`Bundle-Name: Tests for com.servoy.eclipse.exporter.ngdesktop`, `Bundle-SymbolicName`/`Automatic-Module-Name: com.servoy.eclipse.exporter.ngdesktop.tests`, `Fragment-Host: com.servoy.eclipse.exporter.ngdesktop`, same Jupiter and Mockito imports; edit with eclipse-coder, 72-byte lines), `build.properties`, `.project`, `.classpath`, `.settings/*`, `.gitignore`, `src/test/java/`. Import the project into the Eclipse workspace (`eclipse-ide_openProject`).
+- Root `pom.xml`: add `<module>com.servoy.eclipse.exporter.ngdesktop.tests</module>` after line 916 (`exporter.mobile.tests`). Not in `integration.test.projects`.
+- If a test needs a package the fragment's host does not import (for example `javax.imageio` is JDK, fine; `org.eclipse.equinox.security.storage` comes through the host), add it to the test MANIFEST's `Import-Package` only when compilation fails.
+
+### 3.6 Git history
+- `git log`/`git blame` before every production seam (project rule). Relevant known history: round 1 commits above; `ExportWarWizard.copyWarToCommandLine` quoting is from SVY-15773 (comment at line 705) and must keep its output byte for byte; `ExportWarWizard.performFinish` jasperreports block mirrors `WarExporter.JASPERREPORTS_REQUIRED_PLUGINS`. Record any other ticket found in blame in the test-gen output.
+
+## 4. Implementation plan
+1. War SWT profiles: add the `swt-*` profiles to `com.servoy.eclipse.exporter.war.tests/pom.xml` (3.5).
+2. War seams (closed list, named in the output): point 3 on the `ExportWarWizard` page fields, `exportModel`, `exportNonActiveSolutionsDialog`, `disableFinishButton`, `errorPage`, `exportConfirmationPage`, `checkAndAutoUpgradeLicenses`, `ensureComponentAndServicePagesAreInitialized`, `setupComponentAndServicePages`; point 2 `copyToClipboard(String)`; point 3 on `SetupPipelineWizard` fields and private file/properties methods; point 3 on the label helpers of `DirectorySelectionPage` and `ServersSelectionPage`.
+3. War tests: `ExportWarWizardTest`, `SetupPipelineWizardTest` (incl. `PipelineJsonBuilder`), `ServerConfigurationPageTest`, `ServoyPropertiesSelectionPageTest`, `ComponentsSelectionPageTest`, `ServicesSelectionPageTest`, `DirectorySelectionPageTest`, `ServersSelectionPageTest`, `WarExportProviderTest`, each in the package of its class. Run with `eclipse-ide_runJUnitTests` (`projectName=com.servoy.eclipse.exporter.war.tests`, `junitVersion: "6"`, `withCoverage: "true"`); re-measure.
+4. Mobile seams: point 1 package-private constructor of `ExportMobileWizard`; point 2 `getPreferences()`; point 3 on `StartMobileClientContribution.isDefaultConfigName/addContributions/getIcon` and `PhoneGapApplicationPage.getConfigApplicationName`.
+5. Mobile tests: `ExportMobileWizardTest`, `StartMobileClientContributionTest`, `MobileLaunchConfigurationTabTest`, `PhoneGapApplicationPageTest`, `StartMobileClientHandlerTest`, `MobileExportProviderTest`, plus top-ups in the round 1 tests. Run and re-measure.
+6. Create `com.servoy.eclipse.exporter.ngdesktop.tests` (3.5) and register it in the root pom.
+7. Ngdesktop seams: point 2 `confirmUnvalidatedUrl(String)`; point 3 on the `ExportNGDesktopWizard` helpers and the `ExportPage` helpers and `remoteVersions`.
+8. Ngdesktop tests: `ExportNGDesktopWizardTest`, `ExportPageTest`, `NGDesktopExporterProviderTest`, `ElectronClientHandlerTest`, `ActivatorTest` (only if it asserts something meaningful: `getDefault()` returns the started instance is not reachable; skip if only a constructor call remains). Run and re-measure.
+9. After each production edit: `getCompilationErrors`, `organizeImports`, `formatFile`; no high-severity Spotbugs findings in new or modified code.
+10. Local Maven cannot run Tycho 5.0.3: the Maven/surefire check is the Jenkins build after push. Read the three bundles' `jacoco.xml` from that build and record the numbers in 2.1.1 of round 2 (add a "Result" table under 2.1).
+
+## 5. Acceptance criteria
+- [ ] `exporter.war` bundle line coverage at least **20%** (at least 682 / 3409) in the Jenkins JaCoCo report of the first master build with these tests.
+- [ ] `exporter.mobile` bundle line coverage at least **30%** (at least 516 / 1718).
+- [ ] `exporter.ngdesktop` bundle line coverage at least **25%** (at least 132 / 525).
+- [ ] If a target is missed, the spec records the reached number, the classes/rows that could not be covered and why (which call needed a Display or a worker thread); no target is met by tests without assertions.
+- [ ] New fragment `com.servoy.eclipse.exporter.ngdesktop.tests` exists as in 3.5, is registered in the root pom `plugins` modules, and has the `swt-*` profiles; `exporter.war.tests/pom.xml` has the `swt-*` profiles.
+- [ ] No test creates a Display, a Shell or a widget, opens a dialog, or drives a widget; no test relies on code running in a `Job`.
+- [ ] Every production change is one of the three closed-list kinds, is named in the test-gen output, and keeps behaviour unchanged (the existing callers' results are identical; `copyWarToCommandLine` output unchanged).
+- [ ] All tests are JUnit 6, in the package of the class under test, use mocks/`@TempDir`, and contain no `Assume`, no reflection on private members, no multi-outcome assertions.
+- [ ] No compilation errors or high-severity Spotbugs findings in new or modified code.
+- [ ] The tests pass in the Eclipse runner and in the Jenkins build (unit-test stage, all three exporter test fragments, Linux).
+
+## 6. Out of scope
+- `exporter.solution` (done in round 1).
+- Widget-reading page logic (`createControl`, listeners, `canFlipToNextPage`/`isPageComplete`/`getErrorMessage`/`saveProperties`/`restoreDefaults`/`storeInput` of pages that read widgets), `performFinish` of `SetupPipelineWizard` and `ExportNGDesktopWizard`, every branch that calls `Display`, `MessageDialog`, `FileDialog`, `DirectoryDialog` or `PlatformUI`.
+- Code inside `Job`s and `IRunnableWithProgress` bodies run by the container (export jobs, PhoneGap upload, mobile client start).
+- Activators' `start`/`stop`.
+- Integration tests, SWT mocking of widgets, moving logic out of wizards, other refactors.
+- Fixing defects found while testing (reported separately, see 7).
+- Changing the JaCoCo or Jenkins configuration.
+
+## 7. Open questions
+| Question | Owner | Status |
+|---|---|---|
+| The Jira "Done when" (each bundle at least 70%) is still not updated to the scoped definition of round 1 and the round 2 per-bundle targets (war 20%, mobile 30%, ngdesktop 25%). | Reporter / product owner | Open (to update in Jira) |
+| Does `Job.schedule()` work in the plain JUnit runner and in surefire without OSGi (needed only for `ElectronClientHandler.execute`)? If not, that method stays uncovered (7 lines). | Developer | Open |
+| Are the page constructors used by `ExportWarWizard.addPages` and `ExportMobileWizard()` free of workbench/Display calls? If one is not, `addPages`/the public constructor test is dropped, which costs about 50 lines (war) or 30 lines (mobile). | Developer | Open |
+| Suspected defect: `ExportNGDesktopWizard.validate` checks the image path with `!exists() && !isFile()`, so a directory passes (the icon check uses `||`). | Developer → new case | Open (do not assert the current behaviour) |
+| Suspected defect: `SetupPipelineWizard.createJenkinsCustomDir` builds the `FileNotFoundException` message without a separator (`...jenkins-customservoy.properties.template`). | Developer → new case | Open |
+| Suspected defect: `mobile.WarExportPage.exportWar` tests `outputFolder.endsWith(File.pathSeparator)` instead of `File.separator`, so a folder ending in a separator gets a second one. Not tested in round 2 (widget-bound method). | Developer → new case | Open |
+| Round 1 defect: `WarArgumentChest.getAllowDataModelChanges()` returns `""` instead of `"true"` when `-allowDataModelChanges` has no server list (`getArgsAsMap` stores `""`, never `null`). | Developer → new case | Open |
+| Round 1 defect: `WorkspaceExporter.markExportAsFailedDueToInaccessibleServer` overwrites `"sample data or "` with `"metadata"`, so with `-sd` and `-md db` the message names only metadata. | Developer → new case | Open |
+| Round 1 defect: `ArgumentChest.getTableMetaData` tests `(metadataSource \| META_DATA_WS) != 0`, always true, so the workspace metadata file is always read. | Developer → new case | Open |
+| Round 1 defect: the argument parser splits on `" -"`, so a negative number cannot be passed as a value. | Developer → new case | Open |

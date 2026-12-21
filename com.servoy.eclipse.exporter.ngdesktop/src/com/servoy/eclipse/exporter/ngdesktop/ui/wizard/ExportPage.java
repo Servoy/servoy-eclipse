@@ -84,7 +84,7 @@ public class ExportPage extends WizardPage
 	private final List<String> selectedPlatforms = new ArrayList<String>();
 	private final ExportNGDesktopWizard exportElectronWizard;
 	private final String FIRST_VERSION_THAT_SUPPORTS_UPDATES = "2020.12";
-	private List<String> remoteVersions = new ArrayList<String>();
+	List<String> remoteVersions = new ArrayList<String>();
 
 	public ExportPage(ExportNGDesktopWizard exportElectronWizard)
 	{
@@ -388,7 +388,7 @@ public class ExportPage extends WizardPage
 		setControl(composite);
 	}
 
-	private String getLoginUsername()
+	String getLoginUsername()
 	{
 		final ISecurePreferences preferences = SecurePreferencesFactory.getDefault();
 
@@ -417,14 +417,14 @@ public class ExportPage extends WizardPage
 		return srcVersionCombo.getText().startsWith("*");
 	}
 
-	private String getInitialImportPath()
+	String getInitialImportPath()
 	{
 		String as_dir = ApplicationServerRegistry.get().getServoyApplicationServerDirectory().replace("\\", "/").replace("//", "/");
 		if (!as_dir.endsWith("/")) as_dir += "/";
 		return Paths.get(as_dir).getParent().toString();
 	}
 
-	private String getApplicationUrl()
+	String getApplicationUrl()
 	{
 		String applicationUrl = exportElectronWizard.getDialogSettings().get("app_url");
 		if (applicationUrl == null)
@@ -435,7 +435,7 @@ public class ExportPage extends WizardPage
 		return applicationUrl;
 	}
 
-	private int getVersionIndex()
+	int getVersionIndex()
 	{
 		//we need an index from a sorted list
 		final String version = exportElectronWizard.getDialogSettings().get("ngdesktop_version");
@@ -471,14 +471,14 @@ public class ExportPage extends WizardPage
 		return urlStr;
 	}
 
-	private String getAppName()
+	String getAppName()
 	{
 		String appName = exportElectronWizard.getDialogSettings().get("application_name");
 		if (appName == null || appName.trim().length() == 0) appName = "ngdesktop";
 		return appName;
 	}
 
-	private String getDlgInitPath(String value)
+	String getDlgInitPath(String value)
 	{
 		if (value != null && value.trim().length() > 0 && new File(value).exists()) return value;
 		final String newValue = System.getProperty("user.home");

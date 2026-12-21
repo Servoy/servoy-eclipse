@@ -79,8 +79,7 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 
 	public ExportMobileWizard()
 	{
-		finishPage = new CustomizedFinishPage("lastPage");
-		mobileExporter = new MobileExporter(new ExportWarModel(ExportWarModel.getDialogSettings())
+		this(new MobileExporter(new ExportWarModel(ExportWarModel.getDialogSettings())
 		{
 			@Override
 			public String exportNG2Mode()
@@ -109,7 +108,13 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 				allExportedServices.addAll(getServicesUsedExplicitlyBySolution());
 				return allExportedServices;
 			}
-		});
+		}));
+	}
+
+	ExportMobileWizard(MobileExporter mobileExporter)
+	{
+		finishPage = new CustomizedFinishPage("lastPage");
+		this.mobileExporter = mobileExporter;
 		pgAppPage = new PhoneGapApplicationPage("PhoneGap Application", mobileExporter);
 		warExportPage = new WarExportPage("outputPage", "Choose output", null, finishPage, pgAppPage, mobileExporter);
 		pgAppPage.setWarExportPage(warExportPage);
@@ -254,7 +259,7 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 			}
 		}
 
-		IEclipsePreferences preferences = InstanceScope.INSTANCE.getNode(com.servoy.eclipse.exporter.mobile.Activator.PLUGIN_ID);
+		IEclipsePreferences preferences = getPreferences();
 		preferences.putBoolean(PROPERTY_IS_OPEN_URL, finishPage.isOpenUrl());
 		try
 		{
@@ -278,6 +283,11 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 			}
 		}
 		return true;
+	}
+
+	IEclipsePreferences getPreferences()
+	{
+		return InstanceScope.INSTANCE.getNode(com.servoy.eclipse.exporter.mobile.Activator.PLUGIN_ID);
 	}
 
 	//Also used to specify the static order of the pages.
@@ -382,7 +392,7 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 		{
 			this.url = url;
 			this.urlDescription = urlDescription;
-			IEclipsePreferences preferences = InstanceScope.INSTANCE.getNode(com.servoy.eclipse.exporter.mobile.Activator.PLUGIN_ID);
+			IEclipsePreferences preferences = getPreferences();
 			this.urlSelected = preferences.getBoolean(PROPERTY_IS_OPEN_URL, defaultSelected);
 		}
 

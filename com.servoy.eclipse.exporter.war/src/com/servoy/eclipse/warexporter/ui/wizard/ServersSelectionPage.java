@@ -105,7 +105,7 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 		}
 	}
 
-	private String[] appendRequiredLabel(Object[] serverNames)
+	String[] appendRequiredLabel(Object[] serverNames)
 	{
 		ArrayList<String> appendRequiredServerNames = new ArrayList<String>();
 		List<String> requiredServersAsList = requiredServers != null && requiredServers.length > 0 ? Arrays.asList(requiredServers) : null;
@@ -126,7 +126,7 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 
 	}
 
-	private String[] removeRequiredLabel(Object[] serverNames)
+	String[] removeRequiredLabel(Object[] serverNames)
 	{
 		ArrayList<String> removeRequiedServerNames = new ArrayList<String>();
 		List<String> requiredServersAsList = requiredServers != null && requiredServers.length > 0 ? Arrays.asList(requiredServers) : null;
@@ -163,7 +163,7 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 		return serverConfigurationPages.get(selectedServers.first());
 	}
 
-	private class ServersContentProvider implements IStructuredContentProvider
+	class ServersContentProvider implements IStructuredContentProvider
 	{
 		public void dispose()
 		{

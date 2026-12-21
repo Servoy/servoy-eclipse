@@ -65,10 +65,10 @@ import com.servoy.j2db.util.SortedProperties;
  */
 public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IExportSolutionWizardProvider
 {
-	private SetupPipelineDetailsPage detailsPage;
-	private SetupPipelineJenkinsCustomPage jenkinsPage;
+	SetupPipelineDetailsPage detailsPage;
+	SetupPipelineJenkinsCustomPage jenkinsPage;
 	private SetupPipelineInfoPage infoPage;
-	private SetupPipelineSolutionsPage solutionsPage;
+	SetupPipelineSolutionsPage solutionsPage;
 	private LicensePage licenseConfigurationPage;
 	private ServersSelectionPage serversSelectionPage;
 	private DirectorySelectionPage driverSelectionPage;
@@ -78,7 +78,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 	public static final String SETUP_PIPELINE_URL = System.getProperty("servoy.api.url", "https://middleware-prod.unifiedui.servoy-cloud.eu") +
 		"/servoy-service/rest_ws/api/developer/setupPipeline";
 
-	private ExportWarModel exportModel;
+	ExportWarModel exportModel;
 
 	List<String> defaultPluginsList = Arrays.asList(
 		"amortization.jar",
@@ -294,7 +294,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		return false;
 	}
 
-	private void createJenkinsCustomDir() throws ExportException
+	void createJenkinsCustomDir() throws ExportException
 	{
 		Path solutionParentDir = solutionsPage.getActiveSolutionParentDir();
 		Path jenkinsCustomPath = solutionParentDir.resolve("jenkins-custom");
@@ -352,7 +352,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 	/**
 	 * @param customJarsPath
 	 */
-	private void copyBeans(Path customJarsPath)
+	void copyBeans(Path customJarsPath)
 	{
 		String appServerDir = exportModel.getServoyApplicationServerDir();
 		Path beansPath = Paths.get(appServerDir, "beans");
@@ -388,7 +388,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		}
 	}
 
-	private void changeAndWritePropertiesFile(Path jenkinsCustomPath, File sourceFile) throws ExportException
+	void changeAndWritePropertiesFile(Path jenkinsCustomPath, File sourceFile) throws ExportException
 	{
 		//Path templateFile = jenkinsCustomPath.resolve("servoy.properties.template");
 		File jenkinsCustomDir = jenkinsCustomPath.toFile();
@@ -505,14 +505,14 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		}
 	}
 
-	private boolean shouldEncrypt(String key)
+	boolean shouldEncrypt(String key)
 	{
 		String lcKey = key.toLowerCase();
 		return lcKey.indexOf("password") != -1 || lcKey.indexOf("passphrase") != -1;
 	}
 
 
-	private void copyDrivers(Path customJarDirPath)
+	void copyDrivers(Path customJarDirPath)
 	{
 		String appServerDir = exportModel.getServoyApplicationServerDir();
 		Path driversTargetDir = customJarDirPath.resolve("drivers");
@@ -552,7 +552,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 	/**
 	 * @param jenkinsCustomDir
 	 */
-	private void copyPlugins(Path customJarDirPath)
+	void copyPlugins(Path customJarDirPath)
 	{
 		String appServerDir = exportModel.getServoyApplicationServerDir();
 		Path pluginsTargetDir = customJarDirPath.resolve("plugins");
@@ -611,7 +611,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		}
 	}
 
-	private void copyConfigFiles(Path jenkinsCustomPath, String log4j, String webxml, String contextxml) throws IOException
+	void copyConfigFiles(Path jenkinsCustomPath, String log4j, String webxml, String contextxml) throws IOException
 	{
 		// log4j.xml
 		Path log4jTarget = jenkinsCustomPath.resolve("log4j.xml");
@@ -633,7 +633,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		}
 	}
 
-	private void copyFaviconFiles(Path sourceDir, Path targetDir) throws IOException
+	void copyFaviconFiles(Path sourceDir, Path targetDir) throws IOException
 	{
 		String[] requiredFavicons = { "favicon.ico", "favicon32x32.png", "favicon192x192.png" };
 
@@ -654,7 +654,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 	 * @param jobName
 	 * @return
 	 */
-	private boolean pipelineExists(String namespace, String jobName)
+	boolean pipelineExists(String namespace, String jobName)
 	{
 		// TODO Auto-generated method stub
 		return false;

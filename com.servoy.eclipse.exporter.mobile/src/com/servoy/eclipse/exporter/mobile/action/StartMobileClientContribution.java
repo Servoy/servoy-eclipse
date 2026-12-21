@@ -118,7 +118,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		return Utils.asArray(activeProjectCfgs.iterator(), ILaunchConfiguration.class);
 	}
 
-	private static boolean isDefaultConfigName(ILaunchConfiguration config, String launchConfigurationID, String solutionName) throws CoreException
+	static boolean isDefaultConfigName(ILaunchConfiguration config, String launchConfigurationID, String solutionName) throws CoreException
 	{
 		String defaultName = getDefaultConfigName(solutionName, launchConfigurationID,
 			"true".equals(config.getAttribute(IMobileLaunchConstants.NODEBUG, "true")));
@@ -218,7 +218,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		return contributions.toArray(new IContributionItem[contributions.size()]);
 	}
 
-	private void addContributions(List<IContributionItem> contributions, ILaunchConfiguration[] launchConfigurations)
+	void addContributions(List<IContributionItem> contributions, ILaunchConfiguration[] launchConfigurations)
 	{
 		for (ILaunchConfiguration config : launchConfigurations)
 		{
@@ -253,7 +253,7 @@ public class StartMobileClientContribution extends CompoundContributionItem impl
 		if (launchConfigurations.length > 0) contributions.add(new Separator());
 	}
 
-	private ImageDescriptor getIcon(ILaunchConfiguration config)
+	ImageDescriptor getIcon(ILaunchConfiguration config)
 	{
 		String imageName = null;
 		if (config.getName().contains("mobile client"))

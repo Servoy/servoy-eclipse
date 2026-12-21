@@ -42,7 +42,7 @@ public class ListSelectionPage extends WizardPage implements ICheckStateListener
 {
 	public static final String REQUIRED_LABEL = " (required)";
 
-	private final List<String> input;
+	final List<String> input;
 	private final List<String> selection;
 	private CheckboxTableViewer checkboxTableViewer;
 	private SelectAllButtonsBar selectAllButtons;

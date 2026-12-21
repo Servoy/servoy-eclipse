@@ -88,43 +88,43 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 	private static final String DEFAULT_VALIDATORS_JAR = "default_validators.jar";
 	private static final String CONVERTERS_JAR = "converters.jar";
 
-	private FileSelectionPage fileSelectionPage;
+	FileSelectionPage fileSelectionPage;
 
-	private DirectorySelectionPage pluginSelectionPage;
+	DirectorySelectionPage pluginSelectionPage;
 
-	private ExportWarModel exportModel;
+	ExportWarModel exportModel;
 
 	private volatile boolean errorFlag;
 
-	private ServersSelectionPage serversSelectionPage;
+	ServersSelectionPage serversSelectionPage;
 
-	private DirectorySelectionPage driverSelectionPage;
+	DirectorySelectionPage driverSelectionPage;
 
-	private DefaultAdminConfigurationPage defaultAdminConfigurationPage;
+	DefaultAdminConfigurationPage defaultAdminConfigurationPage;
 
-	private ServoyPropertiesSelectionPage servoyPropertiesSelectionPage;
+	ServoyPropertiesSelectionPage servoyPropertiesSelectionPage;
 
-	private AbstractWebObjectSelectionPage componentsSelectionPage;
+	AbstractWebObjectSelectionPage componentsSelectionPage;
 
-	private WizardPage errorPage;
+	WizardPage errorPage;
 
-	private ServicesSelectionPage servicesSelectionPage;
+	ServicesSelectionPage servicesSelectionPage;
 
-	private LicensePage licenseConfigurationPage;
+	LicensePage licenseConfigurationPage;
 
-	private DeployConfigurationPage userHomeSelectionPage;
+	DeployConfigurationPage userHomeSelectionPage;
 
-	private ListSelectionPage nonActiveSolutionPage;
+	ListSelectionPage nonActiveSolutionPage;
 
-	private DatabaseImportPropertiesPage databaseImportProperties;
+	DatabaseImportPropertiesPage databaseImportProperties;
 
-	private ExportConfirmationPage exportConfirmationPage;
+	ExportConfirmationPage exportConfirmationPage;
 
 	private boolean componentAndServicePagesWereInitialized = false;
 
-	private boolean exportNonActiveSolutionsDialog;
+	boolean exportNonActiveSolutionsDialog;
 
-	private boolean disableFinishButton;
+	boolean disableFinishButton;
 
 	public ExportWarWizard()
 	{
@@ -464,7 +464,7 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 		servicesSelectionPage.storeInput();
 	}
 
-	private String checkAndAutoUpgradeLicenses()
+	String checkAndAutoUpgradeLicenses()
 	{
 		IApplicationServerSingleton server = ApplicationServerRegistry.get();
 		for (License l : exportModel.getLicenses())
@@ -615,7 +615,7 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 		return supersNextPage;
 	}
 
-	private void ensureComponentAndServicePagesAreInitialized()
+	void ensureComponentAndServicePagesAreInitialized()
 	{
 		if (!componentAndServicePagesWereInitialized)
 		{
@@ -664,7 +664,7 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 		}
 	}
 
-	private void setupComponentAndServicePages()
+	void setupComponentAndServicePages()
 	{
 		if (exportModel.hasSearchError())
 		{
@@ -872,11 +872,16 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 		if (!Arrays.asList(null, "", "true").contains(exportModel.exportNG2Mode())) appendToBuilder(sb, " -ng2 ", exportModel.exportNG2Mode());
 		sb.append("\"");
 
-		StringSelection selection = new StringSelection(sb.toString());
-		Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-		clipboard.setContents(selection, selection);
+		copyToClipboard(sb.toString());
 
 		return extraInfoForTheUser;
+	}
+
+	void copyToClipboard(String text)
+	{
+		StringSelection selection = new StringSelection(text);
+		Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+		clipboard.setContents(selection, selection);
 	}
 
 	public void appendToBuilder(StringBuilder sb, String argument, String property)

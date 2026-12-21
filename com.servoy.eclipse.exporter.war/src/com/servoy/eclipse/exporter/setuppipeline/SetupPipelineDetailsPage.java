@@ -324,7 +324,7 @@ public class SetupPipelineDetailsPage extends WizardPage
 		return new GitInfo("", "", "", "", "", "");
 	}
 
-	private String extractRepoName(String path)
+	String extractRepoName(String path)
 	{
 		if (path != null && path.endsWith(".git"))
 		{
