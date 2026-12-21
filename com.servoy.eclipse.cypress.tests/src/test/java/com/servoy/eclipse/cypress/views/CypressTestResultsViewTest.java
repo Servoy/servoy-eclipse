@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -64,8 +64,7 @@ class CypressTestResultsViewTest
 	{
 		display = Display.getDefault();
 		shell = new Shell(display);
-		ISharedImages images = (ISharedImages)Proxy.newProxyInstance(ISharedImages.class.getClassLoader(), new Class< ? >[] { ISharedImages.class },
-			(proxy, method, args) -> null);
+		ISharedImages images = mock(ISharedImages.class);
 		view = new CypressTestResultsView(session)
 		{
 			@Override

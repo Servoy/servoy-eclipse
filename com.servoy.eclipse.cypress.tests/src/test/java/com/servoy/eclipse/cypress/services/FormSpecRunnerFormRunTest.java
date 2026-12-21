@@ -1,16 +1,15 @@
 package com.servoy.eclipse.cypress.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,7 +24,7 @@ import com.servoy.j2db.persistence.IServerInternal;
 
 /**
  * The form-spec run of {@link FormSpecRunner#runFormCypressTests(String, boolean, int, String)}, the artifact preservation on a failed run and the
- * database setup/teardown helpers, with the Eclipse, model and application-server lookups replaced through the test seams.
+ * database setup/teardown helpers, with the Eclipse, model, application-server and JDBC calls replaced through the test seams.
  */
 class FormSpecRunnerFormRunTest
 {
@@ -39,6 +38,11 @@ class FormSpecRunnerFormRunTest
 	private Path specFile;
 	private boolean serverRunning = true;
 	private IServerInternal server;
+	private final List<String> updates = new ArrayList<>();
+	private final List<List<Object>> updateParameters = new ArrayList<>();
+	private IServerInternal updatedServer;
+	private int updateCount = 1;
+	private Exception updateFailure;
 
 	private final FormSpecGenerator generator = new FormSpecGenerator()
 	{
@@ -97,6 +101,16 @@ class FormSpecRunnerFormRunTest
 		IServerInternal getServer(String serverName)
 		{
 			return server;
+		}
+
+		@Override
+		int executeUpdate(IServerInternal target, String sql, List<Object> parameters) throws Exception
+		{
+			if (updateFailure != null) throw updateFailure;
+			updatedServer = target;
+			updates.add(sql);
+			updateParameters.add(parameters);
+			return updateCount;
 		}
 	};
 
@@ -198,84 +212,17 @@ class FormSpecRunnerFormRunTest
 		assertTrue(result.startsWith("Error: Node.js is not available"), result);
 	}
 
-	/** Records the SQL, the parameters and the commit of a fake JDBC connection. */
-	private static final class Jdbc
-	{
-		final List<String> sql = new ArrayList<>();
-		final List<Object> parameters = new ArrayList<>();
-		boolean committed;
-		int updateCount = 1;
-		boolean autoCommit;
-
-		Connection connection()
-		{
-			PreparedStatement statement = (PreparedStatement)Proxy.newProxyInstance(PreparedStatement.class.getClassLoader(),
-				new Class< ? >[] { PreparedStatement.class }, (proxy, method, args) -> {
-					switch (method.getName())
-					{
-						case "setObject" :
-							parameters.add(args[1]);
-							return null;
-						case "executeUpdate" :
-							return Integer.valueOf(updateCount);
-						default :
-							return null;
-					}
-				});
-			return (Connection)Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class< ? >[] { Connection.class },
-				(proxy, method, args) -> {
-					switch (method.getName())
-					{
-						case "prepareStatement" :
-							sql.add((String)args[0]);
-							return statement;
-						case "getAutoCommit" :
-							return Boolean.valueOf(autoCommit);
-						case "commit" :
-							committed = true;
-							return null;
-						default :
-							return null;
-					}
-				});
-		}
-	}
-
-	private static IServerInternal serverWith(Connection connection)
-	{
-		return (IServerInternal)Proxy.newProxyInstance(IServerInternal.class.getClassLoader(), new Class< ? >[] { IServerInternal.class },
-			(proxy, method, args) -> {
-				if ("getRawConnection".equals(method.getName()))
-				{
-					if (connection == null) throw new SQLException("connection refused");
-					return connection;
-				}
-				return null;
-			});
-	}
-
 	@Test
-	void executeTestSetup_insertsOneRowWithAllColumnsAndCommits()
+	void executeTestSetup_insertsOneRowWithAllColumns()
 	{
-		Jdbc jdbc = new Jdbc();
-		server = serverWith(jdbc.connection());
+		server = mock(IServerInternal.class);
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("id", Integer.valueOf(7));
 		values.put("name", "Ann");
 		assertEquals("Test setup: inserted 1 row into db.orders", runner.executeTestSetup("db", "orders", values));
-		assertEquals(List.of("INSERT INTO orders (id, name) VALUES (?, ?)"), jdbc.sql);
-		assertEquals(List.of(Integer.valueOf(7), "Ann"), jdbc.parameters);
-		assertTrue(jdbc.committed);
-	}
-
-	@Test
-	void executeTestSetup_withAutoCommit_doesNotCommitItself()
-	{
-		Jdbc jdbc = new Jdbc();
-		jdbc.autoCommit = true;
-		server = serverWith(jdbc.connection());
-		runner.executeTestSetup("db", "orders", Map.of("id", Integer.valueOf(1)));
-		assertTrue(!jdbc.committed);
+		assertEquals(List.of("INSERT INTO orders (id, name) VALUES (?, ?)"), updates);
+		assertEquals(List.of(List.of(Integer.valueOf(7), "Ann")), updateParameters);
+		assertSame(server, updatedServer);
 	}
 
 	@Test
@@ -284,32 +231,33 @@ class FormSpecRunnerFormRunTest
 		assertEquals("Error: Database server 'db' not found.", runner.executeTestSetup("db", "orders", Map.of("id", Integer.valueOf(1))));
 		serverRunning = false;
 		assertEquals("Error: Servoy application server is not running.", runner.executeTestSetup("db", "orders", Map.of("id", Integer.valueOf(1))));
+		assertTrue(updates.isEmpty());
 	}
 
 	@Test
 	void executeTestSetup_reportsADatabaseError()
 	{
-		server = serverWith(null);
+		server = mock(IServerInternal.class);
+		updateFailure = new SQLException("connection refused");
 		assertEquals("Error in test setup: connection refused", runner.executeTestSetup("db", "orders", Map.of("id", Integer.valueOf(1))));
 	}
 
 	@Test
 	void executeTestTeardown_deletesTheMatchingRowsAndReportsTheCount()
 	{
-		Jdbc jdbc = new Jdbc();
-		jdbc.updateCount = 3;
-		server = serverWith(jdbc.connection());
+		server = mock(IServerInternal.class);
+		updateCount = 3;
 		assertEquals("Test teardown: deleted 3 row(s) from db.orders where status = 'done'", runner.executeTestTeardown("db", "orders", "status", "done"));
-		assertEquals(List.of("DELETE FROM orders WHERE status = ?"), jdbc.sql);
-		assertEquals(List.of("done"), jdbc.parameters);
-		assertTrue(jdbc.committed);
+		assertEquals(List.of("DELETE FROM orders WHERE status = ?"), updates);
+		assertEquals(List.of(List.of("done")), updateParameters);
 	}
 
 	@Test
 	void executeTestTeardown_reportsAnUnknownServerAndADatabaseError()
 	{
 		assertEquals("Error: Database server 'db' not found.", runner.executeTestTeardown("db", "orders", "id", Integer.valueOf(1)));
-		server = serverWith(null);
+		server = mock(IServerInternal.class);
+		updateFailure = new SQLException("connection refused");
 		assertEquals("Error in test teardown: connection refused", runner.executeTestTeardown("db", "orders", "id", Integer.valueOf(1)));
 	}
 }

@@ -3,9 +3,10 @@ package com.servoy.eclipse.cypress.services;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -58,8 +59,8 @@ class CypressTestDiscoveryServiceE2ETest
 
 	private static ServoyProject projectNamed(String name)
 	{
-		IProject project = (IProject)Proxy.newProxyInstance(IProject.class.getClassLoader(), new Class< ? >[] { IProject.class },
-			(proxy, method, args) -> "getName".equals(method.getName()) ? name : null);
+		IProject project = mock(IProject.class);
+		doReturn(name).when(project).getName();
 		return new ServoyProject()
 		{
 			@Override

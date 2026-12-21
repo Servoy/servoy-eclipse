@@ -2,8 +2,9 @@ package com.servoy.eclipse.cypress.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -49,8 +50,9 @@ class RunCypressFormTestHandlerFormNameTest
 
 	private static IEditorPart editorWith(IEditorInput input)
 	{
-		return (IEditorPart)Proxy.newProxyInstance(IEditorPart.class.getClassLoader(), new Class< ? >[] { IEditorPart.class },
-			(proxy, method, args) -> "getEditorInput".equals(method.getName()) ? input : null);
+		IEditorPart editor = mock(IEditorPart.class);
+		doReturn(input).when(editor).getEditorInput();
+		return editor;
 	}
 
 	private static ExecutionEvent eventWithEditor(IEditorPart editor)
@@ -91,8 +93,8 @@ class RunCypressFormTestHandlerFormNameTest
 	void activeEditor_returnsNullForAnInputThatIsNoPersistInput()
 	{
 		RunCypressFormTestHandler handler = new RunCypressFormTestHandler(new FakeDiscovery(Set.of("orders"), Set.of()));
-		IEditorInput other = (IEditorInput)Proxy.newProxyInstance(IEditorInput.class.getClassLoader(), new Class< ? >[] { IEditorInput.class },
-			(proxy, method, args) -> "getName".equals(method.getName()) ? "orders" : null);
+		IEditorInput other = mock(IEditorInput.class);
+		doReturn("orders").when(other).getName();
 		assertNull(handler.getFormNameFromActiveEditor(eventWithEditor(editorWith(other))));
 	}
 

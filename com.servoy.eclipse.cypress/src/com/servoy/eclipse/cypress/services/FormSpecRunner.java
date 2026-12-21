@@ -603,6 +603,30 @@ public class FormSpecRunner
 		return (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, false);
 	}
 
+	/**
+	 * Seam for tests: runs one SQL update with the given parameters on a raw connection of the server, and commits it when the connection does not
+	 * auto-commit.
+	 *
+	 * @return the number of updated rows
+	 */
+	int executeUpdate(IServerInternal server, String sql, List<Object> parameters) throws Exception
+	{
+		try (Connection conn = server.getRawConnection())
+		{
+			int count;
+			try (PreparedStatement ps = conn.prepareStatement(sql))
+			{
+				for (int i = 0; i < parameters.size(); i++)
+				{
+					ps.setObject(i + 1, parameters.get(i));
+				}
+				count = ps.executeUpdate();
+			}
+			if (!conn.getAutoCommit()) conn.commit();
+			return count;
+		}
+	}
+
 	/** Seam for tests: the port of the running Servoy web server. */
 	int getWebServerPort()
 	{
@@ -887,18 +911,7 @@ public class FormSpecRunner
 
 			String sql = "INSERT INTO " + tableName + " (" + cols + ") VALUES (" + placeholders + ")";
 
-			try (Connection conn = server.getRawConnection())
-			{
-				try (PreparedStatement ps = conn.prepareStatement(sql))
-				{
-					for (int i = 0; i < values.size(); i++)
-					{
-						ps.setObject(i + 1, values.get(i));
-					}
-					ps.executeUpdate();
-				}
-				if (!conn.getAutoCommit()) conn.commit();
-			}
+			executeUpdate(server, sql, values);
 
 			return "Test setup: inserted 1 row into " + serverName + "." + tableName;
 		}
@@ -922,17 +935,7 @@ public class FormSpecRunner
 			if (server == null) return "Error: Database server '" + serverName + "' not found.";
 
 			String sql = "DELETE FROM " + tableName + " WHERE " + whereColumn + " = ?";
-			int deleted = 0;
-
-			try (Connection conn = server.getRawConnection())
-			{
-				try (PreparedStatement ps = conn.prepareStatement(sql))
-				{
-					ps.setObject(1, whereValue);
-					deleted = ps.executeUpdate();
-				}
-				if (!conn.getAutoCommit()) conn.commit();
-			}
+			int deleted = executeUpdate(server, sql, List.of(whereValue));
 
 			return "Test teardown: deleted " + deleted + " row(s) from " + serverName + "." + tableName + " where " + whereColumn + " = '" + whereValue + "'";
 		}

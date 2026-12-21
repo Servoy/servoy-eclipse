@@ -117,9 +117,29 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		autoCreateInMemoryTestTables();
 	}
 
-	private void installDriverAwareServiceClassLoader() {
+	/** Seam for tests: the running Servoy application server, or null. */
+	IApplicationServerSingleton getApplicationServer() {
+		return ApplicationServerRegistry.get();
+	}
+
+	/** Seam for tests: the registered starter of the embedded web server, or null. */
+	IWebServerStarter getWebServerStarter() {
+		return ApplicationServerRegistry.getService(IWebServerStarter.class);
+	}
+
+	/** Seam for tests: the DataModelManager of the active resources project, or null. */
+	DataModelManager getDataModelManager() {
+		return ServoyModelFinder.getServoyModel().getDataModelManager();
+	}
+
+	/** Seam for tests: the executor that runs the form tests and reports to this runner's output. */
+	HeadlessFormTestExecutor createExecutor(CypressFormTestArgumentChest configuration) {
+		return new HeadlessFormTestExecutor(configuration, this::output, this::outputExtra);
+	}
+
+	void installDriverAwareServiceClassLoader() {
 		try {
-			IApplicationServerSingleton as = ApplicationServerRegistry.get();
+			IApplicationServerSingleton as = getApplicationServer();
 			if (as == null) {
 				outputError("Cannot install driver-aware classloader: application server not started.");
 				return;
@@ -169,8 +189,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 			int port = waitForWebServer();
 			output("Application server ready on port " + port);
 
-			HeadlessFormTestExecutor executor = new HeadlessFormTestExecutor(configuration, this::output,
-					this::outputExtra);
+			HeadlessFormTestExecutor executor = createExecutor(configuration);
 			List<FormTestResult> results = executor.execute();
 
 			// always write a report, even for an empty run, so the CI JUnit publisher finds
@@ -238,10 +257,10 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * {@code DataModelManager} write-back bookkeeping, which is irrelevant for a throwaway
 	 * in-memory table.
 	 */
-	private void autoCreateInMemoryTestTables() {
+	void autoCreateInMemoryTestTables() {
 		try {
-			IServerManagerInternal serverManager = ApplicationServerRegistry.get().getServerManager();
-			DataModelManager dataModelManager = ServoyModelFinder.getServoyModel().getDataModelManager();
+			IServerManagerInternal serverManager = getApplicationServer().getServerManager();
+			DataModelManager dataModelManager = getDataModelManager();
 			if (dataModelManager == null) {
 				outputExtra("No active resources project's DataModelManager available; skipping in-memory test table auto-create.");
 				return;
@@ -394,9 +413,9 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * argument is passed, the server's own {@code servoy.properties} license (if
 	 * any) applies and this is a no-op.
 	 */
-	private void activateLicenses(CypressFormTestArgumentChest configuration) {
+	void activateLicenses(CypressFormTestArgumentChest configuration) {
 		for (License license : configuration.getLicenses()) {
-			boolean ok = ApplicationServerRegistry.get().checkClientLicense(license.getCompanyKey(), license.getCode(),
+			boolean ok = getApplicationServer().checkClientLicense(license.getCompanyKey(), license.getCode(),
 					license.getNumberOfLicenses());
 			if (ok) {
 				output("Activated client license for '" + license.getCompanyKey() + "'.");
@@ -413,7 +432,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		return code.substring(0, 4) + "-****-****-****";
 	}
 
-	private void enableTestingMode() {
+	void enableTestingMode() {
 		// enables data-cy selectors in the NG client, matching the IDE testForm flow
 		Settings.getInstance().setProperty("servoy.ngclient.testingMode", "true");
 
@@ -423,9 +442,9 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		// fails, the StandardContext is marked as broken, and WebSocket upgrades are
 		// rejected â€” preventing the NG client from connecting.
 		try {
-			java.lang.reflect.Method m = ApplicationServerRegistry.get().getClass().getMethod("setDeveloperStartup",
+			java.lang.reflect.Method m = getApplicationServer().getClass().getMethod("setDeveloperStartup",
 					boolean.class);
-			m.invoke(ApplicationServerRegistry.get(), true);
+			m.invoke(getApplicationServer(), true);
 		} catch (Exception e) {
 			ServoyLog.logError("Failed to set developer startup mode.", e);
 		}
@@ -456,7 +475,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * In the full IDE this is done by {@code com.servoy.eclipse.core} during
 	 * startup; the headless runner must replicate it explicitly.
 	 */
-	private void activateNgClientSolution(CypressFormTestArgumentChest configuration) {
+	void activateNgClientSolution(CypressFormTestArgumentChest configuration) {
 		try {
 			com.servoy.eclipse.ngclient.ui.Activator ngActivator = com.servoy.eclipse.ngclient.ui.Activator
 					.getInstance();
@@ -489,8 +508,8 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * headless environment. The Tomcat activator tolerates individual provider
 	 * failures so the web server still starts successfully.
 	 */
-	private void startWebServer() {
-		IWebServerStarter webStarter = ApplicationServerRegistry.getService(IWebServerStarter.class);
+	void startWebServer() {
+		IWebServerStarter webStarter = getWebServerStarter();
 		if (webStarter == null) {
 			outputError("No IWebServerStarter registered - cannot start the embedded web server.");
 			return;
@@ -510,14 +529,14 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * @return the resolved web server port
 	 * @throws InterruptedException if interrupted while waiting
 	 */
-	private int waitForWebServer() throws InterruptedException {
+	int waitForWebServer() throws InterruptedException {
 		outputExtra("Waiting for embedded web server...");
 		long deadline = System.currentTimeMillis() + SERVER_TIMEOUT_MS;
 
-		int port = ApplicationServerRegistry.get().getWebServerPort();
+		int port = getApplicationServer().getWebServerPort();
 		while (port <= 0 && System.currentTimeMillis() < deadline) {
 			Thread.sleep(SERVER_POLL_INTERVAL_MS);
-			port = ApplicationServerRegistry.get().getWebServerPort();
+			port = getApplicationServer().getWebServerPort();
 		}
 		if (port <= 0) {
 			throw new IllegalStateException(
