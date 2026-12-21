@@ -100,11 +100,22 @@ public class JSDocGenerator
 			return;
 		}
 
+		// Read original file content, merge the generated docs into it and write it back.
+		writeMergedContent(generateMergedContent(readOriginalContent()));
+	}
+
+	/**
+	 * Seam for tests: the doc file content with the docs generated from the spec merged into it. runGenerator() only runs when
+	 * ALLOW_EXECUTION is set, so the generation is tested through this method.
+	 *
+	 * @param originalContent the current content of the _doc.js file
+	 * @return the content to write back to the _doc.js file
+	 */
+	String generateMergedContent(String originalContent)
+	{
 		packageDeprecationString = spec.optString("deprecated", null);
 		packageReplacementString = spec.optString("replacement", null);
 
-		// Read original file content.
-		String originalContent = readOriginalContent();
 		String propertiesDocs = null;
 		String handlersDocs = null;
 		String typesDocs = null;
@@ -150,8 +161,7 @@ public class JSDocGenerator
 			mergedContent = "/**\n * DEPRECATED: " + packageDeprecationString + "\n */\n" + mergedContent;
 		}
 
-		// Write the merged content to a new file.
-		writeMergedContent(mergedContent);
+		return mergedContent;
 	}
 
 	private String readOriginalContent()
