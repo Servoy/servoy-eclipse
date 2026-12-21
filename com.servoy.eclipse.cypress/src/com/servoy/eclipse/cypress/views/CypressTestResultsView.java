@@ -63,16 +63,16 @@ import com.servoy.eclipse.cypress.services.FormSpecGenerator;
 public class CypressTestResultsView extends ViewPart implements PropertyChangeListener {
 	public static final String VIEW_ID = "com.servoy.eclipse.cypress.views.cypressTestResults";
 
-	private TableViewer tableViewer;
+	TableViewer tableViewer;
 	private Canvas progressCanvas;
 	private int progressMax = 1;
 	private int progressSelection = 0;
-	private Color progressColor;
-	private Label countersLabel;
-	private StyledText detailText;
+	Color progressColor;
+	Label countersLabel;
+	StyledText detailText;
 	private Action filterFailuresAction;
 	private boolean filterFailuresOnly;
-	private CypressTestSessionManager sessionManager;
+	private final CypressTestSessionManager sessionManager;
 	private Action rerunAction;
 	private Color passedBg;
 	private Color failedBg;
@@ -87,9 +87,17 @@ public class CypressTestResultsView extends ViewPart implements PropertyChangeLi
 	};
 
 
+	public CypressTestResultsView() {
+		this(CypressTestSessionManager.getInstance());
+	}
+
+	/** Seam for tests: the session manager is passed in. */
+	CypressTestResultsView(CypressTestSessionManager sessionManager) {
+		this.sessionManager = sessionManager;
+	}
+
 	@Override
 	public void createPartControl(Composite parent) {
-		sessionManager = CypressTestSessionManager.getInstance();
 		sessionManager.addPropertyChangeListener(this);
 
 		progressColor = parent.getDisplay().getSystemColor(SWT.COLOR_DARK_GREEN);
@@ -407,9 +415,19 @@ public class CypressTestResultsView extends ViewPart implements PropertyChangeLi
 	}
 
 
+	/** Seam for tests: the toolbar of the view. */
+	IToolBarManager getToolBarManager() {
+		return getViewSite().getActionBars().getToolBarManager();
+	}
+
+	/** Seam for tests: the shared workbench images. */
+	ISharedImages getSharedImages() {
+		return PlatformUI.getWorkbench().getSharedImages();
+	}
+
 	private void createToolbar() {
-		IToolBarManager toolbar = getViewSite().getActionBars().getToolBarManager();
-		ISharedImages sharedImages = PlatformUI.getWorkbench().getSharedImages();
+		IToolBarManager toolbar = getToolBarManager();
+		ISharedImages sharedImages = getSharedImages();
 
 		rerunAction = new Action("Re-run Last") {
 			@Override
@@ -605,7 +623,7 @@ public class CypressTestResultsView extends ViewPart implements PropertyChangeLi
 		}
 	}
 
-	private Path resolveTestFile(Path workspaceRoot, CypressTestResult result) {
+	Path resolveTestFile(Path workspaceRoot, CypressTestResult result) {
 		Path base = workspaceRoot.resolve("jenkins-custom").resolve("e2e-test-scripts").resolve("cypress");
 		if (result.testType() == TestType.FORM) {
 			Path formDir = base.resolve("cy-form");
