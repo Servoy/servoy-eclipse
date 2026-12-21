@@ -407,7 +407,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		}
 	}
 
-	private static String mask(String code) {
+	static String mask(String code) {
 		if (code == null || code.length() < 4)
 			return "****";
 		return code.substring(0, 4) + "-****-****-****";
@@ -542,7 +542,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 	 * @param port the web server port to probe
 	 * @return {@code true} if the server responded to an HTTP request
 	 */
-	private boolean isHttpServing(int port) {
+	boolean isHttpServing(int port) {
 		HttpURLConnection connection = null;
 		try {
 			URL url = URI.create("http://localhost:" + port + "/").toURL();
@@ -562,7 +562,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		}
 	}
 
-	private void writeReport(CypressFormTestArgumentChest configuration, List<FormTestResult> results) {
+	void writeReport(CypressFormTestArgumentChest configuration, List<FormTestResult> results) {
 		try {
 			Path outputDir = configuration.getOutputDir();
 			Files.createDirectories(outputDir);
@@ -573,7 +573,7 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		}
 	}
 
-	private void printSummary(List<FormTestResult> results) {
+	void printSummary(List<FormTestResult> results) {
 		long passed = results.stream().filter(FormTestResult::isPassed).count();
 		long failed = results.stream().filter(r -> !r.isPassed() && !r.isError()).count();
 		long errors = results.stream().filter(FormTestResult::isError).count();

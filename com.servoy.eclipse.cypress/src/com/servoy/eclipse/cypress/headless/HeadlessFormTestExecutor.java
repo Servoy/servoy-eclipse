@@ -27,12 +27,20 @@ public class HeadlessFormTestExecutor {
 
 	public HeadlessFormTestExecutor(CypressFormTestArgumentChest arguments, Consumer<String> output,
 			Consumer<String> verboseOutput) {
+		this(arguments, output, verboseOutput, new FormSpecGenerator(), new FormSpecRunner(),
+				new CypressTestDiscoveryService());
+	}
+
+	/** Seam for tests: the collaborators are passed in instead of created. */
+	HeadlessFormTestExecutor(CypressFormTestArgumentChest arguments, Consumer<String> output,
+			Consumer<String> verboseOutput, FormSpecGenerator specGenerator, FormSpecRunner specRunner,
+			CypressTestDiscoveryService discoveryService) {
 		this.arguments = arguments;
 		this.output = output;
 		this.verboseOutput = verboseOutput;
-		this.specGenerator = new FormSpecGenerator();
-		this.specRunner = new FormSpecRunner();
-		this.discoveryService = new CypressTestDiscoveryService();
+		this.specGenerator = specGenerator;
+		this.specRunner = specRunner;
+		this.discoveryService = discoveryService;
 	}
 
 	public List<FormTestResult> execute() {

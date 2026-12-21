@@ -140,7 +140,8 @@ public class FormSpecGenerator
 		}
 	}
 
-	private Path resolveFormSpecDir()
+	/** Seam for tests: the cy-form folder. */
+	Path resolveFormSpecDir()
 	{
 		Path workspaceRoot = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile()
 			.toPath();
@@ -148,7 +149,8 @@ public class FormSpecGenerator
 			.resolve("cy-form");
 	}
 
-	private Path resolveFormSetupDir()
+	/** Seam for tests: the cy-form-spec folder. */
+	Path resolveFormSetupDir()
 	{
 		Path workspaceRoot = org.eclipse.core.resources.ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile()
 			.toPath();

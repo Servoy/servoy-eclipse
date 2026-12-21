@@ -122,7 +122,7 @@ public class FormSpecRunner
 	{
 		try
 		{
-			Path workspaceRoot = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
+			Path workspaceRoot = getWorkspaceRoot();
 			Path cypressDir = workspaceRoot.resolve("jenkins-custom").resolve("e2e-test-scripts").resolve("cypress");
 			Path preservedRoot = cypressDir.resolve("preserved-artifacts");
 			// One-time cleanup of leftover artifacts from previous Developer sessions
@@ -370,7 +370,7 @@ public class FormSpecRunner
 				return "Error: Form name must not be null or empty.";
 			}
 
-			ServoyProject activeProject = ServoyModelFinder.getServoyModel().getActiveProject();
+			ServoyProject activeProject = getActiveProject();
 			if (activeProject == null)
 			{
 				return "Error: No active Servoy project.";
@@ -395,7 +395,7 @@ public class FormSpecRunner
 			// is reported as "no spec files were found"). Reuse the same project-local
 			// Cypress install + config that runE2ECypressTests uses, rather than the bundled
 			// .metadata Cypress whose root is elsewhere.
-			Path workspaceRoot = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
+			Path workspaceRoot = getWorkspaceRoot();
 			Path scriptsRoot = workspaceRoot.resolve("jenkins-custom").resolve("e2e-test-scripts");
 			Path configFile = Files.exists(scriptsRoot.resolve("cypress.config.ts"))
 				? scriptsRoot.resolve("cypress.config.ts")
@@ -405,7 +405,7 @@ public class FormSpecRunner
 			// silently drop the SVY_MEASURE markers from stdout. Rewrite in that case so the task is always present.
 			if (!Files.exists(configFile) || isConfigStale(configFile))
 			{
-				int port = ApplicationServerRegistry.get().getWebServerPort();
+				int port = getWebServerPort();
 				ensureCypressConfig(scriptsRoot, "http://localhost:" + port);
 				configFile = scriptsRoot.resolve("cypress.config.js");
 			}
@@ -568,6 +568,18 @@ public class FormSpecRunner
 		}
 	}
 
+	/** Seam for tests: the active Servoy project, or null. */
+	ServoyProject getActiveProject()
+	{
+		return ServoyModelFinder.getServoyModel().getActiveProject();
+	}
+
+	/** Seam for tests: the port of the running Servoy web server. */
+	int getWebServerPort()
+	{
+		return ApplicationServerRegistry.get().getWebServerPort();
+	}
+
 	public Path getCypressDir()
 	{
 		return getCypressDir(getWorkspaceRoot());
@@ -580,12 +592,13 @@ public class FormSpecRunner
 
 
 
-	private static Path getWorkspaceRoot()
+	/** Seam for tests: the workspace root folder. */
+	Path getWorkspaceRoot()
 	{
 		return ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
 	}
 
-	private static Path resolveCacheFolder()
+	Path resolveCacheFolder()
 	{
 		return CypressToolchain.resolveCacheFolder(getWorkspaceRoot(), System.getProperty(CypressToolchain.CACHE_FOLDER_PROPERTY),
 			System.getenv(CypressToolchain.CACHE_FOLDER_ENV));
@@ -595,7 +608,7 @@ public class FormSpecRunner
 	 * Resolves node/npm/pnpm exactly as the NG client build does (system properties / environment, otherwise the bundled ones).
 	 * Returns empty tools if node is not available.
 	 */
-	private NodeTools resolveNodeTools()
+	NodeTools resolveNodeTools()
 	{
 		Activator ngActivator = Activator.getInstance();
 		if (ngActivator == null)
@@ -912,12 +925,11 @@ public class FormSpecRunner
 	{
 		try
 		{
-			Path workspaceRoot = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
+			Path workspaceRoot = getWorkspaceRoot();
 			Path e2eBaseDir = workspaceRoot.resolve("jenkins-custom").resolve("e2e-test-scripts").resolve("cypress").resolve("e2e");
 
 			// resolve active solution name to look in solution-specific subdirectory first
-			com.servoy.eclipse.model.nature.ServoyProject servoyProject = com.servoy.eclipse.model.ServoyModelFinder
-				.getServoyModel().getActiveProject();
+			ServoyProject servoyProject = getActiveProject();
 			String solutionName = (servoyProject != null && servoyProject.getProject() != null)
 				? servoyProject.getProject().getName()
 				: null;
@@ -994,7 +1006,7 @@ public class FormSpecRunner
 			// (a pre-task or supportFile:false config would silently drop the SVY_MEASURE markers from stdout).
 			if (!Files.exists(configFile) || isConfigStale(configFile))
 			{
-				int port = ApplicationServerRegistry.get().getWebServerPort();
+				int port = getWebServerPort();
 				ensureCypressConfig(scriptsRoot, "http://localhost:" + port);
 				configFile = scriptsRoot.resolve("cypress.config.js");
 			}

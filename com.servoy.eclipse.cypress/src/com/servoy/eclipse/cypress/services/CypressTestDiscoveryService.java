@@ -125,8 +125,7 @@ public class CypressTestDiscoveryService {
 		if (e2eDir == null || !Files.isDirectory(e2eDir)) {
 			return Collections.emptyList();
 		}
-		com.servoy.eclipse.model.nature.ServoyProject servoyProject = com.servoy.eclipse.core.ServoyModelManager
-				.getServoyModelManager().getServoyModel().getActiveProject();
+		com.servoy.eclipse.model.nature.ServoyProject servoyProject = getActiveProject();
 		if (servoyProject == null || servoyProject.getProject() == null) {
 			return Collections.emptyList();
 		}
@@ -189,7 +188,8 @@ public class CypressTestDiscoveryService {
 		return false;
 	}
 
-	private Path resolveE2EDir() {
+	/** Seam for tests: the cypress/e2e folder of the e2e-test-scripts project, or null. */
+	Path resolveE2EDir() {
 		try {
 			Path workspaceRoot = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
 			return workspaceRoot.resolve("jenkins-custom").resolve("e2e-test-scripts").resolve("cypress")
@@ -197,6 +197,11 @@ public class CypressTestDiscoveryService {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	/** Seam for tests: the active Servoy project, or null. */
+	com.servoy.eclipse.model.nature.ServoyProject getActiveProject() {
+		return com.servoy.eclipse.core.ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 	}
 
 	public enum TestType {
