@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import java.io.IOException;
@@ -39,27 +40,35 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
 import com.servoy.eclipse.model.util.ServoyLog;
+import com.servoy.j2db.FlattenedSolution;
 
 /**
- * {@link JSUnitCoverageWriter#write} writes the coverage JSON file, and without
- * a flattened solution attributes named scopes and forms to the active
- * solution.
+ * {@link JSUnitCoverageWriter#write} writes the coverage JSON file from the hits per source. Scopes and forms whose
+ * declaring solution can not be resolved are attributed to the active solution; without a flattened solution no report
+ * is written (SVY-21638).
  */
 class JSUnitCoverageWriterWriteTest {
-	private static final Map<String, Map<String, Map<String, Map<Integer, Integer>>>> HITS = Map.of( //
-			"scopes", Map.of("utils", Map.of("f", Map.of(2, 1))), //
-			"forms", Map.of("f1", Map.of("onShow", Map.of(5, 2))));
+	private static final String SCOPE_SOURCE = "sol/scopes/utils/f";
+	private static final String FORM_SOURCE = "sol/forms/f1/onShow";
+	// type -> scope/form -> source -> function -> line -> hits
+	private static final Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> HITS = Map.of( //
+			"scopes", Map.of("utils", Map.of(SCOPE_SOURCE, Map.of("f", Map.of(2, 1)))), //
+			"forms", Map.of("f1", Map.of(FORM_SOURCE, Map.of("onShow", Map.of(5, 2)))));
+	// source -> function -> reachable lines
 	private static final Map<String, Map<String, Set<Integer>>> REACHABLE = Map.of( //
-			"utils.js", Map.of("f", Set.of(2, 3)), //
-			"forms/f1.js", Map.of("onShow", Set.of(5, 6, 7)));
+			SCOPE_SOURCE, Map.of("f", Set.of(2, 3)), //
+			FORM_SOURCE, Map.of("onShow", Set.of(5, 6, 7)));
 
 	@TempDir
 	Path dir;
 	private MockedStatic<ServoyLog> log;
+	/** a flattened solution that resolves nothing: no solution names, script methods, scopes or forms */
+	private FlattenedSolution unresolving;
 
 	@BeforeEach
 	void setUp() {
 		log = mockStatic(ServoyLog.class);
+		unresolving = mock(FlattenedSolution.class);
 	}
 
 	@AfterEach
@@ -75,34 +84,38 @@ class JSUnitCoverageWriterWriteTest {
 	void writesTheJsonOfTheCoverageToTheFile() throws IOException {
 		Path out = dir.resolve("jsunit-coverage.json");
 
-		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", null, out.toString());
+		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", unresolving, out.toString());
 
 		String written = Files.readString(out, StandardCharsets.UTF_8);
-		assertEquals(withoutTimestamp(JSUnitCoverageWriter.buildJson(HITS, REACHABLE, "sol", null)),
+		assertEquals(withoutTimestamp(JSUnitCoverageWriter.buildJson(HITS, REACHABLE, "sol", unresolving)),
 				withoutTimestamp(written));
 		assertTrue(written.contains("\"summary\": { \"coveredLines\": 2, \"uncoveredLines\": 3 }"), written);
 		log.verify(() -> ServoyLog.logInfo("JSUnit coverage written to: " + out));
 	}
 
 	@Test
-	void withoutFlattenedSolutionScopesAndFormsGoToTheActiveSolution() {
-		String json = JSUnitCoverageWriter.buildJson(HITS, REACHABLE, "sol", null);
+	void unresolvedScopesAndFormsGoToTheActiveSolution() {
+		String json = JSUnitCoverageWriter.buildJson(HITS, REACHABLE, "sol", unresolving);
 
 		assertTrue(json.contains("\"name\": \"utils\",\n      \"solution\": \"sol\""), json);
 		assertTrue(json.contains("\"name\": \"f1\",\n      \"solution\": \"sol\""), json);
 		log.verify(() -> ServoyLog.logWarning(
-				startsWith("JSUnit coverage: could not resolve declaring solution for scope 'utils'"), isNull()));
+				startsWith("JSUnit coverage: could not resolve declaring solution for function 'f' of scope 'utils'"),
+				isNull()));
 		log.verify(() -> ServoyLog.logWarning(
 				startsWith("JSUnit coverage: could not resolve declaring solution for form 'f1'"), isNull()));
 	}
 
 	@Test
-	void formsFoundUnderAnotherSourceNameAreMatchedBySuffix() {
-		Map<String, Map<String, Set<Integer>>> reachable = Map.of("C:/ws/sol/forms/f1.js",
-				Map.of("onShow", Set.of(5, 9)));
+	void reachableLinesOfAFunctionAreTakenFromItsOwnSource() {
+		// another source has a function with the same name: its lines must not be reported for this one
+		Map<String, Map<String, Set<Integer>>> reachable = Map.of( //
+				FORM_SOURCE, Map.of("onShow", Set.of(5, 9)), //
+				"other/forms/f1/onShow", Map.of("onShow", Set.of(5, 42)));
 
-		String json = JSUnitCoverageWriter.buildJson(Map.of("forms", Map.of("f1", Map.of("onShow", Map.of(5, 1)))),
-				reachable, "sol", null);
+		String json = JSUnitCoverageWriter.buildJson(
+				Map.of("forms", Map.of("f1", Map.of(FORM_SOURCE, Map.of("onShow", Map.of(5, 1))))), reachable, "sol",
+				unresolving);
 
 		assertTrue(json.contains("\"coveredLines\": [5],\n          \"uncoveredLines\": [9]"), json);
 	}
@@ -110,18 +123,28 @@ class JSUnitCoverageWriterWriteTest {
 	@Test
 	void nothingIsWrittenWithoutDataOrPath() {
 		Path out = dir.resolve("none.json");
-		JSUnitCoverageWriter.write(null, null, "sol", null, out.toString());
-		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", null, null);
-		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", null, "");
+		JSUnitCoverageWriter.write(null, null, "sol", unresolving, out.toString());
+		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", unresolving, null);
+		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", unresolving, "");
 
 		assertFalse(Files.exists(out));
 		log.verifyNoInteractions();
 	}
 
 	@Test
+	void nothingIsWrittenWithoutFlattenedSolution() {
+		Path out = dir.resolve("jsunit-coverage.json");
+
+		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", null, out.toString());
+
+		assertFalse(Files.exists(out));
+		log.verify(() -> ServoyLog.logWarning(startsWith("JSUnit coverage: no flattened solution available"), isNull()));
+	}
+
+	@Test
 	void writeFailureIsLogged() {
 		// a directory cannot be opened as a file
-		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", null, dir.toString());
+		JSUnitCoverageWriter.write(HITS, REACHABLE, "sol", unresolving, dir.toString());
 
 		log.verify(
 				() -> ServoyLog.logError(eq("Failed to write JSUnit coverage JSON to " + dir), any(IOException.class)));
