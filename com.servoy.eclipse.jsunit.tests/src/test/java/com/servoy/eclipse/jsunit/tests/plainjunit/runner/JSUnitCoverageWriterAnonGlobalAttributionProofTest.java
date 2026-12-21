@@ -53,8 +53,9 @@ import com.servoy.j2db.util.UUID;
 /**
  * Peer review proof for SVY-21638 (Mockito free): the coverage debugger names an unnamed function declared in the
  * globals of a module (<code>var cb = function(){}</code>) <code>(anon:&lt;line&gt;)</code>. FlattenedSolution.getScriptMethod
- * cannot resolve that name, so JSUnitCoverageWriter.buildJson attributes it to the active solution instead of the module
- * that declares it. Uses a real FlattenedSolution over real Solution persists (in-memory repository), no mocks.
+ * cannot resolve that name, so JSUnitCoverageWriter.buildJson takes the solution from the source the function was
+ * compiled from, and attributes it to the module that declares it. Uses a real FlattenedSolution over real Solution
+ * persists (in-memory repository), no mocks.
  */
 public class JSUnitCoverageWriterAnonGlobalAttributionProofTest
 {
@@ -187,20 +188,22 @@ public class JSUnitCoverageWriterAnonGlobalAttributionProofTest
 		// fixture check: the real flattened solution resolves the named global of the module
 		assertNotNull(flattened.getScriptMethod(ScriptVariable.GLOBAL_SCOPE, "foo"), "fixture: foo must resolve");
 
-		Map<Integer, Integer> fooHits = new HashMap<>();
-		fooHits.put(Integer.valueOf(2), Integer.valueOf(1));
-		Map<Integer, Integer> anonHits = new HashMap<>();
-		anonHits.put(Integer.valueOf(6), Integer.valueOf(1));
-		Map<String, Map<Integer, Integer>> globalFunctions = new LinkedHashMap<>();
-		globalFunctions.put("foo", fooHits);
-		globalFunctions.put("(anon:5)", anonHits);
-		Map<String, Map<String, Map<Integer, Integer>>> scopes = new LinkedHashMap<>();
-		scopes.put(ScriptVariable.GLOBAL_SCOPE, globalFunctions);
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new LinkedHashMap<>();
-		lineNumbers.put("scopes", scopes);
-		// the debugger records the reachable lines per source: the globals.js of the module declares both functions
+		// the hits per source: ScriptEngine.compileFunction names the source of the method foo
+		// "<solution>/scopes/<scope>/<method>", the source of the unnamed function is the globals.js of the module
+		String fooSource = MODULE + "/scopes/globals/foo";
+		String anonSource = "/ws/" + MODULE + "/globals.js";
+		Map<String, Map<Integer, Integer>> fooFunctions = new LinkedHashMap<>();
+		fooFunctions.put("foo", new HashMap<>(Map.of(Integer.valueOf(2), Integer.valueOf(1))));
+		Map<String, Map<Integer, Integer>> anonFunctions = new LinkedHashMap<>();
+		anonFunctions.put("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(6), Integer.valueOf(1))));
+		Map<String, Map<String, Map<Integer, Integer>>> sources = new LinkedHashMap<>();
+		sources.put(fooSource, fooFunctions);
+		sources.put(anonSource, anonFunctions);
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = bySource(sources);
+		// the debugger records the reachable lines per source: the globals.js of the module declares the unnamed function
 		Map<String, Map<String, Set<Integer>>> reachable = new HashMap<>();
-		reachable.put("/ws/" + MODULE + "/globals.js", Map.of("foo", Set.of(Integer.valueOf(2)), "(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(6))));
+		reachable.put(fooSource, Map.of("foo", Set.of(Integer.valueOf(2))));
+		reachable.put(anonSource, Map.of("(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(6))));
 
 		String json = JSUnitCoverageWriter.buildJson(lineNumbers, reachable, ACTIVE, flattened);
 		Map<String, List<String>> bySolution = globalsBySolution(json);
@@ -215,7 +218,7 @@ public class JSUnitCoverageWriterAnonGlobalAttributionProofTest
 	}
 
 	@Test
-	@DisplayName("an (anon:N) global with no recorded source stays attributed to the active solution")
+	@DisplayName("an (anon:N) global whose source does not tell the solution stays attributed to the active solution")
 	public void anonymousGlobalWithoutSourceStaysWithTheActiveSolution() throws Exception
 	{
 		Solution active = newSolution(ACTIVE);
@@ -227,22 +230,20 @@ public class JSUnitCoverageWriterAnonGlobalAttributionProofTest
 				setSolutionAndModules(ACTIVE, new Solution[] { active, module });
 			}
 		};
-		Map<String, Map<Integer, Integer>> globalFunctions = new LinkedHashMap<>();
-		globalFunctions.put("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(6), Integer.valueOf(1))));
-		Map<String, Map<String, Map<Integer, Integer>>> scopes = new LinkedHashMap<>();
-		scopes.put(ScriptVariable.GLOBAL_SCOPE, globalFunctions);
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new LinkedHashMap<>();
-		lineNumbers.put("scopes", scopes);
+		// a source whose name does not tell the solution (and is no variable of the flattened solution)
+		Map<String, Map<Integer, Integer>> functions = new LinkedHashMap<>();
+		functions.put("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(6), Integer.valueOf(1))));
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = bySource(Map.of("unknownSource", functions));
 
-		// no source was recorded (empty reachable lines): same result as before the fix
+		// no solution can be derived from the source: same result as before the fix
 		Map<String, List<String>> bySolution = globalsBySolution(
 			JSUnitCoverageWriter.buildJson(lineNumbers, new HashMap<>(), ACTIVE, flattened));
 		assertEquals(List.of("(anon:5)"), bySolution.get(ACTIVE), bySolution.toString());
 	}
 
 	@Test
-	@DisplayName("without the hits per source, the same (anon:N) name in the globals.js of two solutions is ambiguous and stays with the active solution")
-	public void sameAnonymousNameInTwoSolutionsIsNotAttributedToOneOfThem() throws Exception
+	@DisplayName("the same (anon:N) name in the globals.js of two solutions is reported per solution, not merged")
+	public void sameAnonymousNameInTwoSolutionsIsReportedPerSolution() throws Exception
 	{
 		Solution active = newSolution(ACTIVE);
 		Solution module = newSolution(MODULE);
@@ -253,20 +254,34 @@ public class JSUnitCoverageWriterAnonGlobalAttributionProofTest
 				setSolutionAndModules(ACTIVE, new Solution[] { active, module });
 			}
 		};
-		Map<String, Map<Integer, Integer>> globalFunctions = new LinkedHashMap<>();
-		globalFunctions.put("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(6), Integer.valueOf(1))));
-		Map<String, Map<String, Map<Integer, Integer>>> scopes = new LinkedHashMap<>();
-		scopes.put(ScriptVariable.GLOBAL_SCOPE, globalFunctions);
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new LinkedHashMap<>();
-		lineNumbers.put("scopes", scopes);
-		// both globals.js declare a function that starts on line 5: without the hits per source (only the old
-		// buildJson signature) they are recorded under one name and can not be split, so they are not attributed to one
-		// of them by guessing; the JSUnit run passes the hits per source, see JSUnitCoverageSourceAttributionTest
+		// both globals.js declare a function that starts on line 5: the hits are recorded per source, so they stay apart
+		String activeSource = "/ws/" + ACTIVE + "/globals.js";
+		String moduleSource = "/ws/" + MODULE + "/globals.js";
+		Map<String, Map<String, Map<Integer, Integer>>> sources = new LinkedHashMap<>();
+		sources.put(activeSource, new LinkedHashMap<>(Map.of("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(6), Integer.valueOf(1))))));
+		sources.put(moduleSource, new LinkedHashMap<>(Map.of("(anon:5)", new HashMap<>(Map.of(Integer.valueOf(7), Integer.valueOf(1))))));
 		Map<String, Map<String, Set<Integer>>> reachable = new HashMap<>();
-		reachable.put("/ws/" + ACTIVE + "/globals.js", Map.of("(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(6))));
-		reachable.put("/ws/" + MODULE + "/globals.js", Map.of("(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(6))));
+		reachable.put(activeSource, Map.of("(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(6))));
+		reachable.put(moduleSource, Map.of("(anon:5)", Set.of(Integer.valueOf(5), Integer.valueOf(7))));
 
-		Map<String, List<String>> bySolution = globalsBySolution(JSUnitCoverageWriter.buildJson(lineNumbers, reachable, ACTIVE, flattened));
-		assertEquals(List.of("(anon:5)"), bySolution.get(ACTIVE), bySolution.toString());
+		String json = JSUnitCoverageWriter.buildJson(bySource(sources), reachable, ACTIVE, flattened);
+		Map<String, List<String>> bySolution = globalsBySolution(json);
+		assertEquals(List.of("(anon:5)"), bySolution.get(ACTIVE), json);
+		assertEquals(List.of("(anon:5)"), bySolution.get(MODULE), json);
+		// each solution has the covered and uncovered lines of its own source
+		assertTrue(json.contains("\"coveredLines\": [6]"), json);
+		assertTrue(json.contains("\"coveredLines\": [7]"), json);
+		assertTrue(json.contains("\"uncoveredLines\": [5]"), json);
+	}
+
+	/** hits of the globals scope: scopes -> globals -> source name -> function -> line -> hits */
+	private static Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> bySource(
+		Map<String, Map<String, Map<Integer, Integer>>> sources)
+	{
+		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> scopes = new LinkedHashMap<>();
+		scopes.put(ScriptVariable.GLOBAL_SCOPE, new LinkedHashMap<>(sources));
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = new LinkedHashMap<>();
+		lineNumbers.put("scopes", scopes);
+		return lineNumbers;
 	}
 }

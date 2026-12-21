@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -81,39 +82,22 @@ public class JSUnitCoverageWriter
 		"suiteName", "anonymous", "Getting test tree");
 
 	/**
-	 * Writes coverage data to a JSON file at the given path.
+	 * Writes coverage data to a JSON file at the given path (SVY-21638). The hits are given per source, see
+	 * {@link JSUnitSuite#getLineNumbersBySource()}: a function is attributed to the solution whose source it was compiled
+	 * from, and its uncovered lines are taken from that same source.
 	 *
-	 * @param lineNumbers   hit-count map from {@link JSUnitSuite#getLineNumbers()} â may be null
-	 * @param reachableLines reachable-line map from {@link JSUnitSuite#getReachableLines()} â may be null
+	 * @param lineNumbersBySource hit-count map from {@link JSUnitSuite#getLineNumbersBySource()}, may be null
+	 * @param reachableLines reachable-line map from {@link JSUnitSuite#getReachableLines()}, may be null
 	 * @param solutionName  name of the active/main solution under test (used as the top-level metadata in the JSON, and
 	 *                      as the fallback <code>solution</code> value for any scope/form whose declaring solution cannot
 	 *                      be resolved)
 	 * @param flattenedSolution the active {@link FlattenedSolution}, used to resolve the declaring solution of every
-	 *                      scope and form (set on each entry's new <code>solution</code> field) and to split the merged
-	 *                      <code>globals</code> bucket into one entry per declaring solution. May be <code>null</code>:
-	 *                      when <code>null</code> no per-solution resolution is done, every entry is attributed to
-	 *                      <code>solutionName</code> and the global functions are kept in a single <code>"globals"</code>
-	 *                      entry (a warning is logged).
+	 *                      scope and form (set on each entry's <code>solution</code> field) and to split the merged
+	 *                      <code>globals</code> bucket into one entry per declaring solution. Required: without it no
+	 *                      report is written (a warning is logged), as the functions can not be attributed to a solution.
 	 * @param outputPath    absolute path for the output .json file
 	 */
 	public static void write(
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers,
-		Map<String, Map<String, Set<Integer>>> reachableLines,
-		String solutionName,
-		FlattenedSolution flattenedSolution,
-		String outputPath)
-	{
-		write(lineNumbers, null, reachableLines, solutionName, flattenedSolution, outputPath);
-	}
-
-	/**
-	 * Like {@link #write(Map, Map, String, FlattenedSolution, String)}, with the hits per source from
-	 * {@link JSUnitSuite#getLineNumbersBySource()} (may be null). When they are given, every function is attributed to
-	 * the solution whose source it was compiled from and its uncovered lines are taken from that same source
-	 * (SVY-21638), see {@link #buildJson(Map, Map, Map, String, FlattenedSolution)}.
-	 */
-	public static void write(
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers,
 		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource,
 		Map<String, Map<String, Set<Integer>>> reachableLines,
 		String solutionName,
@@ -121,11 +105,17 @@ public class JSUnitCoverageWriter
 		String outputPath)
 	{
 		if (outputPath == null || outputPath.isEmpty()) return;
-		if (lineNumbers == null && lineNumbersBySource == null && reachableLines == null) return;
+		if (lineNumbersBySource == null && reachableLines == null) return;
+		if (flattenedSolution == null)
+		{
+			ServoyLog.logWarning("JSUnit coverage: no flattened solution available, the coverage can not be attributed to the declaring " +
+				"solutions: no report written to " + outputPath, null);
+			return;
+		}
 
 		try
 		{
-			String json = buildJson(lineNumbers, lineNumbersBySource, reachableLines, solutionName, flattenedSolution);
+			String json = buildJson(lineNumbersBySource, reachableLines, solutionName, flattenedSolution);
 			try (BufferedWriter writer = new BufferedWriter(
 				new OutputStreamWriter(new FileOutputStream(outputPath), StandardCharsets.UTF_8)))
 			{
@@ -139,35 +129,23 @@ public class JSUnitCoverageWriter
 		}
 	}
 
-	// package-visibility widened to public (from private) so the plainjunit test can drive the per-module global
-	// grouping through this entry point (with crafted lineNumbers maps + a mocked FlattenedSolution) without starting
-	// an OSGi runtime and without touching the private FunctionEntry/ScopeEntry holders - the test parses the JSON
-	// output and asserts on its structure (mirrors how SVY-21607's test exercises appendGlobalScopeCoverage). The
-	// method has no side effects beyond producing the JSON string, so widening it is behavior-neutral.
-	public static String buildJson(
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers,
-		Map<String, Map<String, Set<Integer>>> reachableLines,
-		String solutionName,
-		FlattenedSolution flattenedSolution)
-	{
-		return buildJson(lineNumbers, null, reachableLines, solutionName, flattenedSolution);
-	}
-
 	/**
-	 * Builds the coverage JSON. When <code>lineNumbersBySource</code> (see {@link JSUnitDebugger#getLineNumbersBySource()})
-	 * is given and not empty, it is used instead of <code>lineNumbers</code>: the functions of a scope are attributed to
-	 * the solution whose source they were compiled from (see {@link #resolveSourceSolution(String, String, FlattenedSolution)})
-	 * and their reachable lines are taken from that same source. So two functions with the same name in the globals of two
-	 * solutions (like "(anon:5)") stay apart, and the reachable lines of a function can not come from the file of another
-	 * solution (SVY-21638). Without it, the attribution falls back to the function and scope names, as before.
+	 * Builds the coverage JSON from the hits per source (see {@link JSUnitDebugger#getLineNumbersBySource()}). The functions
+	 * of a scope are attributed to the solution whose source they were compiled from (see
+	 * {@link #resolveSourceSolution(String, String, FlattenedSolution)}) and their reachable lines are taken from that same
+	 * source. So two functions with the same name in the globals of two solutions (like "(anon:5)") stay apart, and the
+	 * reachable lines of a function can not come from the file of another solution (SVY-21638). Public so the plain JUnit
+	 * tests can drive it without an OSGi runtime; it has no side effects beyond producing the JSON string.
+	 *
+	 * @param flattenedSolution the active flattened solution, not null
 	 */
 	public static String buildJson(
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers,
 		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource,
 		Map<String, Map<String, Set<Integer>>> reachableLines,
 		String solutionName,
 		FlattenedSolution flattenedSolution)
 	{
+		Objects.requireNonNull(flattenedSolution, "flattenedSolution");
 		StringBuilder sb = new StringBuilder();
 		sb.append("{\n");
 		sb.append("  \"solution\": ").append(jsonString(solutionName)).append(",\n");
@@ -177,80 +155,12 @@ public class JSUnitCoverageWriter
 		List<ScopeEntry> scopes = new ArrayList<>();
 		List<ScopeEntry> forms = new ArrayList<>();
 
-		// scope name -> declaring solution name, resolved once from the persist model (empty when no flattened solution)
+		// scope name -> declaring solution name, resolved once from the persist model
 		Map<String, String> scopeToSolution = buildScopeToSolutionMap(flattenedSolution);
 
-		if (lineNumbersBySource != null && !lineNumbersBySource.isEmpty() && flattenedSolution != null)
+		if (lineNumbersBySource != null)
 		{
 			collectBySource(lineNumbersBySource, reachableLines, solutionName, flattenedSolution, scopeToSolution, scopes, forms);
-		}
-		else if (lineNumbers != null)
-		{
-			for (Map.Entry<String, Map<String, Map<String, Map<Integer, Integer>>>> typeEntry : lineNumbers.entrySet())
-			{
-				String type = typeEntry.getKey(); // "scopes" or "forms"
-				for (Map.Entry<String, Map<String, Map<Integer, Integer>>> scopeEntry : typeEntry.getValue().entrySet())
-				{
-					String scopeName = scopeEntry.getKey();
-					if (EXCLUDED_SOURCES.contains(scopeName)) continue;
-					Map<String, Set<Integer>> reachableForSource = findReachableForScope(reachableLines, type, scopeName);
-
-					List<FunctionEntry> functions = new ArrayList<>();
-					for (Map.Entry<String, Map<Integer, Integer>> funcEntry : scopeEntry.getValue().entrySet())
-					{
-						String funcName = funcEntry.getKey();
-						if (EXCLUDED_SOURCES.contains(funcName)) continue;
-						Set<Integer> hitLines = funcEntry.getValue().keySet();
-
-						Set<Integer> reachableForFunc = reachableForSource != null ? reachableForSource.get(funcName) : null;
-						if (reachableForFunc == null) reachableForFunc = findReachableForFunction(reachableLines, type, scopeName, funcName);
-						List<Integer> coveredList = new ArrayList<>(hitLines);
-						Collections.sort(coveredList);
-
-						List<Integer> uncoveredList = new ArrayList<>();
-						if (reachableForFunc != null)
-						{
-							for (Integer line : reachableForFunc)
-							{
-								if (!hitLines.contains(line))
-								{
-									uncoveredList.add(line);
-								}
-							}
-							Collections.sort(uncoveredList);
-						}
-						functions.add(new FunctionEntry(funcName, coveredList, uncoveredList));
-					}
-					functions.sort((a, b) -> a.name.compareTo(b.name));
-
-					boolean isGlobals = "scopes".equals(type) && ScriptVariable.GLOBAL_SCOPE.equals(scopeName);
-					if (isGlobals && flattenedSolution != null)
-					{
-						// the runtime merges every solution's globals into one "globals" scope; split them back into
-						// one entry per declaring solution - each KEEPING name == "globals", with the resolved solution
-						// in the new "solution" field (parity with the SVY-21607 LCOV fix)
-						scopes.addAll(splitGlobalsBySolution(functions, flattenedSolution, solutionName, reachableLines));
-					}
-					else if (isGlobals)
-					{
-						// no flattened solution available: cannot attribute globals per solution, keep the single
-						// "globals" entry attributed to the active solution
-						ServoyLog.logWarning(
-							"JSUnit coverage: no flattened solution available, global functions are reported under a single " +
-								"'globals' entry attributed to the active solution '" + solutionName + "' instead of per declaring solution.",
-							null);
-						scopes.add(new ScopeEntry(scopeName, solutionName, functions));
-					}
-					else if ("forms".equals(type))
-					{
-						forms.add(new ScopeEntry(scopeName, resolveFormSolution(flattenedSolution, scopeName, solutionName), functions));
-					}
-					else
-					{
-						scopes.add(new ScopeEntry(scopeName, resolveScopeSolution(scopeToSolution, scopeName, solutionName), functions));
-					}
-				}
-			}
 		}
 
 		scopes.sort((a, b) -> a.name.compareTo(b.name));
@@ -417,60 +327,6 @@ public class JSUnitCoverageWriter
 	}
 
 	/**
-	 * Splits the single merged <code>"globals"</code> bucket's functions into one {@link ScopeEntry} per declaring
-	 * solution. Each global function is resolved to its declaring solution via
-	 * {@link FlattenedSolution#getScriptMethod(String, String)} and {@link ScriptMethod#getRootObject()}. Each resulting
-	 * entry keeps <code>name == "globals"</code> ({@link ScriptVariable#GLOBAL_SCOPE}) and carries the resolved solution
-	 * name in its {@link ScopeEntry#solution} field. Functions whose declaring solution cannot be resolved are
-	 * attributed to the active solution and a warning is logged, so no coverage is silently dropped.
-	 *
-	 * @param globalFunctions    the global scope's already-built, per-function-sorted function entries
-	 * @param flattenedSolution  the active flattened solution used to resolve each function's solution (not null)
-	 * @param activeSolutionName the active solution name, used as the fallback solution for unresolved functions
-	 * @return one scope entry per declaring solution, each named <code>"globals"</code>, in deterministic
-	 *         solution-name order
-	 */
-	private static List<ScopeEntry> splitGlobalsBySolution(
-		List<FunctionEntry> globalFunctions, FlattenedSolution flattenedSolution, String activeSolutionName,
-		Map<String, Map<String, Set<Integer>>> reachableLines)
-	{
-		Map<String, List<FunctionEntry>> solutionToFunctions = new TreeMap<>();
-		for (FunctionEntry fe : globalFunctions)
-		{
-			String declaringSolution = activeSolutionName;
-			ScriptMethod sm = flattenedSolution.getScriptMethod(ScriptVariable.GLOBAL_SCOPE, fe.name);
-			if (sm != null && sm.getRootObject() instanceof Solution declaring)
-			{
-				declaringSolution = declaring.getName();
-			}
-			else
-			{
-				// an unnamed function ("var cb = function(){}") has no ScriptMethod: use the source it was compiled from
-				String fromSource = sm == null && fe.name.startsWith("(anon:")
-					? resolveAnonGlobalSolution(fe.name, reachableLines, flattenedSolution) : null;
-				if (fromSource != null)
-				{
-					declaringSolution = fromSource;
-				}
-				else
-				{
-					ServoyLog.logWarning("JSUnit coverage: could not resolve declaring solution for global function '" + fe.name +
-						"', attributing it to the active solution '" + activeSolutionName + "'.", null);
-				}
-			}
-			solutionToFunctions.computeIfAbsent(declaringSolution, k -> new ArrayList<>()).add(fe);
-		}
-
-		List<ScopeEntry> result = new ArrayList<>(solutionToFunctions.size());
-		for (Map.Entry<String, List<FunctionEntry>> solutionEntry : solutionToFunctions.entrySet())
-		{
-			// name stays the real scope name "globals"; the declaring solution goes into the "solution" field
-			result.add(new ScopeEntry(ScriptVariable.GLOBAL_SCOPE, solutionEntry.getKey(), solutionEntry.getValue()));
-		}
-		return result;
-	}
-
-	/**
 	 * Builds a scope-name &rarr; declaring-solution-name map once per {@link #buildJson} call from
 	 * {@link FlattenedSolution#getScopes()} (each {@link Pair}'s left is the scope name, its right the declaring
 	 * {@link IRootObject}/{@link Solution}). Named scopes are 1:1 with a single declaring solution, so there is no
@@ -493,19 +349,6 @@ public class JSUnitCoverageWriter
 			}
 		}
 		return map;
-	}
-
-	/**
-	 * Resolves the declaring solution of a named (non-globals) scope from the pre-built scope&rarr;solution map. Falls
-	 * back to the active solution name and logs a warning when the scope has no mapping, so no coverage is dropped.
-	 */
-	private static String resolveScopeSolution(Map<String, String> scopeToSolution, String scopeName, String activeSolutionName)
-	{
-		String resolved = scopeToSolution.get(scopeName);
-		if (resolved != null) return resolved;
-		ServoyLog.logWarning("JSUnit coverage: could not resolve declaring solution for scope '" + scopeName +
-			"', attributing it to the active solution '" + activeSolutionName + "'.", null);
-		return activeSolutionName;
 	}
 
 	/**
@@ -555,101 +398,6 @@ public class JSUnitCoverageWriter
 			sb.append("\n");
 		}
 		sb.append("  ]");
-	}
-
-	/**
-	 * Finds the reachable lines map entry for a given scope name by trying multiple
-	 * source name patterns. Rhino source names may vary (e.g. "scopeName.js", "forms/formName.js",
-	 * full paths, or just the scope name).
-	 */
-	private static Map<String, Set<Integer>> findReachableForScope(
-		Map<String, Map<String, Set<Integer>>> reachableLines, String type, String scopeName)
-	{
-		if (reachableLines == null || reachableLines.isEmpty()) return null;
-
-		// try exact matches with common patterns
-		String[] candidates;
-		if ("forms".equals(type))
-		{
-			candidates = new String[] { "forms/" + scopeName + ".js", scopeName + ".js", "forms/" + scopeName, scopeName
-			};
-		}
-		else
-		{
-			candidates = new String[] { scopeName + ".js", "scopes/" + scopeName + ".js", scopeName
-			};
-		}
-
-		for (String candidate : candidates)
-		{
-			Map<String, Set<Integer>> result = reachableLines.get(candidate);
-			if (result != null) return result;
-		}
-
-		// fallback: search for any key that ends with scopeName or scopeName.js
-		for (Map.Entry<String, Map<String, Set<Integer>>> entry : reachableLines.entrySet())
-		{
-			String key = entry.getKey();
-			if (key.endsWith("/" + scopeName + ".js") || key.endsWith("\\" + scopeName + ".js") ||
-				key.equals(scopeName) || key.equals(scopeName + ".js"))
-			{
-				return entry.getValue();
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Finds the reachable lines of one function when Rhino compiled it as its own source, named
-	 * "&lt;solution&gt;/scopes/&lt;scope&gt;/&lt;function&gt;" or "&lt;solution&gt;/forms/&lt;form&gt;/&lt;function&gt;" (see
-	 * ScriptEngine.compileFunction). The lines of all nested functions of that source (callbacks, inner functions) are
-	 * merged in, as their hits are recorded under the enclosing function (SVY-21638).
-	 */
-	private static Set<Integer> findReachableForFunction(
-		Map<String, Map<String, Set<Integer>>> reachableLines, String type, String scopeName, String funcName)
-	{
-		if (reachableLines == null || funcName == null || funcName.isEmpty()) return null;
-		String suffix = '/' + ("forms".equals(type) ? "forms" : "scopes") + '/' + scopeName + '/' + funcName;
-		for (Map.Entry<String, Map<String, Set<Integer>>> entry : reachableLines.entrySet())
-		{
-			if (entry.getKey().endsWith(suffix) && entry.getValue() != null)
-			{
-				Set<Integer> merged = new TreeSet<>();
-				entry.getValue().values().forEach(merged::addAll);
-				return merged;
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Resolves the declaring solution of an unnamed global function (<code>(anon:N)</code>, see
-	 * {@link JSUnitDebugger#getCoverageFunctionName}) from the source it was compiled from: the source name of the
-	 * script is the file of the variable, <code>&lt;workspace&gt;/&lt;solution&gt;/globals.js</code>, and the same
-	 * function name is a key of the reachable lines of that source (SVY-21638).
-	 *
-	 * @return the solution whose globals.js declares the function, or null when no source was recorded for it or when
-	 *         it is ambiguous: the same name (so the same first line) in the globals.js of more than one solution
-	 */
-	private static String resolveAnonGlobalSolution(String functionName,
-		Map<String, Map<String, Set<Integer>>> reachableLines, FlattenedSolution flattenedSolution)
-	{
-		if (reachableLines == null || reachableLines.isEmpty()) return null;
-		Set<String> declaring = new TreeSet<>();
-		for (Map.Entry<String, Map<String, Set<Integer>>> source : reachableLines.entrySet())
-		{
-			if (source.getValue() == null || !source.getValue().containsKey(functionName)) continue;
-			String path = source.getKey().replace('\\', '/');
-			for (String solutionName : flattenedSolution.getSolutionNames())
-			{
-				if (path.equals(solutionName + "/globals.js") || path.endsWith('/' + solutionName + "/globals.js"))
-				{
-					declaring.add(solutionName);
-				}
-			}
-		}
-		return declaring.size() == 1 ? declaring.iterator().next() : null;
 	}
 
 	private static String jsonString(String s)

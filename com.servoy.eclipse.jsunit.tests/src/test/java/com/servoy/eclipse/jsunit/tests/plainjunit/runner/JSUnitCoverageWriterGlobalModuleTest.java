@@ -19,11 +19,14 @@ package com.servoy.eclipse.jsunit.tests.plainjunit.runner;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -423,7 +426,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		}
 	}
 
-	private static Report build(Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers,
+	private static Report build(Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers,
 			Map<String, Map<String, Set<Integer>>> reachableLines, String solutionName, FlattenedSolution fs) {
 		String json = JSUnitCoverageWriter.buildJson(lineNumbers, reachableLines, solutionName, fs);
 		return new JsonParser(json).parse();
@@ -459,12 +462,14 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 	}
 
 	/**
-	 * Builds a {@code type -> scopeName -> funcName -> line -> hits} hit map.
-	 * {@code funcHits} is a list of (funcName, int[]{line, hits, line, hits, ...})
-	 * pairs.
+	 * Builds a {@code type -> scopeName -> sourceName -> funcName -> line -> hits} hit map, as
+	 * {@code JSUnitDebugger.getLineNumbersBySource()} returns it. {@code funcHits} is a list of (funcName,
+	 * int[]{line, hits, line, hits, ...}) pairs. The functions are recorded under one source per scope, whose name does not
+	 * tell the solution (the declaring solution is resolved from the flattened solution, as for a source without a
+	 * solution in its name).
 	 */
 	@SafeVarargs
-	private static Map<String, Map<String, Map<String, Map<Integer, Integer>>>> hitMap(String type, String scope,
+	private static Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> hitMap(String type, String scope,
 			Object... funcHits) {
 		Map<String, Map<Integer, Integer>> funcMap = new LinkedHashMap<>();
 		for (int k = 0; k < funcHits.length; k += 2) {
@@ -475,9 +480,11 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 				lines.put(Integer.valueOf(lh[p]), Integer.valueOf(lh[p + 1]));
 			funcMap.put(fn, lines);
 		}
-		Map<String, Map<String, Map<Integer, Integer>>> scopeMap = new LinkedHashMap<>();
-		scopeMap.put(scope, funcMap);
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> out = new LinkedHashMap<>();
+		Map<String, Map<String, Map<Integer, Integer>>> sourceMap = new LinkedHashMap<>();
+		sourceMap.put("source:" + type + "/" + scope, funcMap);
+		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> scopeMap = new LinkedHashMap<>();
+		scopeMap.put(scope, sourceMap);
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> out = new LinkedHashMap<>();
 		out.put(type, scopeMap);
 		return out;
 	}
@@ -513,7 +520,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		lenient().doReturn(declaredIn(solA)).when(fs).getScriptMethod(GLOBALS, "test_fooReturnsStringFoo");
 		lenient().doReturn(declaredIn(moduleB)).when(fs).getScriptMethod(GLOBALS, "foo");
 
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = hitMap("scopes", GLOBALS,
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = hitMap("scopes", GLOBALS,
 				"test_fooReturnsStringFoo", new int[] { 9, 1, 10, 1, 11, 1 }, "foo", new int[] { 6, 1, 7, 1 });
 
 		Report r = build(lineNumbers, null, "A", fs);
@@ -550,7 +557,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		lenient().doReturn(declaredIn(moduleB)).when(fs).getScriptMethod(GLOBALS, "barB");
 		lenient().doReturn(declaredIn(moduleC)).when(fs).getScriptMethod(GLOBALS, "barC");
 
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = hitMap("scopes", GLOBALS, "barB",
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = hitMap("scopes", GLOBALS, "barB",
 				new int[] { 5, 1 }, "barC", new int[] { 8, 1 });
 
 		Report r = build(lineNumbers, null, "A", fs);
@@ -583,7 +590,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		// form "myForm" is declared in main solution A
 		lenient().doReturn(formDeclaredIn(solA)).when(fs).getForm("myForm");
 
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new TreeMap<>();
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = new TreeMap<>();
 		lineNumbers.putAll(hitMap("scopes", "utils", "u", new int[] { 1, 1, 2, 1 }));
 		lineNumbers.putAll(hitMap("forms", "myForm", "onShow", new int[] { 3, 1 }));
 
@@ -600,7 +607,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 
 	// ======================================================================
 	// AC4: unresolved entries fall back to the active solution; nothing dropped;
-	// null FlattenedSolution -> single globals entry at the active solution
+	// null FlattenedSolution -> no report (the functions can not be attributed)
 	// ======================================================================
 
 	@Test
@@ -611,7 +618,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		lenient().doReturn(declaredIn(moduleB)).when(fs).getScriptMethod(GLOBALS, "resolved");
 		lenient().doReturn(null).when(fs).getScriptMethod(GLOBALS, "orphan"); // cannot resolve
 
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = hitMap("scopes", GLOBALS, "resolved",
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = hitMap("scopes", GLOBALS, "resolved",
 				new int[] { 1, 1 }, "orphan", new int[] { 99, 1 });
 
 		Report r = build(lineNumbers, null, "ActiveSol", fs);
@@ -630,17 +637,21 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 	}
 
 	@Test
-	public void ac4_nullFlattenedSolution_singleGlobalsEntryAtActiveSolution() {
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = hitMap("scopes", GLOBALS, "foo",
+	public void ac4_nullFlattenedSolution_writesNoReport() throws Exception {
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = hitMap("scopes", GLOBALS, "foo",
 				new int[] { 1, 1 }, "bar", new int[] { 2, 1 });
+		Path dir = Files.createTempDirectory("jsunit-coverage-test");
+		Path out = dir.resolve("jsunit-coverage.json");
+		try {
+			// without the flattened solution the functions can not be attributed to their declaring solutions
+			JSUnitCoverageWriter.write(lineNumbers, null, "A", null, out.toString());
 
-		Report r = build(lineNumbers, null, "A", null);
-
-		List<Scope> globals = r.scopesNamed(GLOBALS);
-		assertEquals(1, globals.size(), "with no FlattenedSolution the globals stay in a single 'globals' entry");
-		assertEquals("A", globals.get(0).solution, "the single globals entry is attributed to the active solution");
-		assertEquals(nameSet("foo", "bar"), globals.get(0).functions.keySet(),
-				"both global functions are kept (none dropped) in the single 'globals' entry");
+			assertFalse(Files.exists(out), "no report may be written without a flattened solution");
+			assertThrows(NullPointerException.class, () -> JSUnitCoverageWriter.buildJson(lineNumbers, null, "A", null));
+		} finally {
+			Files.deleteIfExists(out);
+			Files.deleteIfExists(dir);
+		}
 	}
 
 	// ======================================================================
@@ -656,14 +667,14 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		lenient().doReturn(declaredIn(moduleB)).when(fs).getScriptMethod(GLOBALS, "b1");
 		lenient().doReturn(declaredIn(moduleC)).when(fs).getScriptMethod(GLOBALS, "c1");
 
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = hitMap("scopes", GLOBALS, "b1",
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = hitMap("scopes", GLOBALS, "b1",
 				new int[] { 1, 1, 2, 1 }, "c1", new int[] { 3, 1 });
 		Report split = build(lineNumbers, null, "A", fs);
 
-		// same data, no flattened solution -> single merged globals entry
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers2 = hitMap("scopes", GLOBALS, "b1",
+		// same data, nothing resolvable -> every global stays with the active solution in one merged globals entry
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers2 = hitMap("scopes", GLOBALS, "b1",
 				new int[] { 1, 1, 2, 1 }, "c1", new int[] { 3, 1 });
-		Report merged = build(lineNumbers2, null, "A", null);
+		Report merged = build(lineNumbers2, null, "A", mock(FlattenedSolution.class));
 
 		assertEquals(merged.summaryCovered, split.summaryCovered,
 				"summary covered total is unchanged by the per-solution split");
@@ -699,7 +710,7 @@ public class JSUnitCoverageWriterGlobalModuleTest {
 		lenient().doReturn(formDeclaredIn(solA)).when(fs).getForm("myForm");
 
 		// a global, a named scope and a form in one report
-		Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers = new TreeMap<>();
+		Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbers = new TreeMap<>();
 		lineNumbers.putAll(hitMap("scopes", GLOBALS, "glob", new int[] { 1, 1 }));
 		lineNumbers.get("scopes").put("named",
 				hitMap("scopes", "named", "nf", new int[] { 2, 1 }).get("scopes").get("named"));
