@@ -54,3 +54,32 @@ The author's 5 tests in `JSUnitDebuggerNestedFunctionCoverageTest`, and 6 of the
 - Fix finding 2 and enable the commented-out assertion in the proof test.
 - Make the jsunit coverage tests Mockito free, so they run on Java 25.
 - Tell consumers with coverage thresholds that the totals will move (finding 1).
+
+## Follow-up fix (2026-12-18)
+
+Commits on `release`: servoy-eclipse `9fd826c75a` (after the proof test `635ed7fde5`) and test `9d7abac`.
+
+**Root cause of findings 2 and 3:** the debugger recorded the hits per scope and function name only, so the source a function was compiled from (and with it its solution) was lost. `JSUnitDebugger` now also records the hits per source (`getLineNumbersBySource`). The solution of a source is taken from its name (`JSUnitCoverageWriter.resolveSourceSolution`): `<solution>/scopes/<scope>/<method>` for a method, the path of the `.js` file for a variable initializer, or the variable name for a solution that was not read from files (the solutions the test runner imports).
+
+- **Finding 1 (totals change):** intended, not changed. Measured: TestSol (100 tests) gives exactly the same coverage before and after; the totals only move where there are callbacks or object literal methods. Consumers with thresholds still need to be told.
+- **Finding 2 (module `(anon:N)` attributed to the active solution):** fixed. The proof test now asserts the module, without FIXME. Also fixed: two unnamed functions on the same line in the globals of two solutions are no longer merged.
+- **Finding 3 (`endsWith` lookup of reachable lines):** fixed. The reachable lines of a function are taken from its own source. The same problem existed in `findReachableForScope` for `globals` (first `*/globals.js` found); fixed the same way.
+- **Finding 4 (exception key):** fixed. An exception in a callback outside a running test is stored under the name of the function itself again.
+- **LCOV (`test/j2db_test/.../ServoyJSUnitTestRunner.java`):** same attribution rule, so the lines of a module's unnamed global go to `SF:<module>/globals.js`. Four tests of `ServoyJSUnitTestRunnerGlobalCoverageTest` failed since `5de09de` (FNF counts only declared script methods); their fixtures now declare named methods.
+
+**Answers to the questions**
+
+1. Callback lines are counted for the enclosing method; FN/FNDA are written only for real script methods. Whether the reporter agrees is still open.
+2. The LCOV is written by `test/j2db_test/.../ServoyJSUnitTestRunner.java`, from the same debugger data. `FNH` can no longer exceed `FNF`.
+3. The tests run on Java 21 (as Jenkins) and on Java 25: `com.servoy.eclipse.jsunit.tests` 20/20, `j2db_test` coverage package 35/35 on both. With Byte Buddy 1.18.17 in the target, the Mockito tests run on Java 25. The new tests are Mockito free.
+4. By the source the function was compiled from (see above).
+
+**Manual test plan, run on a release Developer (old code vs new code)**
+
+- 1 (map callback): the callback lines are now covered under the enclosing method.
+- 2 (object literal method): reported, both branches covered.
+- 3 (callback that never runs): its lines are reported as uncovered.
+- 4 and 6: `(anon:13)` of the active solution and of a module, on the same line, are reported under their own solution; no "could not resolve" warnings.
+- 5: TestSol identical before/after (500 covered / 0 uncovered, all 100 functions equal).
+- 7: checked by the LCOV unit tests (no exported-solution Jenkins run was done locally).
+- 8: no large solution with JSUnit tests is available locally. Stress test with 200,000 calls, each with a callback, under coverage: 162-175 ms before, 201-265 ms after (about +30%, around 0.2 µs per call), only during coverage runs.
