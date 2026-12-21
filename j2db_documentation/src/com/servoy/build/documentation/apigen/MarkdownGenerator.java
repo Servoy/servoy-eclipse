@@ -131,7 +131,7 @@ public class MarkdownGenerator
 	private static final String EXTENDS_CLASS_SECTION_IN_TEMPLATE = "extends";
 	private static final String RETURN_TYPES_SECTION_IN_TEMPLATE = "returnTypes";
 
-	private static URLClassLoader targetInstallClassLoader;
+	static URLClassLoader targetInstallClassLoader;
 
 	private static Configuration cfg;
 	private static Template template;
@@ -147,7 +147,7 @@ public class MarkdownGenerator
 	private static List<String> missingMdFiles = new ArrayList<>();
 	private static Map<String, String> referenceTypes = new HashMap<>();
 	private static Set<String> summaryPaths = new HashSet<>();
-	private static String summaryMdFilePath;
+	static String summaryMdFilePath;
 	private static Map<String, String> classNameMap = null;
 
 	private static final boolean TRACK_REFERENCES = false; //used to turn relative references to full urls toward docs.servoy.com
@@ -322,7 +322,10 @@ public class MarkdownGenerator
 		}
 	}
 
-	public static void main(String[] args) throws IOException, ClassNotFoundException, URISyntaxException, InstantiationException, IllegalAccessException
+	/**
+	 * Sets up the FreeMarker configuration with the templates of this package, and picks the Markdown or the AI template.
+	 */
+	static void initTemplates(boolean generateForAI) throws IOException
 	{
 		cfg = new Configuration(Configuration.VERSION_2_3_31);
 		cfg.setTemplateLoader(new ClassTemplateLoader(MarkdownGenerator.class, "template"));
@@ -333,6 +336,12 @@ public class MarkdownGenerator
 		cfg.setWrapUncheckedExceptions(true);
 		cfg.setFallbackOnNullLoopVariable(false);
 
+		if (generateForAI) template = cfg.getTemplate("ai_template.md");
+		else template = cfg.getTemplate("markdown_template.md");
+	}
+
+	public static void main(String[] args) throws IOException, ClassNotFoundException, URISyntaxException, InstantiationException, IllegalAccessException
+	{
 		fillStaticParents(returnTypesToParentName);
 
 
@@ -367,8 +376,7 @@ public class MarkdownGenerator
 
 		duplicateTracker.init(); // avoid init prior to analyze params; you may overwrite unintentionaly some usefull content for analyzing
 
-		if (generateForAI) template = cfg.getTemplate("ai_template.md");
-		else template = cfg.getTemplate("markdown_template.md");
+		initTemplates(generateForAI);
 
 		generateCoreAndPluginDocs(jsLib, servoyDoc, designDoc, pluginDir, generateForAI, new MarkdownDocFromXMLGenerator(generateForAI));
 	}
@@ -1115,10 +1123,10 @@ public class MarkdownGenerator
 						System.out.println("JAR EXCLUDED: " + jar.getAbsolutePath());
 					}
 				}
-//				for (String nonDefaultPluginThatShouldHaveBeenFound : nonDefaultPluginJarNamesThatWeDoGenerateDocsFor)
-//					if (!foundJars.contains(nonDefaultPluginThatShouldHaveBeenFound)) throw new RuntimeException(
-//						"Cannot find (explicitly required) plugin '" + nonDefaultPluginThatShouldHaveBeenFound + "' in dir: " + pluginDir +
-//							"\nYou have to manually copy a release of that plugin into the plugins dir...");
+				//				for (String nonDefaultPluginThatShouldHaveBeenFound : nonDefaultPluginJarNamesThatWeDoGenerateDocsFor)
+				//					if (!foundJars.contains(nonDefaultPluginThatShouldHaveBeenFound)) throw new RuntimeException(
+				//						"Cannot find (explicitly required) plugin '" + nonDefaultPluginThatShouldHaveBeenFound + "' in dir: " + pluginDir +
+				//							"\nYou have to manually copy a release of that plugin into the plugins dir...");
 			}
 
 			docGenerator.writeAggregatedOutput(ngOnly);
@@ -1364,7 +1372,7 @@ public class MarkdownGenerator
 		return null;
 	}
 
-	private static void loadSummary()
+	static void loadSummary()
 	{
 		referenceTypes.clear();
 		try (BufferedReader br = new BufferedReader(new FileReader(summaryMdFilePath, Charset.forName("UTF-8"))))
@@ -1794,15 +1802,24 @@ public class MarkdownGenerator
 		return "void";
 	}
 
-	private static class MarkdownDocFromXMLGenerator implements IDocFromXMLGenerator
+	static class MarkdownDocFromXMLGenerator implements IDocFromXMLGenerator
 	{
 
 		private StringBuilder aggregatedOutput = null;
 
 		private Map<String, List<String>> computedReturnTypes = null;
 
+		private final File userDir;
+
 		private MarkdownDocFromXMLGenerator(boolean generateForAI)
 		{
+			this(generateForAI, new File(System.getProperty("user.dir")));
+		}
+
+		/** Seam for tests: the folder under which the generated/ and ng_generated/ output is written. */
+		MarkdownDocFromXMLGenerator(boolean generateForAI, File userDir)
+		{
+			this.userDir = userDir;
 			if (generateForAI) aggregatedOutput = new StringBuilder("Servoy scripting is based on javascript. Here is the API:\n\n");
 		}
 
@@ -1906,8 +1923,6 @@ public class MarkdownGenerator
 			throws ClassNotFoundException, IOException
 		{
 			SortedMap<String, IObjectDocumentation> objects = manager.getObjects();
-
-			File userDir = new File(System.getProperty("user.dir"));
 
 			if (TRACK_REFERENCES)
 			{
@@ -2027,7 +2042,6 @@ public class MarkdownGenerator
 		{
 			if (aggregatedOutput != null)
 			{
-				File userDir = new File(System.getProperty("user.dir"));
 				File file = new File(userDir, (ngOnly ? "ng_generated/" : "generated/") + "aggregated_output.md");
 				file.getParentFile().mkdirs();
 				try (FileWriter writer = new FileWriter(file, Charset.forName("UTF-8")))
