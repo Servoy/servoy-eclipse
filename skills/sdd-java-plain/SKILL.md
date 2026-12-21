@@ -1,6 +1,6 @@
 ---
 name: sdd-java-plain
-description: "Spec-Driven Development pipeline for plain-Java / standard-Maven repositories (NOT Eclipse-OSGi/Tycho — no MANIFEST/Require-Bundle, dependencies in pom.xml, JUnit 6 + Mockito by default unless the repo's project-context names another test framework such as GWTTestCase, mvn build/test): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command (or /sdd-java in mixed repos), 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a plain-Java repo. A repo whose /sdd command names sdd-java-plain-next (today: servoy_jasperreports, servoy-extensions, rhino, servoy-mobile, AIPlugin and servoy_sqwad, whose Java tests follow the current Java test rules) uses that skill instead."
+description: "Spec-Driven Development pipeline for plain-Java / standard-Maven repositories (NOT Eclipse-OSGi/Tycho — no MANIFEST/Require-Bundle, dependencies in pom.xml, JUnit 6 + Mockito by default unless the repo's project-context names another test framework such as GWTTestCase, mvn build/test): Jira issue → triage → spec → implementation → code review → test generation → test review → commit. Triggered by the per-repo /sdd command (or /sdd-java in mixed repos), 'sdd', 'spec driven development', or a Jira issue key like SVY-12345 in a plain-Java repo. A repo may build with Gradle instead (rhino): its project-context gives the commands."
 metadata:
   opencode/autoinvoke: false
 ---
@@ -20,8 +20,10 @@ Require-Bundle / target platform), tests are by default standard JUnit 6 (Jupite
 repo's `project-context.md` names a different test framework, e.g. GWT `GWTTestCase`, which
 then takes precedence), and code edits use ordinary file-editing tools (the Eclipse-specific `eclipse-coder` /
 `eclipse-pde` workflow does not apply). Everything else project-specific comes from the repo's
-own `project-context.md` (see below) — the phase logic here never hardcodes one repo. For an
-Eclipse-OSGi/Tycho plugin repo, use the `sdd-java-eclipse` skill instead.
+own `project-context.md` (see below) — the phase logic here never hardcodes one repo. A repo may
+build with Gradle instead of Maven (rhino): its `project-context.md` gives the build and test commands,
+which then replace the `mvn` commands of this skill. For an Eclipse-OSGi/Tycho plugin repo, use the
+`sdd-java-eclipse` skill instead.
 
 ## Resolving this skill's own files
 
