@@ -57,6 +57,8 @@ public class JSUnitToJavaRunner
 	private Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers;
 	// type -> scopeName -> sourceName -> functionName -> lineNumber -> hits (see JSUnitDebugger.getLineNumbersBySource)
 	private Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource;
+	// sourceName -> function label -> function (see JSUnitDebugger.getFunctionsBySource)
+	private Map<String, Map<String, JSUnitDebugger.CoverageFunction>> functionsBySource;
 	// sourceName -> functionName -> reachable line numbers (captured at compile time)
 	private Map<String, Map<String, Set<Integer>>> reachableLines;
 
@@ -330,6 +332,10 @@ public class JSUnitToJavaRunner
 				{
 					lineNumbersBySource = jsUnitDebugger.getLineNumbersBySource();
 				}
+				if (jsUnitDebugger != null && jsUnitDebugger.getFunctionsBySource().size() > 0)
+				{
+					functionsBySource = jsUnitDebugger.getFunctionsBySource();
+				}
 				if (jsUnitDebugger != null && jsUnitDebugger.getReachableLines() != null && jsUnitDebugger.getReachableLines().size() > 0)
 				{
 					reachableLines = jsUnitDebugger.getReachableLines();
@@ -353,6 +359,15 @@ public class JSUnitToJavaRunner
 	public Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> getLineNumbersBySource()
 	{
 		return lineNumbersBySource;
+	}
+
+	/**
+	 * @return the functions compiled per source, see {@link JSUnitDebugger#getFunctionsBySource()}, or null if no debug run
+	 *         has occurred
+	 */
+	public Map<String, Map<String, JSUnitDebugger.CoverageFunction>> getFunctionsBySource()
+	{
+		return functionsBySource;
 	}
 
 	/**

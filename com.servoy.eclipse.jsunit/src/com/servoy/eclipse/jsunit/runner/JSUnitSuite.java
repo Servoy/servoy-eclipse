@@ -54,6 +54,8 @@ public class JSUnitSuite extends TestSuite
 	private Map<String, Map<String, Map<String, Map<Integer, Integer>>>> lineNumbers;
 	// type -> scopeName -> sourceName -> functionName -> lineNumber -> hits (saved from runner on releaseScopes)
 	private Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource;
+	// sourceName -> function label -> function (saved from runner on releaseScopes)
+	private Map<String, Map<String, JSUnitDebugger.CoverageFunction>> functionsBySource;
 	// sourceName -> functionName -> reachable line numbers (saved from runner on releaseScopes)
 	private Map<String, Map<String, Set<Integer>>> reachableLines;
 
@@ -203,6 +205,7 @@ public class JSUnitSuite extends TestSuite
 	{
 		this.lineNumbers = runner.getLineNumbers();
 		this.lineNumbersBySource = runner.getLineNumbersBySource();
+		this.functionsBySource = runner.getFunctionsBySource();
 		this.reachableLines = runner.getReachableLines();
 		runner = null;
 	}
@@ -305,6 +308,21 @@ public class JSUnitSuite extends TestSuite
 			return runner.getLineNumbersBySource();
 		}
 		return lineNumbersBySource;
+	}
+
+	/**
+	 * Returns the functions compiled per source, see {@link JSUnitDebugger#getFunctionsBySource()}. Available after the
+	 * suite has run (scopes have been released).
+	 *
+	 * @return map of sourceName -> function label -> function, or null if no debug run has occurred
+	 */
+	public Map<String, Map<String, JSUnitDebugger.CoverageFunction>> getFunctionsBySource()
+	{
+		if (runner != null)
+		{
+			return runner.getFunctionsBySource();
+		}
+		return functionsBySource;
 	}
 
 	/**
