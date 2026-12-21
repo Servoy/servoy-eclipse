@@ -232,7 +232,7 @@ public class JSUnitDebuggerNestedFunctionCoverageTest
 		doReturn(SOLUTION).when(solution).getName();
 		FlattenedSolution fs = mock(FlattenedSolution.class);
 		doReturn(List.of(new Pair<String, IRootObject>(SCOPE, solution))).when(fs).getScopes();
-		return JSUnitCoverageWriter.buildJson(debugger.getLineNumbers(), debugger.getReachableLines(), SOLUTION, fs);
+		return JSUnitCoverageWriter.buildJson(debugger.getLineNumbersBySource(), debugger.getReachableLines(), SOLUTION, fs);
 	}
 
 	private static List<Integer> coveredLines(String json, String functionName)

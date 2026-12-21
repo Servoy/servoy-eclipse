@@ -20,6 +20,7 @@ package com.servoy.eclipse.jsunit.runner;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,6 +44,39 @@ public class JSUnitDebugger implements Debugger
 	private final Map<String, Map<String, Map<String, Map<String, Map<Integer, Integer>>>>> lineNumbersBySource = new HashMap<>();
 	// sourceName -> functionName -> reachable line numbers (all executable lines in the compiled source)
 	private final Map<String, Map<String, Set<Integer>>> reachableLines = new HashMap<String, Map<String, Set<Integer>>>();
+	// sourceName -> function label -> function: every function compiled in a source, nested and anonymous ones included,
+	// with the number of times it was called (for the FN/FNDA records of the LCOV, SVY-21638)
+	private final Map<String, Map<String, CoverageFunction>> functionsBySource = new HashMap<>();
+	// the label every compiled function is registered under, so a function is registered once and its calls counted
+	private final Map<DebuggableScript, String> functionLabels = new IdentityHashMap<>();
+	// sourceName -> place of a function in the compiled tree (see getFunctionKey) -> label: when a source is compiled again
+	// (another instance of a form), its functions get the labels they had, instead of new "#2" ones
+	private final Map<String, Map<String, String>> labelsByKey = new HashMap<>();
+
+	/**
+	 * A function compiled in a source: the line it starts on and how many times it was called (SVY-21638).
+	 */
+	public static final class CoverageFunction
+	{
+		private final int firstLine;
+		private int calls;
+
+		public CoverageFunction(int firstLine, int calls)
+		{
+			this.firstLine = firstLine;
+			this.calls = calls;
+		}
+
+		public int getFirstLine()
+		{
+			return firstLine;
+		}
+
+		public int getCalls()
+		{
+			return calls;
+		}
+	}
 
 	public JSUnitDebugger(Debugger wrapper)
 	{
@@ -73,6 +107,7 @@ public class JSUnitDebugger implements Debugger
 
 		String functionName = getCoverageFunctionName(script);
 		if (functionName == null || functionName.isEmpty()) functionName = "<top-level>";
+		if (script.isFunction()) registerFunction(script, sourceName);
 
 		int[] lines = script.getLineNumbers();
 		if (lines != null && lines.length > 0)
@@ -106,10 +141,105 @@ public class JSUnitDebugger implements Debugger
 		String functionName = getCoverageFunctionName(fnOrScript);
 		String sourceName = fnOrScript.getSourceName();
 		if (sourceName == null) sourceName = "unknown";
+		// a frame is created for every call of a function: count it
+		if (fnOrScript.isFunction())
+		{
+			CoverageFunction function = registerFunction(fnOrScript, sourceName);
+			if (function != null) function.calls++;
+		}
 		// exceptions keep being recorded under the name of the function itself, as before SVY-21638
 		String exceptionName = fnOrScript.getFunctionName();
 		if (wrapper != null) return new JSUnitDebugFrame(this, functionName, sourceName, exceptionName, wrapper.getFrame(cx, fnOrScript));
 		return new JSUnitDebugFrame(this, functionName, sourceName, exceptionName, null);
+	}
+
+	/**
+	 * Registers a compiled function of the given source once, under its label (see {@link #getFunctionLabel(DebuggableScript)}).
+	 * When another function of the same source already has that label (two callbacks starting on the same line), a
+	 * suffix "#2", "#3", ... is added. The same function compiled again (same place in the same source) gets the label it
+	 * had, so its calls are added up. Returns the registered function, or null when it has no line numbers.
+	 */
+	private CoverageFunction registerFunction(DebuggableScript script, String sourceName)
+	{
+		String label = functionLabels.get(script);
+		Map<String, CoverageFunction> functions = functionsBySource.computeIfAbsent(sourceName, k -> new HashMap<>());
+		if (label != null) return functions.get(label);
+		int[] lines = script.getLineNumbers();
+		if (lines == null || lines.length == 0) return null;
+		Map<String, String> labels = labelsByKey.computeIfAbsent(sourceName, k -> new HashMap<>());
+		String key = getFunctionKey(script);
+		label = labels.get(key);
+		if (label == null)
+		{
+			String baseLabel = getFunctionLabel(script);
+			label = baseLabel;
+			for (int i = 2; functions.containsKey(label); i++)
+			{
+				label = baseLabel + '#' + i;
+			}
+			labels.put(key, label);
+			functions.put(label, new CoverageFunction(Arrays.stream(lines).min().getAsInt(), 0));
+		}
+		functionLabels.put(script, label);
+		return functions.get(label);
+	}
+
+	/**
+	 * Returns the place of a function in its compiled tree: the name and first line of the outermost script, followed by
+	 * the index of each nested function in its parent. It is the same when the source is compiled again, and different for
+	 * two callbacks on the same line.
+	 */
+	private static String getFunctionKey(DebuggableScript script)
+	{
+		StringBuilder key = new StringBuilder();
+		DebuggableScript current = script;
+		while (current.getParent() != null)
+		{
+			DebuggableScript parent = current.getParent();
+			int index = -1;
+			for (int i = 0; i < parent.getFunctionCount(); i++)
+			{
+				if (parent.getFunction(i) == current)
+				{
+					index = i;
+					break;
+				}
+			}
+			key.insert(0, "/" + index);
+			current = parent;
+		}
+		int[] lines = current.getLineNumbers();
+		key.insert(0, current.getFunctionName() + "@" + (lines != null && lines.length > 0 ? Arrays.stream(lines).min().getAsInt() : 0));
+		return key.toString();
+	}
+
+	/**
+	 * Returns the label of a function for the function records of the coverage (SVY-21638): a function that is not nested in
+	 * another function has its own name, or "(anon:&lt;first line&gt;)" when it has none (see
+	 * {@link #getCoverageFunctionName(DebuggableScript)}); a nested function (a callback, an inner function) is labelled
+	 * "&lt;outermost function&gt;/&lt;own name or (anon:&lt;first line&gt;)&gt;", for example "doubleAll/(anon:25)".
+	 */
+	public static String getFunctionLabel(DebuggableScript script)
+	{
+		String ownName = script.getFunctionName();
+		if (ownName == null || ownName.isEmpty())
+		{
+			int[] lines = script.getLineNumbers();
+			ownName = "(anon:" + (lines != null && lines.length > 0 ? Arrays.stream(lines).min().getAsInt() : 0) + ')';
+		}
+		DebuggableScript parent = script.getParent();
+		if (parent == null || !parent.isFunction()) return ownName;
+		return getCoverageFunctionName(script) + '/' + ownName;
+	}
+
+	/**
+	 * Returns every function compiled per source: source name -&gt; function label (see
+	 * {@link #getFunctionLabel(DebuggableScript)}) -&gt; the line it starts on and the number of calls. Nested and anonymous
+	 * functions are included, so the LCOV can write a function record for each of them (SVY-21638).
+	 */
+	public Map<String, Map<String, CoverageFunction>> getFunctionsBySource()
+	{
+		return functionsBySource;
 	}
 
 	/**

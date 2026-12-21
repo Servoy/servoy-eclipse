@@ -187,7 +187,7 @@ public class RunClientTests extends RunJSUnitTests
 		{
 			TestClientTestSuite suite = TestClientTestSuite.getLastRunSuite();
 			if (suite == null) return;
-			if (suite.getLineNumbers() == null || suite.getLineNumbers().isEmpty()) return;
+			if (suite.getLineNumbersBySource() == null || suite.getLineNumbersBySource().isEmpty()) return;
 
 			String solutionName = testTarget != null && testTarget.getActiveSolution() != null
 				? testTarget.getActiveSolution().getName() : "unknown";
@@ -195,7 +195,7 @@ public class RunClientTests extends RunJSUnitTests
 				java.io.File.separator + "jsunit-coverage.json";
 
 			FlattenedSolution fs = testApp != null ? testApp.getFlattenedSolution() : null;
-			JSUnitCoverageWriter.write(suite.getLineNumbers(), suite.getLineNumbersBySource(), suite.getReachableLines(), solutionName, fs, outputPath);
+			JSUnitCoverageWriter.write(suite.getLineNumbersBySource(), suite.getReachableLines(), solutionName, fs, outputPath);
 		}
 		catch (Exception e)
 		{

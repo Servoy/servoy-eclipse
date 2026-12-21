@@ -144,8 +144,7 @@ public class JSUnitCoverageSourceAttributionTest
 
 	private String buildJson()
 	{
-		return JSUnitCoverageWriter.buildJson(debugger.getLineNumbers(), debugger.getLineNumbersBySource(), debugger.getReachableLines(), ACTIVE,
-			flattened);
+		return JSUnitCoverageWriter.buildJson(debugger.getLineNumbersBySource(), debugger.getReachableLines(), ACTIVE, flattened);
 	}
 
 	@Test
