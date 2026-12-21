@@ -78,16 +78,7 @@ public class RunCypressFormTestHandler extends AbstractHandler
 					console.clearConsole();
 					CypressConsoleUtil.showConsole(console);
 
-					sessionManager.markRunning(targetFormName, sessionType);
-
-					long startTime = System.currentTimeMillis();
-					String result = runFormTestCore(targetFormName, new FormSpecRunner());
-					long durationMs = System.currentTimeMillis() - startTime;
-
-					TestStatus status = CypressOutputParser.determineStatus(result);
-					String errorSummary = CypressOutputParser.extractErrorSummary(result, status);
-					sessionManager.updateResult(targetFormName, new CypressTestResult(targetFormName, sessionType,
-						status, errorSummary, result, durationMs));
+					String result = runAndRecord(targetFormName, sessionType, sessionManager, new FormSpecRunner());
 
 					try (MessageConsoleStream stream = console.newMessageStream())
 					{
@@ -110,6 +101,25 @@ public class RunCypressFormTestHandler extends AbstractHandler
 		job.schedule();
 
 		return null;
+	}
+
+	/**
+	 * Marks the test as running, runs it through {@link #runFormTestCore} and records the result in the session.
+	 *
+	 * @return the output of the run
+	 */
+	String runAndRecord(String formName, TestType sessionType, CypressTestSessionManager sessionManager, FormSpecRunner runner)
+	{
+		sessionManager.markRunning(formName, sessionType);
+
+		long startTime = System.currentTimeMillis();
+		String result = runFormTestCore(formName, runner);
+		long durationMs = System.currentTimeMillis() - startTime;
+
+		TestStatus status = CypressOutputParser.determineStatus(result);
+		String errorSummary = CypressOutputParser.extractErrorSummary(result, status);
+		sessionManager.updateResult(formName, new CypressTestResult(formName, sessionType, status, errorSummary, result, durationMs));
+		return result;
 	}
 
 	public String runFormTestCore(String formName, FormSpecRunner runner)

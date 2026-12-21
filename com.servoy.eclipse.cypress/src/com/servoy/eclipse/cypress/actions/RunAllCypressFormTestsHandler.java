@@ -2,6 +2,7 @@ package com.servoy.eclipse.cypress.actions;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
@@ -97,24 +98,10 @@ public class RunAllCypressFormTestsHandler extends AbstractHandler
 
 				try (MessageConsoleStream stream = console.newMessageStream())
 				{
-					stream.println("Running " + testForms.size() + " Cypress form test(s)...\n");
-
-					TestRunResult result = runTestsCore(testForms, runner, monitor);
-
-					for (String line : result.results)
+					if (runAndReport(testForms, runner, stream::println, monitor).cancelled)
 					{
-						stream.println(line);
-						stream.println("---\n");
-					}
-
-					if (result.cancelled)
-					{
-						stream.println("\nTest run cancelled.");
 						return Status.CANCEL_STATUS;
 					}
-
-					stream.println("\n=== Aggregate Results ===");
-					stream.println(formatAggregateResult(result));
 				}
 				catch (Exception e)
 				{
@@ -170,24 +157,10 @@ public class RunAllCypressFormTestsHandler extends AbstractHandler
 
 				try (MessageConsoleStream stream = console.newMessageStream())
 				{
-					stream.println("Running " + testForms.size() + " Cypress form test(s)...\n");
-
-					TestRunResult result = runTestsCore(testForms, runner, monitor);
-
-					for (String line : result.results)
+					if (runAndReport(testForms, runner, stream::println, monitor).cancelled)
 					{
-						stream.println(line);
-						stream.println("---\n");
-					}
-
-					if (result.cancelled)
-					{
-						stream.println("\nTest run cancelled.");
 						return Status.CANCEL_STATUS;
 					}
-
-					stream.println("\n=== Aggregate Results ===");
-					stream.println(formatAggregateResult(result));
 				}
 				catch (Exception e)
 				{
@@ -204,6 +177,32 @@ public class RunAllCypressFormTestsHandler extends AbstractHandler
 		};
 		job.setUser(true);
 		job.schedule();
+	}
+
+	/**
+	 * Runs the form tests through {@link #runTestsCore} and writes each result, then either the cancel note or the aggregate line.
+	 */
+	TestRunResult runAndReport(List<String> testForms, FormSpecRunner runner, Consumer<String> output, IProgressMonitor monitor)
+	{
+		output.accept("Running " + testForms.size() + " Cypress form test(s)...\n");
+
+		TestRunResult result = runTestsCore(testForms, runner, monitor);
+
+		for (String line : result.results)
+		{
+			output.accept(line);
+			output.accept("---\n");
+		}
+
+		if (result.cancelled)
+		{
+			output.accept("\nTest run cancelled.");
+			return result;
+		}
+
+		output.accept("\n=== Aggregate Results ===");
+		output.accept(formatAggregateResult(result));
+		return result;
 	}
 
 	public TestRunResult runTestsCore(List<String> testForms, FormSpecRunner runner, IProgressMonitor monitor)
