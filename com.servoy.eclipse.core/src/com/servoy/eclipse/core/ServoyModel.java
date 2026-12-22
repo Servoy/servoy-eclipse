@@ -2617,14 +2617,14 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	 * </ul>
 	 *
 	 * @param persist the composite persist, or item stored in a container's file, being visited
-	 * @param solutionParentDir the parent directory of the solution project location (the workspace folder that
-	 *            contains the solution project), used as the base to resolve the relative serialized paths
+	 * @param solutionProjectDir the location of the solution project on disk, used as the base to resolve the
+	 *            serialized paths; its folder name does not have to match the solution name
 	 * @param changedFilePaths absolute paths of the files that actually changed on disk
 	 */
-	public static OwnFileChange classifyOwnCompositeFileChange(IPersist persist, File solutionParentDir, Set<String> changedFilePaths)
+	public static OwnFileChange classifyOwnCompositeFileChange(IPersist persist, File solutionProjectDir, Set<String> changedFilePaths)
 	{
 		// the composite's own file, e.g. the form's .frm
-		String ownFilePath = new File(solutionParentDir, SolutionSerializer.getRelativeFilePath(persist, false)).getAbsolutePath();
+		String ownFilePath = resolveInSolutionProject(solutionProjectDir, SolutionSerializer.getRelativeFilePath(persist, false));
 		if (changedFilePaths.contains(ownFilePath))
 		{
 			return OwnFileChange.OWN_FILE;
@@ -2636,8 +2636,8 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		// on that form (SVY-21576).
 		if (persist instanceof Form form)
 		{
-			String lessFilePath = new File(solutionParentDir,
-				SolutionSerializer.getRelativePath(persist, false) + form.getName() + SolutionSerializer.FORM_LESS_FILE_EXTENSION).getAbsolutePath();
+			String lessFilePath = resolveInSolutionProject(solutionProjectDir,
+				SolutionSerializer.getRelativePath(persist, false) + form.getName() + SolutionSerializer.FORM_LESS_FILE_EXTENSION);
 			if (changedFilePaths.contains(lessFilePath))
 			{
 				return OwnFileChange.FORM_CSS_ONLY;
@@ -2645,6 +2645,18 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 
 		return OwnFileChange.NONE;
+	}
+
+	/**
+	 * Resolves a serialized path of {@link SolutionSerializer} against the solution project location. Those paths start
+	 * with the solution name ("mysolution/forms/myform.frm"), which is not necessarily the name of the project folder
+	 * (for example when the project was imported from a checkout without copying), so that first segment is replaced by
+	 * the project location (SVY-21697).
+	 */
+	public static String resolveInSolutionProject(File solutionProjectDir, String relativePath)
+	{
+		int firstSlash = relativePath.indexOf('/');
+		return new File(solutionProjectDir, firstSlash == -1 ? relativePath : relativePath.substring(firstSlash + 1)).getAbsolutePath();
 	}
 
 	/**
@@ -2736,7 +2748,7 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 						// handled separately as a form-CSS-only refresh so the preview repaints without overwriting
 						// unsaved editor state (SVY-21576).
 						OwnFileChange ownFileChange = guarded
-							? classifyOwnCompositeFileChange(persist, solutionLocationDir.getParentFile(), changedFilePaths)
+							? classifyOwnCompositeFileChange(persist, solutionLocationDir, changedFilePaths)
 							: OwnFileChange.OWN_FILE;
 						if (ownFileChange == OwnFileChange.NONE)
 						{
