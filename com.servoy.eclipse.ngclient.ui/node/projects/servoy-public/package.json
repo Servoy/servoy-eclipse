@@ -6,6 +6,7 @@
     "@angular/core": "^21"
   },
   "dependencies": {
+    "dompurify": "^3",
     "luxon": "^3",
     "numbro": "^2.5",
     "tslib": "*"
