@@ -192,6 +192,10 @@ it:
 **Skipping**
 - [ ] No `Assume.*` / `Assumptions.assume*` used to skip tests: when the condition is false the
       test is reported as skipped and the build stays green. Silent skips are **blocking**.
+- [ ] A `@Disabled` whose reason is `<KEY>: regression proof, re-enable together with the fix`
+      is a documented regression proof (`prove-finding`), not a silent skip. It is **blocking**
+      only when `<KEY>` is the issue this change implements: the fix must re-enable it and it
+      must pass. Any other `@Disabled` without such a reason is **blocking**.
 
 **Independence**
 - [ ] No shared mutable static state; each test runs in isolation and in any order;

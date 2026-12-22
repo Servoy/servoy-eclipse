@@ -83,6 +83,10 @@ it:
 
 **Skipping**
 - [ ] No `Assumptions.*` used to silently skip tests. Silent skips are **blocking**.
+- [ ] A `@Disabled` whose reason is `<KEY>: regression proof, re-enable together with the fix`
+      is a documented regression proof (`prove-finding`), not a silent skip. It is **blocking**
+      only when `<KEY>` is the issue this change implements: the fix must re-enable it and it
+      must pass. Any other `@Disabled` without such a reason is **blocking**.
 
 **The build runs it** (JUnit Jupiter repos)
 - [ ] Every test method carries a Jupiter test annotation (`@Test`, `@ParameterizedTest`,

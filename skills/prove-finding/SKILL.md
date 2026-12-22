@@ -110,7 +110,8 @@ A finding with `RUNNER` = `none`, or one that carries `Unprovable:`, is reported
 For `CATEGORY` = `security`: mocks only, no network, no destructive payloads (no real SQL or
 commands executed, no file writes outside a temp dir). Anything that cannot be proven under
 those limits is `Unprovable` ("security finding that would need a destructive payload or
-network").
+network"). Security proofs are always `plain`: a security finding with `RUNNER` = `integration`
+is `Unprovable` ("security proof would need a real environment"), and nothing is written.
 
 ### 4. Write the tests
 
@@ -174,6 +175,13 @@ DISPOSITION: deleted | kept | pending
 (the file is deleted afterwards for the last two, but the source is still returned). For
 `Unprovable`, put the reason in `RUN_OUTPUT` and omit `TEST` and `TEST_SOURCE`.
 
+After the blocks, report every file you touched:
+
+```
+FILES_CREATED: <every path you wrote, repository-relative, or "none">
+FILES_REMOVED: <every path you deleted, or "none">
+```
+
 ## Standalone use
 
 When this skill is invoked directly in the user's main session (not as a subagent), you may
@@ -194,15 +202,17 @@ and defaults the orchestrators use:
   "Confirm: drop this finding" before treating the finding as dismissed. One green test is not
   enough to dismiss a finding on its own, so dropping needs an explicit choice; no answer keeps
   it. A kept finding is recorded as `Proof status: Not reproduced (user kept the finding)`.
+- Before writing anything, record `PRE_STATUS` as described in "Deleting a proof file".
 - `Proven`: first ask, default option first, "Delete the test (Recommended)" / "Keep the test
-  in the working tree". The file is deleted for "Delete" and when the user does not answer
-  this question. Then, as separate follow-up questions independent of that answer: when an
-  issue tracker is Jira/GitHub, "Attach the test source to the issue?" (show the exact text;
-  needs a SEPARATE explicit yes; uses the in-memory `TEST_SOURCE`, so it works whether the
-  file was deleted or kept); and only if Keep was chosen, how to commit it, default first:
+  in the working tree (it fails on purpose: a local run of all tests goes red until the fix
+  lands)". The file is deleted for "Delete" and when the user does not answer this question,
+  following "Deleting a proof file". Then, as separate follow-up questions independent of that
+  answer: "Attach the test source to the issue?" following "Attaching a proof" (not offered
+  for a security finding); and only if Keep was chosen, how to commit it, default first:
   "Commit the test disabled (Recommended)", "Commit the test enabled", "Do not commit". Each
-  commit follows "Committing a proof" below: it shows the exact file, the commit message and
-  the target branch, and needs a SEPARATE explicit yes.
+  commit follows "Committing a proof" below.
+- At the end, run the final check of "Deleting a proof file" and report the files created,
+  kept, committed and removed.
 
 ## Disabled proof syntax
 
@@ -214,12 +224,20 @@ the file); it goes in a line comment above the test.
 - JUnit 6 (Jupiter): on the test method
   ```java
   // <KEY>: <claim>
+  // To re-enable: delete these three lines when <KEY> is fixed; the test must pass then.
   @Disabled("<KEY>: regression proof, re-enable together with the fix")
   ```
   and add `import org.junit.jupiter.api.Disabled;` when the file does not import it yet.
-- Vitest: `it.skip(...)` (or `test.skip(...)`) instead of `it(...)`, with
-  `// <KEY>: <claim>; regression proof, re-enable together with the fix` on the line above.
-  `<KEY>` and `<claim>` stay in the comment only; the test title string is not changed.
+- Vitest: `it.skip(...)` (or `test.skip(...)`) instead of `it(...)`, with these two lines above:
+  ```ts
+  // <KEY>: <claim>
+  // <KEY>: regression proof, re-enable together with the fix (change it.skip back to it)
+  ```
+  `<KEY>` and `<claim>` stay in comments only; the test title string is not changed.
+
+The text `<KEY>: regression proof, re-enable together with the fix` is the search marker: the
+SDD skills look for it when they implement `<KEY>` and re-enable the proof (see their Phase 4),
+and their test review treats a marked disable as documented, not as a silent skip.
 
 Make the rewrite with the `eclipse-coder` tools when the file is in an Eclipse workspace project
 (AGENTS.md: this keeps the workspace in sync), otherwise with the file edit tool. Then re-run the
@@ -237,16 +255,51 @@ commit.
 
 ## Committing a proof (case-review and standalone only)
 
-A proof commit contains the proof file and nothing else:
+A proof commit contains the proof file and nothing else. In the repository that holds the proof:
 
-- Before asking, run `git status --porcelain` and `git branch --show-current` in the repository
-  that holds the proof. If the index already holds anything other than the proof file, do not
-  offer a commit: tell the user which staged files are in the way (never unstage them yourself).
-- Commit with a pathspec (`git commit -m "<message>" -- <proof file>`, or the EGit equivalent
-  with only that file staged), so nothing else can go in.
-- The commit prompt shows the exact file content, the exact commit message, and the branch
-  the commit lands on. When that branch is not the branch of the reviewed commits (case-review
-  `SCOPE`), or it is a shared mainline/release branch (`master`, `main`, `release`, `lts_*`),
-  say so plainly in the prompt, e.g. "This commits to `master`, not to the author's branch
-  `SVY-12345_fix`". This applies to the disabled option as well as the enabled one.
-- Never push.
+1. Before asking, run `git diff --cached --name-only` and `git branch --show-current`. If the
+   index already holds any file, do not offer a commit: tell the user which staged files are in
+   the way (never unstage them yourself).
+2. The commit prompt shows the exact file content, the exact commit message, and the branch
+   the commit lands on. When that branch is not the branch of the reviewed commits (case-review
+   `SCOPE`), or it is a shared mainline/release branch (`master`, `main`, `release`, `lts_*`),
+   say so plainly, e.g. "This commits to `master`, not to the author's branch `SVY-12345_fix`".
+   This applies to the disabled option as well as the enabled one. It needs a SEPARATE
+   explicit yes.
+3. Stage the proof first: it is a new, untracked file, and a commit with a pathspec on an
+   untracked file fails with `pathspec ... did not match any file(s) known to git`. Run
+   `git add -- <proof file>` (or `eclipse-git` `gitAdd` with that path).
+4. Commit only that path: `git commit --only -m "<message>" -- <proof file>` (or
+   `eclipse-git` `gitCommit`, which commits the index; step 1 made sure it holds only the
+   proof).
+5. Verify: `git show --name-only --format= HEAD` must list exactly the proof file. If it does
+   not, tell the user; never rewrite the commit yourself.
+6. Never push.
+
+## Deleting a proof file (orchestrator and standalone)
+
+A `TEST:` path comes back from a subagent, so it is checked before anything is deleted:
+
+1. Before the spawn (standalone: before writing), record `PRE_STATUS` =
+   `git status --porcelain --untracked-files=all` in each repository a proof may land in.
+2. Delete a path only when all of these hold:
+   - after resolving `..`, symlinks and junctions it lies inside `git rev-parse --show-toplevel`
+     of that repository and not under `.git/`;
+   - `git status --porcelain --untracked-files=all -- <path>` reports it as untracked (`??`) or
+     as added by this flow (`A `);
+   - it is not in `PRE_STATUS` (the file did not exist before the proof run).
+   Otherwise do not delete it: tell the user the path and which check failed.
+3. This applies to every delete: "Delete", no answer, and the clean-up after a failed disabled
+   re-run.
+4. Final check after the last disposition: run the status again and compare with
+   `PRE_STATUS`. The new entries must be exactly the kept (uncommitted) proof files. Report any
+   other new or missing entry to the user; never delete it.
+
+## Attaching a proof (case-review and SDD, Jira or GitHub tracker)
+
+- Not offered for a `Category: security` finding: the test is a working exploit, and
+  case-review never posts security findings to a ticket.
+- Otherwise show the exact text (the claim, `TEST_SOURCE`, the relevant `RUN_OUTPUT` lines)
+  and post only after a SEPARATE explicit yes, through the `servoy-jira` skill (Jira) or
+  `gh issue comment` (GitHub), with a trailing `-- posted by review assistant` line.
+- It uses the in-memory `TEST_SOURCE`, so it works whether the file was deleted or kept.

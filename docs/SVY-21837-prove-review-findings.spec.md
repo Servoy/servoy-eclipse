@@ -181,7 +181,21 @@ passed.
 - The skill writes only new files; never edits existing files; deletes only a test it created;
   never pushes, stages or commits.
 - Security findings: mocks only, no network, no destructive payloads (no real SQL/commands
-  executed, no file writes outside a temp dir). Anything else is `Unprovable`.
+  executed, no file writes outside a temp dir), and always the `plain` runner: a security
+  finding with `Runner: integration` is `Unprovable` ("security proof would need a real
+  environment"). Anything else is `Unprovable`. A security proof is never attached to a ticket
+  (it is a working exploit, and case-review never posts security findings).
+- Deleting a proof: every returned `TEST:` path is checked before a delete (on "Delete", on no
+  answer, and on the clean-up after a failed disabled re-run). Before the spawn the
+  orchestrator records `PRE_STATUS` = `git status --porcelain --untracked-files=all`; a path is
+  deleted only when it resolves inside the repository root, outside `.git/`, is untracked (or
+  added by this flow), and is not in `PRE_STATUS`. Otherwise nothing is deleted and the user is
+  told. After the last disposition the status is compared with `PRE_STATUS` again: the only
+  new entries may be the kept proof files, and the skill reports the files created, kept,
+  committed and removed. (`TEST_LOCATION` is a convention such as "same package under
+  src/test/java", not a directory, so the check is on the concrete returned path.)
+- A kept proof warns that it fails on purpose ("a local run of all tests goes red until the
+  fix lands").
 - Prompts are owned by the orchestrator (case-review `SKILL.md` Phase F, the three SDD
   `SKILL.md` Phase 3 gates), never by the spawned skill. After the run, for each `Proven`
   finding:
@@ -215,9 +229,12 @@ passed.
        branch). Commit message `<KEY> add regression proof [ai]`.
      - "Do not commit".
      Commit scope: a proof commit contains the proof file and nothing else. If the index
-     already holds other files, no commit is offered and those files are named (never unstaged
-     by the skill). The commit uses a pathspec (`git commit -m ... -- <proof file>` or the EGit
-     equivalent with only that file staged). Each commit option shows the exact file content
+     already holds files, no commit is offered and those files are named (never unstaged by
+     the skill). After the yes, the new, untracked proof file is staged first
+     (`git add -- <proof file>`; a pathspec commit on an untracked file fails with
+     `pathspec ... did not match`), then committed with `git commit --only -m ... -- <proof
+     file>`, and `git show --name-only HEAD` must list exactly that file (all three steps were
+     run in a scratch repository, including with another file staged). Each commit option shows the exact file content
      (after the disable rewrite and its passing re-run, when chosen), the exact commit message
      and the branch the commit lands on, with a plain warning when that branch is not the
      branch of the reviewed commits or is a shared mainline/release branch (`master`, `main`,
@@ -323,8 +340,17 @@ passed.
   fails loops back to Phase 2/3 (or the user removes it) before any build runs, and the
   build-fix loop never edits or deletes `PROOF_FILES`. At the Phase 6b commit gate, the
   `PROOF_FILES` that pass are listed with the question to stage them as regression tests
-  alongside `TEST_FILES`; ones that still fail block the gate with a warning. The commit
-  disposition option is not shown in SDD.
+  alongside `TEST_FILES`. Because they were kept out of the Phase 5 test review on purpose,
+  the question shows each one's full source marked "not reviewed by Phase 5", and each is
+  staged only on an explicit yes for that file. Ones that still fail block the gate with a
+  warning. The commit disposition option is not shown in SDD.
+- Disabled proofs from case-review: before spawning Phase 4, the SDD orchestrator searches the
+  repository for `<ISSUE_KEY>: regression proof, re-enable together with the fix` and tells the
+  test-generation agent to re-enable every match (they must pass after the fix; one that does
+  not is Blocking, never disabled again), adding them to `TEST_FILES`. Each
+  `phases/test-review.md` treats a disable carrying that marker as documented, not as a silent
+  skip, and makes it Blocking only when the marker's key is the issue being implemented.
+  The disabled proof itself carries a re-enable comment.
 - In `sdd-angular`, the runner is Vitest (`ng test --no-watch --include "**/<x>.spec.ts"`)
   and the integration runner does not exist (always `plain`). This is the one allowed
   difference between the three SDD variants: the Angular pre-spawn step 3 is "Proofs are
@@ -400,7 +426,20 @@ Delivery in two phases (can be one PR; if the diff is too large, split at the bo
       recommended option regardless of the Phase E rating, and the question names the proven
       finding(s); a user-kept `Not reproduced` finding does not. The statuses come from
       `PROOF_STATUSES` kept in the orchestrator's memory, so this still works after Phase F.0
-      deleted the briefing ("Yes" or "Discard everything").
+      deleted the briefing ("Yes" or "Discard everything"). Known limit: like every value of a
+      run, it does not survive a context reset; then F.1 asks the user whether a finding was
+      proven instead of guessing.
+- [ ] A proof commit stages the new file first (`git add -- <file>`), commits with
+      `--only -- <file>`, and checks the commit holds exactly that file.
+- [ ] Every delete of a returned `TEST:` path checks: inside the repository root, outside
+      `.git/`, untracked or added by this flow, absent from `PRE_STATUS`; a final status
+      comparison reports created/kept/committed/removed files.
+- [ ] Security proofs are `plain` only and are never attached to a ticket.
+- [ ] SDD Phase 6b shows each kept proof's source as "not reviewed by Phase 5" and stages it
+      only on a per-file yes.
+- [ ] The SDD skills re-enable disabled proofs whose marker names the issue being implemented
+      (search before Phase 4), and the three test reviews accept a marked disable except for
+      the issue being implemented.
 - [ ] A `Not reproduced` finding is dropped only after the user sees its `TEST_SOURCE` and
       `RUN_OUTPUT` and confirms; a kept one is recorded as `Proof status: Not reproduced (user
       kept the finding)`, stays (Top risks / Blocking) and is not re-run; an SDD verdict

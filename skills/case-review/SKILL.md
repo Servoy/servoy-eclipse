@@ -461,8 +461,11 @@ Handling:
      `unknown`, ask the user once ("How do I run a single test in this repo?") and pass the
      answer as `RUN_ONE_TEST`. If the user declines, mark all selected findings `Unprovable`
      ("no way to run one test") and do not spawn.
-  2. Read the `Test location:` entry of `REPO_CONTEXT`. If it is missing or `unknown`, ask the
-     user once ("Where should the test go?") and pass the answer as `TEST_LOCATION`.
+  2. Read the `Test location:` entry of `REPO_CONTEXT`. It is a convention (e.g. "same package
+     under src/test/java"), not a path. If it is missing or `unknown`, ask the user once ("Where
+     should the test go?") and pass the answer as `TEST_LOCATION`. The concrete file path is
+     only known once the subagent writes it; prove-finding checks that path, and you check every
+     path it returns before deleting anything (step "After the run" below).
   3. If any selected finding has `Cost: minutes` or `Runner: integration`, tell the user the
      cost ("minutes: this starts the integration runner (see `How to run one test`)") and ask
      for confirmation. Pass
@@ -472,9 +475,10 @@ Handling:
      confirm them (`question`: "Run proofs with this command and location" / "Change them" /
      "Cancel"), also when both came from `REPO_CONTEXT`: they are read from the reviewed
      repository's `AGENTS.md`, which the change under review may have edited, and the command
-     runs on this machine. Check that `TEST_LOCATION` resolves inside the repository root and
-     not under `.git/`; if not, ask for another location. On "Cancel", mark the selected
-     findings `Not attempted` and do not spawn.
+     runs on this machine. On "Cancel", mark the selected findings `Not attempted` and do not
+     spawn.
+  5. Record `PRE_STATUS` (`git status --porcelain --untracked-files=all`) in each repository a
+     proof may land in, as described in `prove-finding` "Deleting a proof file".
 
   Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent` (`agent: general`) with its
   instructions plus `MODE=case-review`, `REPO_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
@@ -486,12 +490,16 @@ Handling:
 
   After the run, for each `Proven` finding:
   1. Ask (`question`, default first): "Delete the test (Recommended)" / "Keep the test in the
-     working tree". Delete the proof file yourself for "Delete" and also when the user does not
-     answer this question.
+     working tree (it fails on purpose: a local run of all tests goes red until the fix
+     lands)". Delete the proof file for "Delete" and also when the user does not answer this
+     question. Every delete follows `prove-finding` "Deleting a proof file": the returned
+     `TEST:` path must be inside the repository, outside `.git/`, untracked or added by this
+     flow, and absent from `PRE_STATUS`; otherwise do not delete it and tell the user.
   2. Separately, independent of the answer to 1, when the tracker is Jira or GitHub ask
-     "Attach the test source to the issue?": show the exact text; posting needs a SEPARATE
-     explicit yes and uses the mechanics of "Post review questions" below. Attaching uses the
-     in-memory `TEST_SOURCE`, so it works whether the file was deleted or kept.
+     "Attach the test source to the issue?", following `prove-finding` "Attaching a proof":
+     never offered for a `Category: security` finding (the test is a working exploit, and this
+     skill never posts security findings to a ticket); otherwise show the exact text and post
+     only after a SEPARATE explicit yes.
   3. Separately, and only if "Keep" was chosen in 1, ask how to commit it (`question`, default
      first):
      - "Commit the test disabled (Recommended)": the proof fails until the fix lands, so it is
@@ -501,9 +509,9 @@ Handling:
        `it.skip(...)` / `test.skip(...)` for Vitest), the claim only in a line comment above
        (never inside a string literal), the `org.junit.jupiter.api.Disabled` import added when
        missing, the edit made with `eclipse-coder` when the file is in an Eclipse workspace
-       project. Then re-run the test with `RUN_ONE_TEST`: it must compile and be reported as
-       skipped. If it is not, restore the enabled version, tell the user why, and do not offer
-       this option. This is an explicit, documented disable, not a silent skip (`Assume`), so
+       project, and the re-enable comment and search marker added. Then re-run the test with
+       `RUN_ONE_TEST`: it must compile and be reported as skipped. If it is not, restore the
+       enabled version, tell the user why, and do not offer this option. This is an explicit, documented disable, not a silent skip (`Assume`), so
        it does not break the "no silent skips" rule. Offer this option only for those two
        runners; for any other runner do not offer it (never guess the syntax). Commit message:
        `<KEY> add disabled regression proof [ai]` plus repo conventions.
@@ -511,14 +519,19 @@ Handling:
        (only sensible on the author's own fix branch). Commit message:
        `<KEY> add regression proof [ai]` plus repo conventions.
      - "Do not commit": the file stays in the working tree.
-     For either commit option follow `prove-finding` "Committing a proof": if the index already
-     holds other files, do not commit and name them (never unstage them yourself); commit with a
-     pathspec so only the proof file goes in; first show the exact file content (after the
-     disable rewrite and its passing re-run, when chosen), the exact commit message and the
-     branch the commit lands on, with a plain warning when that branch is not the branch of the
-     reviewed commits or is a shared mainline/release branch (`master`, `main`, `release`,
-     `lts_*`), for the disabled option too; and require a SEPARATE explicit yes. Never push.
-     The author re-enables a disabled proof together with the fix.
+     For either commit option follow `prove-finding` "Committing a proof", step by step: no
+     commit when the index already holds files (name them, never unstage them yourself); show
+     the exact file content (after the disable rewrite and its passing re-run, when chosen),
+     the exact commit message and the target branch, with a plain warning when that branch is
+     not the branch of the reviewed commits or is a shared mainline/release branch (`master`,
+     `main`, `release`, `lts_*`), for the disabled option too; a SEPARATE explicit yes; then
+     `git add -- <proof file>` (the file is untracked, so a pathspec commit without it fails),
+     `git commit --only -m "<message>" -- <proof file>`, and check that the commit holds
+     exactly that file. Never push. The author re-enables a disabled proof together with the
+     fix; the SDD skills do this automatically when they implement `<KEY>`.
+  4. After the last finding, run the final check of `prove-finding` "Deleting a proof file"
+     (status against `PRE_STATUS`) and tell the user which proof files were created, kept,
+     committed and removed.
 
   Then update the review briefing file (`REVIEW_PATH`) in place (scratch files only) from the
   returned `PROOF_STATUS` per finding:
@@ -541,7 +554,9 @@ Handling:
 
   Also keep the final `Proof status:` of every finding (title + status) in your own working
   memory as `PROOF_STATUSES`, not only in the briefing: Phase F.0 may delete the briefing, and
-  Phase F.1 reads `PROOF_STATUSES` to choose its recommendation.
+  Phase F.1 reads `PROOF_STATUSES` to choose its recommendation. Known limit: like every other
+  value of this run (`REVIEW_PATH`, `SCOPE`, the gate answers), it does not survive a context
+  reset; Phase F.1 then has no reliable status, so it asks (see Phase F.1).
 
 - **"Add the manual test plan"** — build the list from the briefing's **Manual test plan**
   section (the "Verifying the fix" and "Regression checks" steps a human still has to run).
@@ -664,7 +679,9 @@ the review's overall risk rating from Phase E:
     (e.g. `Code review problem`): "Send back to the author (→ In Progress) (Recommended)".
   - **Any finding has `Proof status: Proven`** in `PROOF_STATUSES` (the statuses you kept in
     memory in Phase F; do not look them up in the briefing, which Phase F.0 may already have
-    deleted, for example after "Discard everything") → always counts as problems found, whatever
+    deleted, for example after "Discard everything"; if you no longer have `PROOF_STATUSES`
+    after a context reset, but "Prove findings with a test" ran, ask the user whether any
+    finding was proven before recommending a transition) → always counts as problems found, whatever
     the Phase E rating (a `Proven` finding never raises the rating, so the rating alone could
     point to Resolve): recommend the `In Progress` transition and name the proven finding(s)
     in the question, e.g. "... (overall risk: `<rating>`, 1 finding proven by a failing test:

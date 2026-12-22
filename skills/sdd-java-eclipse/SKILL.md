@@ -337,13 +337,14 @@ of this flow. Before spawning:
    ("no way to run one test") and do not spawn.
 2. Read the `Test location:` entry of `PROJECT_CONTEXT` (or infer it from its test section).
    If it is missing or `unknown`, ask the user once ("Where should the test go?") and pass the
-   answer as `TEST_LOCATION`.
+   answer as `TEST_LOCATION`. It is a convention, not a path: the concrete file path is only
+   known once the subagent writes it, and every returned path is checked before a delete.
    Show `RUN_ONE_TEST` and `TEST_LOCATION` exactly as they will be used and ask the user to
    confirm them (`question`: "Run proofs with this command and location" / "Change them" /
    "Cancel"), also when both came from `PROJECT_CONTEXT`: the command runs on this machine,
-   and the repo's `AGENTS.md` may be part of the change. Check that `TEST_LOCATION` resolves
-   inside the repository root and not under `.git/`; if not, ask for another location. On
-   "Cancel", do not spawn.
+   and the repo's `AGENTS.md` may be part of the change. On "Cancel", do not spawn.
+   Record `PRE_STATUS` (`git status --porcelain --untracked-files=all`) as described in
+   `prove-finding` "Deleting a proof file".
 3. If any Blocking finding to prove has `Cost: minutes` or `Runner: integration`, tell the user
    the cost ("minutes: this starts the integration runner (see `How to run one test`)") and ask
    for confirmation. Pass
@@ -358,8 +359,12 @@ working tree is the change under review). The subagent never prompts the user.
 
 After the run, for each `Proven` finding ask (`question`, default first): "Delete the test
 (Recommended)" or "Keep the test in the working tree". There is no commit option here (Phase 6
-owns the commit). Delete the proof file yourself for "Delete" and also when the user does not
-answer. Then, per returned `PROOF_STATUS`:
+owns the commit). Delete the proof file for "Delete" and also when the user does not answer,
+following `prove-finding` "Deleting a proof file": the returned `TEST:` path must be inside
+the repository, outside `.git/`, untracked and absent from `PRE_STATUS`; otherwise do not
+delete it and tell the user. "Attach the test source to the issue?" may be offered too,
+following `prove-finding` "Attaching a proof" (never for a `Category: security` finding).
+Then, per returned `PROOF_STATUS`:
 - `Not reproduced`: before removing the finding from the Blocking list, show the user its
   `TEST_SOURCE` and `RUN_OUTPUT` and ask (`question`): "Keep the finding" (default) /
   "Confirm: drop this finding". One green test is not enough to dismiss a Blocking finding on
@@ -413,6 +418,15 @@ Spec file: SPEC_PATH
 When `PROOF_FILES` is not empty, also pass it as "Ignore these paths: they are proof tests kept
 from an earlier review round. Do not modify, delete, extend or reuse them, and do not create a
 test with the same class or file name."
+
+**Disabled regression proofs for this issue.** Before spawning Phase 4, search the repository for the
+marker `<ISSUE_KEY>: regression proof, re-enable together with the fix` (case-review commits
+proofs disabled with it; see `prove-finding` "Disabled proof syntax"). Pass every match in the same
+test-generation prompt, with the instruction: "These tests prove the bug this issue fixes and
+were committed disabled. Re-enable each one (remove the `@Disabled` annotation and its marker
+comments, or change `it.skip` back to `it`); they must pass after the fix. If one does not
+pass, report it as a Blocking problem instead of disabling it again." Add the re-enabled files
+to `TEST_FILES`.
 
 Record the output as `TEST_FILES`.
 
@@ -497,8 +511,10 @@ Use the `question` tool:
 
 If `PROOF_FILES` is not empty, use the kept-proof run from 6a (re-run it if code changed since).
 List the ones that now pass in the question and ask whether to stage them as regression tests
-alongside `TEST_FILES`. A proof that still fails blocks the gate with a warning: show it and do
-not offer "Commit now" until it passes or the user removes it.
+alongside `TEST_FILES`. Kept proofs were deliberately kept out of the Phase 5 test review, so
+show each one's full source in that question and say "not reviewed by Phase 5" next to it; it
+is staged only on an explicit yes for that file. A proof that still fails blocks the gate with a
+warning: show it and do not offer "Commit now" until it passes or the user removes it.
 
 When approved, use `eclipse-git_gitStatus` to see all changes. Stage every file
 belonging to this feature with `eclipse-git_gitAdd`.

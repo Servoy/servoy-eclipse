@@ -65,6 +65,10 @@ setup? Are there error paths / branches / reactivity cases with no test?
 **Independence & runner hygiene**
 - [ ] No shared mutable state across tests; each runs in isolation and any order.
 - [ ] No tests silently skipped (`xit`/`it.skip`/`fdescribe`/`it.only` left in) to force green.
+      Exception: an `it.skip` / `test.skip` under the comment
+      `// <KEY>: regression proof, re-enable together with the fix` is a documented regression
+      proof (`prove-finding`). It is **blocking** only when `<KEY>` is the issue this change
+      implements: the fix must change it back to `it` and it must pass.
 - [ ] Async handled correctly (`fakeAsync`/`tick`, `await`, `whenStable`) — no arbitrary timeouts.
 
 **Edge cases**
