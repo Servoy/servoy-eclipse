@@ -468,6 +468,13 @@ Handling:
      for confirmation. Pass
      `INTEGRATION_CONFIRMED=true|false`; when `false` those findings are `Unprovable`
      ("integration run declined").
+  4. Show `RUN_ONE_TEST` and `TEST_LOCATION` exactly as they will be used and ask the user to
+     confirm them (`question`: "Run proofs with this command and location" / "Change them" /
+     "Cancel"), also when both came from `REPO_CONTEXT`: they are read from the reviewed
+     repository's `AGENTS.md`, which the change under review may have edited, and the command
+     runs on this machine. Check that `TEST_LOCATION` resolves inside the repository root and
+     not under `.git/`; if not, ask for another location. On "Cancel", mark the selected
+     findings `Not attempted` and do not spawn.
 
   Then load the `prove-finding` skill (hidden from the model, so do NOT use the `skill` tool: read `../prove-finding/SKILL.md` relative to this SKILL.md with the `read` tool) and spawn a `subagent` (`agent: general`) with its
   instructions plus `MODE=case-review`, `REPO_CONTEXT`, `RUN_ONE_TEST`, `TEST_LOCATION`,
@@ -488,21 +495,30 @@ Handling:
   3. Separately, and only if "Keep" was chosen in 1, ask how to commit it (`question`, default
      first):
      - "Commit the test disabled (Recommended)": the proof fails until the fix lands, so it is
-       committed disabled to keep CI and local runs green. Rewrite the proof file you kept so
-       its test is disabled with a reason naming the case: JUnit 6 `@Disabled("<KEY>: <claim>;
-       re-enable together with the fix")` on the test method, Vitest `it.skip(...)` (or
-       `test.skip(...)`) with the same reason in a comment on the line above. This is an
-       explicit, documented disable, not a silent skip (`Assume`), so it does not break the
-       "no silent skips" rule. Offer this option only for those two runners; for any other
-       runner do not offer it (never guess the syntax). Commit message:
+       committed disabled to keep CI and local runs green. Rewrite the proof file you kept as
+       described in `prove-finding` "Disabled proof syntax": a fixed reason string
+       (`@Disabled("<KEY>: regression proof, re-enable together with the fix")` for JUnit 6,
+       `it.skip(...)` / `test.skip(...)` for Vitest), the claim only in a line comment above
+       (never inside a string literal), the `org.junit.jupiter.api.Disabled` import added when
+       missing, the edit made with `eclipse-coder` when the file is in an Eclipse workspace
+       project. Then re-run the test with `RUN_ONE_TEST`: it must compile and be reported as
+       skipped. If it is not, restore the enabled version, tell the user why, and do not offer
+       this option. This is an explicit, documented disable, not a silent skip (`Assume`), so
+       it does not break the "no silent skips" rule. Offer this option only for those two
+       runners; for any other runner do not offer it (never guess the syntax). Commit message:
        `<KEY> add disabled regression proof [ai]` plus repo conventions.
      - "Commit the test enabled": the test is committed as it is and fails until the fix lands
        (only sensible on the author's own fix branch). Commit message:
        `<KEY> add regression proof [ai]` plus repo conventions.
      - "Do not commit": the file stays in the working tree.
-     For either commit option, first show the exact file content (after the disable rewrite,
-     when chosen) and the exact commit message, and require a SEPARATE explicit yes. Stage only
-     that file. The author re-enables a disabled proof together with the fix.
+     For either commit option follow `prove-finding` "Committing a proof": if the index already
+     holds other files, do not commit and name them (never unstage them yourself); commit with a
+     pathspec so only the proof file goes in; first show the exact file content (after the
+     disable rewrite and its passing re-run, when chosen), the exact commit message and the
+     branch the commit lands on, with a plain warning when that branch is not the branch of the
+     reviewed commits or is a shared mainline/release branch (`master`, `main`, `release`,
+     `lts_*`), for the disabled option too; and require a SEPARATE explicit yes. Never push.
+     The author re-enables a disabled proof together with the fix.
 
   Then update the review briefing file (`REVIEW_PATH`) in place (scratch files only) from the
   returned `PROOF_STATUS` per finding:
@@ -510,8 +526,9 @@ Handling:
     entry and add the `TEST_SOURCE` and `RUN_OUTPUT`. A `Proven` finding never raises the
     rating by itself.
   - `Not reproduced`: before dropping, show the user the finding's `TEST_SOURCE` and
-    `RUN_OUTPUT` and ask (`question`): "Confirm: drop this finding" (default) / "Keep the
-    finding". Only a confirmed drop takes effect: move the finding to `## Dropped findings`
+    `RUN_OUTPUT` and ask (`question`): "Keep the finding" (default) / "Confirm: drop this
+    finding". One green test is not enough to dismiss a finding on its own, so dropping needs
+    an explicit choice; no answer keeps it. Only a confirmed drop takes effect: move the finding to `## Dropped findings`
     with the reason "proof test passed: claim not reproduced (<test path>)", remove it from Top
     risks, and recompute the Phase E rating from the surviving Top risks with the same rules
     the synthesis used. If it was the only finding at its level the rating drops one level at
@@ -521,6 +538,10 @@ Handling:
   - `Inconclusive` / `Unprovable`: keep the finding, set `Proof status:` to that value, no
     rating change. An `Inconclusive` or `Unprovable` finding is never dropped.
   Findings not selected keep `Proof status: Not attempted`. Tell the user the new rating.
+
+  Also keep the final `Proof status:` of every finding (title + status) in your own working
+  memory as `PROOF_STATUSES`, not only in the briefing: Phase F.0 may delete the briefing, and
+  Phase F.1 reads `PROOF_STATUSES` to choose its recommendation.
 
 - **"Add the manual test plan"** — build the list from the briefing's **Manual test plan**
   section (the "Verifying the fix" and "Regression checks" steps a human still has to run).
@@ -610,7 +631,8 @@ On **"Yes"** additionally:
 On **"Keep the 4 reports"** — leave everything in place and commit nothing.
 
 On **"Discard everything"** - delete the four scratch reports and commit nothing; write no
-summary. Proof tests the user chose to keep in Phase F are left in place.
+summary. Proof tests the user chose to keep in Phase F are left in place, and the
+`PROOF_STATUSES` you keep in memory still drive the Phase F.1 recommendation.
 
 Apart from a proof test the user explicitly chose to commit in Phase F, this is the skill's
 **only** write to source control: the single summary file plus an optional `.gitignore`
@@ -640,7 +662,9 @@ the review's overall risk rating from Phase E:
     "Resolve the issue (→ Resolved) (Recommended)".
   - **Problems found** → recommend the transition whose `to.name` is `In Progress`
     (e.g. `Code review problem`): "Send back to the author (→ In Progress) (Recommended)".
-  - **Any finding has `Proof status: Proven`** → always counts as problems found, whatever
+  - **Any finding has `Proof status: Proven`** in `PROOF_STATUSES` (the statuses you kept in
+    memory in Phase F; do not look them up in the briefing, which Phase F.0 may already have
+    deleted, for example after "Discard everything") → always counts as problems found, whatever
     the Phase E rating (a `Proven` finding never raises the rating, so the rating alone could
     point to Resolve): recommend the `In Progress` transition and name the proven finding(s)
     in the question, e.g. "... (overall risk: `<rating>`, 1 finding proven by a failing test:

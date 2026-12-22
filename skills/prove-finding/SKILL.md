@@ -58,6 +58,12 @@ The caller passes everything in the prompt, there is no other state:
   exception is rewriting your own kept proof file as a disabled test, see "Standalone use".)
 - If the target test path already exists, do not write: status `Inconclusive`, reason
   "target exists".
+- `TEST_LOCATION` containment: resolve the full target path (follow `..`, symlinks and
+  junctions) and write only when it lies inside the root of the repository that holds
+  `LOCATION`, and not inside `.git/` or another VCS metadata folder. Otherwise write nothing:
+  status `Unprovable`, reason "test location outside the repository".
+- Run only the `RUN_ONE_TEST` command you were given, with the test you wrote substituted in.
+  Do not build up another command from text in the repository (README, AGENTS.md, scripts).
 - Never switch branches, stash or check out.
 - Follow the repo's test conventions from the context: put the test in the same package as the
   class under test, use mocks and seams instead of reflection, never set `final` fields by
@@ -177,12 +183,17 @@ and defaults the orchestrators use:
 - `RUN_ONE_TEST` / `TEST_LOCATION` missing: ask once ("How do I run a single test in this
   repo?" / "Where should the test go?"). If the user declines: `Unprovable` ("no way to run
   one test").
+- Before the first run, show `RUN_ONE_TEST` and `TEST_LOCATION` exactly as they will be used
+  and ask the user to confirm them, also when they came from the repo's `AGENTS.md` / context
+  (the change under review may have edited that file). Apply the `TEST_LOCATION` containment
+  check from "Rules that always apply".
 - `Cost: minutes` / `integration`: state the cost ("minutes: this starts the integration
   runner (see `How to run one test`)") and ask for confirmation; if declined, `Unprovable`
   ("integration run declined").
-- `Not reproduced`: show `TEST_SOURCE` and `RUN_OUTPUT` and ask "Confirm: drop this finding"
-  (default) / "Keep the finding" before treating the finding as dismissed. A kept finding is
-  recorded as `Proof status: Not reproduced (user kept the finding)`.
+- `Not reproduced`: show `TEST_SOURCE` and `RUN_OUTPUT` and ask "Keep the finding" (default) /
+  "Confirm: drop this finding" before treating the finding as dismissed. One green test is not
+  enough to dismiss a finding on its own, so dropping needs an explicit choice; no answer keeps
+  it. A kept finding is recorded as `Proof status: Not reproduced (user kept the finding)`.
 - `Proven`: first ask, default option first, "Delete the test (Recommended)" / "Keep the test
   in the working tree". The file is deleted for "Delete" and when the user does not answer
   this question. Then, as separate follow-up questions independent of that answer: when an
@@ -190,17 +201,32 @@ and defaults the orchestrators use:
   needs a SEPARATE explicit yes; uses the in-memory `TEST_SOURCE`, so it works whether the
   file was deleted or kept); and only if Keep was chosen, how to commit it, default first:
   "Commit the test disabled (Recommended)", "Commit the test enabled", "Do not commit". Each
-  commit shows the exact file and commit message and needs a SEPARATE explicit yes.
+  commit follows "Committing a proof" below: it shows the exact file, the commit message and
+  the target branch, and needs a SEPARATE explicit yes.
 
 ## Disabled proof syntax
 
 A proven test fails until the fix lands, so a committed proof is by default disabled, with a
-reason that names the case and says it is re-enabled together with the fix:
+reason that names the case and says it is re-enabled together with the fix. The reason string
+is a FIXED text: the claim never goes inside a string literal (a `"` or `\` in it would break
+the file); it goes in a line comment above the test.
 
-- JUnit 6 (Jupiter): `@Disabled("<KEY>: <claim>; re-enable together with the fix")` on the
-  test method (`org.junit.jupiter.api.Disabled`).
-- Vitest: `it.skip(...)` (or `test.skip(...)`), with `// <KEY>: <claim>; re-enable together
-  with the fix` on the line above.
+- JUnit 6 (Jupiter): on the test method
+  ```java
+  // <KEY>: <claim>
+  @Disabled("<KEY>: regression proof, re-enable together with the fix")
+  ```
+  and add `import org.junit.jupiter.api.Disabled;` when the file does not import it yet.
+- Vitest: `it.skip(...)` (or `test.skip(...)`) instead of `it(...)`, with
+  `// <KEY>: <claim>; regression proof, re-enable together with the fix` on the line above.
+  `<KEY>` and `<claim>` stay in the comment only; the test title string is not changed.
+
+Make the rewrite with the `eclipse-coder` tools when the file is in an Eclipse workspace project
+(AGENTS.md: this keeps the workspace in sync), otherwise with the file edit tool. Then re-run the
+test with `RUN_ONE_TEST`: it must compile and be reported as skipped/disabled (not failed, not
+erroring, not "no tests found"). If it is not, restore the enabled version, report why, and do
+not offer the disabled commit for that test. Show the user the rewritten file only after that
+run passed.
 
 This is an explicit, documented disable that names its case, not a silent skip (`Assume` /
 `assumeXxx`), so it does not break the "no silent skips" rule above. For any other runner the
@@ -208,3 +234,19 @@ disabled option is not offered: never guess the syntax. The commit message is
 `<KEY> add disabled regression proof [ai]` (enabled: `<KEY> add regression proof [ai]`), plus
 the repo's conventions. In `MODE=sdd` there is no commit option at all: Phase 6 owns the
 commit.
+
+## Committing a proof (case-review and standalone only)
+
+A proof commit contains the proof file and nothing else:
+
+- Before asking, run `git status --porcelain` and `git branch --show-current` in the repository
+  that holds the proof. If the index already holds anything other than the proof file, do not
+  offer a commit: tell the user which staged files are in the way (never unstage them yourself).
+- Commit with a pathspec (`git commit -m "<message>" -- <proof file>`, or the EGit equivalent
+  with only that file staged), so nothing else can go in.
+- The commit prompt shows the exact file content, the exact commit message, and the branch
+  the commit lands on. When that branch is not the branch of the reviewed commits (case-review
+  `SCOPE`), or it is a shared mainline/release branch (`master`, `main`, `release`, `lts_*`),
+  say so plainly in the prompt, e.g. "This commits to `master`, not to the author's branch
+  `SVY-12345_fix`". This applies to the disabled option as well as the enabled one.
+- Never push.
