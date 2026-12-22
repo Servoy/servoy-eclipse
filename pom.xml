@@ -32,7 +32,7 @@
 		         mvn verify -Pintegration -pl <this list> -am
 		     A new integration project is added here (and to the modules of the plugins profile); the Jenkinsfile fails the
 		     stage when a <plugin>.integration.tests project of the repository is missing from this list. -->
-		<integration.test.projects>com.servoy.eclipse.ui.integration.tests,com.servoy.eclipse.core.integration.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests,com.servoy.eclipse.designer.integration.tests,com.servoy.eclipse.exporter.ngdesktop.integration.tests</integration.test.projects>
+		<integration.test.projects>com.servoy.eclipse.ui.integration.tests,com.servoy.eclipse.core.integration.tests,com.servoy.eclipse.cypress.integration.tests,com.servoy.eclipse.ngclient.ui.integration.tests,com.servoy.eclipse.model.integration.tests,com.servoy.eclipse.designer.integration.tests,com.servoy.eclipse.exporter.ngdesktop.integration.tests,com.servoy.eclipse.exporter.mobile.integration.tests</integration.test.projects>
 		<!-- The tycho-surefire (OSGi / workbench) run of an eclipse-test-plugin, and the preparation it needs (Servoy install,
 		     JaCoCo agent): skipped, except in a .integration.tests project built with -Pintegration (its integration profile sets
 		     it to false). -->
@@ -932,6 +932,7 @@
 				<module>com.servoy.eclipse.core.integration.tests</module>
 				<module>com.servoy.eclipse.designer.integration.tests</module>
 				<module>com.servoy.eclipse.exporter.ngdesktop.integration.tests</module>
+				<module>com.servoy.eclipse.exporter.mobile.integration.tests</module>
 			</modules>
 			<build>
 			 <plugins>
