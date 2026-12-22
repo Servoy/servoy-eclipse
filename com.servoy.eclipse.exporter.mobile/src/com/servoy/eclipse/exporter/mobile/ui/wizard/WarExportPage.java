@@ -18,14 +18,11 @@
 package com.servoy.eclipse.exporter.mobile.ui.wizard;
 
 import java.io.File;
-import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 
-import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.equinox.security.storage.ISecurePreferences;
 import org.eclipse.equinox.security.storage.SecurePreferencesFactory;
 import org.eclipse.equinox.security.storage.StorageException;
-import org.eclipse.jface.operation.IRunnableWithProgress;
 import org.eclipse.jface.resource.ImageDescriptor;
 import org.eclipse.jface.wizard.IWizardPage;
 import org.eclipse.jface.wizard.WizardPage;
@@ -248,16 +245,8 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 
 		container.setLayout(groupLayout);
 
-		String defaultPath = getDialogSettings().get(OUTPUT_PATH_KEY);
-		if (defaultPath != null)
-		{
-			outputText.setText(defaultPath);
-		}
-		else
-		{
-			File webappsFolder = new File(ApplicationServerRegistry.get().getServoyApplicationServerDirectory(), "server/webapps");
-			outputText.setText(webappsFolder.getAbsolutePath());
-		}
+		outputText.setText(
+			WarExportPageLogic.initialOutputPath(getDialogSettings(), () -> ApplicationServerRegistry.get().getServoyApplicationServerDirectory()));
 
 		savePasswordCheck.setSelection(getDialogSettings().getBoolean(IN_SECURE_STORE));
 		//load existing PhoneGap accounts
@@ -285,7 +274,7 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 		exportAsWar.addSelectionListener(selectionListener);
 		exportUsingPhoneGap.addSelectionListener(selectionListener);
 
-		boolean isWarExport = getDialogSettings().get(WAR_EXPORT_TYPE_KEY) != null ? getDialogSettings().getBoolean(WAR_EXPORT_TYPE_KEY) : true;
+		boolean isWarExport = WarExportPageLogic.isWarExport(getDialogSettings());
 		exportAsWar.setSelection(isWarExport);
 		exportUsingPhoneGap.setSelection(!isWarExport);
 		setExportType();
@@ -293,45 +282,41 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 
 	private void loadPhoneGapAccounts()
 	{
-		// check for PhoneGap secure storage
-		ISecurePreferences securePreferences = SecurePreferencesFactory.getDefault();
-		if (securePreferences.nodeExists(SECURE_STORAGE_ACCOUNTS_NODE))
+		final ISecurePreferences node = WarExportPageLogic.loadPhoneGapAccounts(SecurePreferencesFactory.getDefault(),
+			getDialogSettings().get(PHONEGAP_EMAIL), new WarExportPageLogic.AccountFields()
+			{
+				public void addAccount(String email)
+				{
+					phoneGapUsername.add(email);
+				}
+
+				public void selectAccount(String email)
+				{
+					phoneGapUsername.select(phoneGapUsername.indexOf(email));
+				}
+
+				public void setAccountText(String email)
+				{
+					phoneGapUsername.setText(email);
+				}
+
+				public void selectFirstAccount()
+				{
+					phoneGapUsername.select(0);
+				}
+
+				public String getAccountText()
+				{
+					return phoneGapUsername.getText();
+				}
+
+				public void setPassword(String password)
+				{
+					phoneGapPassword.setText(password);
+				}
+			});
+		if (node != null)
 		{
-			final ISecurePreferences node = securePreferences.node(SECURE_STORAGE_ACCOUNTS_NODE);
-			try
-			{
-				boolean foundLastAccountUsed = false;
-				for (String emailKey : node.keys())
-				{
-					String password = node.get(emailKey, null);
-					if (password != null) phoneGapUsername.add(emailKey);
-					if (getDialogSettings().get(PHONEGAP_EMAIL) != null && getDialogSettings().get(PHONEGAP_EMAIL).equals(emailKey))
-					{
-						// select last account used
-						phoneGapUsername.select(phoneGapUsername.indexOf(emailKey));
-						phoneGapPassword.setText(node.get(emailKey, null));
-						foundLastAccountUsed = true;
-					}
-				}
-				if (!foundLastAccountUsed)
-				{
-					if (getDialogSettings().get(PHONEGAP_EMAIL) != null)
-					{
-						// fill in the last used email address
-						phoneGapUsername.setText(getDialogSettings().get(PHONEGAP_EMAIL));
-					}
-					else
-					{
-						// select the first element in accounts list
-						phoneGapUsername.select(0);
-						if (phoneGapUsername.getText() != null) phoneGapPassword.setText(node.get(phoneGapUsername.getText(), null));
-					}
-				}
-			}
-			catch (StorageException e)
-			{
-				Debug.error(e);
-			}
 			phoneGapUsername.addSelectionListener(new SelectionAdapter()
 			{
 				@Override
@@ -348,10 +333,6 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 					}
 				}
 			});
-		}
-		else if (getDialogSettings().get(PHONEGAP_EMAIL) != null)
-		{
-			phoneGapUsername.setText(getDialogSettings().get(PHONEGAP_EMAIL)); // fill in the last used email address
 		}
 	}
 
@@ -412,30 +393,12 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 			}
 			else
 			{
-				final String[] errorMessage = new String[1];
-				final String username = phoneGapUsername.getText();
-				final String password = phoneGapPassword.getText();
-				try
+				String errorMessage = WarExportPageLogic.loadPhoneGapAccount(
+					runnable -> PlatformUI.getWorkbench().getProgressService().busyCursorWhile(runnable), pgAppPage.getConnector(),
+					phoneGapUsername.getText(), phoneGapPassword.getText());
+				if (errorMessage != null)
 				{
-					PlatformUI.getWorkbench().getProgressService().busyCursorWhile(new IRunnableWithProgress()
-					{
-						public void run(IProgressMonitor monitor) throws InvocationTargetException, InterruptedException
-						{
-							errorMessage[0] = pgAppPage.getConnector().loadPhoneGapAcount(username, password);
-
-							// in case one uses his github account to login to phonegap
-//							errorMessage[0] = pgAppPage.getConnector().loadPhoneGapAcount("BTsF5NMzv2NdKxQ9noCq"); // your Phonegap Build token here (generated on the site)
-						}
-					});
-				}
-				catch (Exception ex)
-				{
-					ServoyLog.logError(ex);
-					errorMessage[0] = ex.getMessage();
-				}
-				if (errorMessage[0] != null)
-				{
-					setErrorMessage(errorMessage[0]);
+					setErrorMessage(errorMessage);
 					return null;
 				}
 				pgAppPage.populateExistingApplications();
@@ -447,94 +410,34 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 
 	public String exportWar()
 	{
-		String serverDir = ApplicationServerRegistry.get().getServoyApplicationServerDirectory();
-		if (!serverDir.endsWith(File.separator)) serverDir = serverDir + File.separator;
-		serverDir = new StringBuilder(serverDir).append("server").append(File.separator).append("webapps").append(File.separator).toString();
-		String outputFolder = getOutputFolder();
-		if (!outputFolder.endsWith(File.pathSeparator)) outputFolder = outputFolder + File.separator;
+		boolean isLocalDeploy = WarExportPageLogic.isLocalDeploy(ApplicationServerRegistry.get().getServoyApplicationServerDirectory(), getOutputFolder());
 
 		EditorUtil.saveDirtyEditors(getShell(), true);
-		boolean isLocalDeploy = serverDir.equalsIgnoreCase(outputFolder);
-		String error = doExport(isLocalDeploy && finishPage.isOpenUrl() ? 3000 : 0);
+		String error = doExport(WarExportPageLogic.exportDelay(isLocalDeploy, finishPage.isOpenUrl()));
 		if (isLocalDeploy)
 		{
-			finishPage.setApplicationURL(new StringBuilder("http://localhost:").append(ApplicationServerRegistry.get().getWebServerPort()).append("/").append(
-				mobileExporter.getSolutionName()).append("/index.html").toString(), "Open WAR application in browser at finish.", false);
+			finishPage.setApplicationURL(
+				WarExportPageLogic.localApplicationUrl(ApplicationServerRegistry.get().getWebServerPort(), mobileExporter.getSolutionName()),
+				"Open WAR application in browser at finish.", false);
 			finishPage.createControl(WarExportPage.this.getControl().getParent());
 			finishPage.getControl().getParent().layout(true);
 		}
-		finishPage.setTextMessage(error == null ? "War file was successfully exported to: " +
-			new File(mobileExporter.getOutputFolder().getAbsolutePath(), mobileExporter.getSolutionName() + ".war").getAbsolutePath()
-			: "Unexpected exception while exporting war file: " + error);
+		finishPage.setTextMessage(WarExportPageLogic.exportResultMessage(error, mobileExporter));
 		return error;
 	}
 
 	private String doExport(final long delayAfterExport)
 	{
-		final String[] errorMessage = new String[1];
-
-		IRunnableWithProgress job = new IRunnableWithProgress()
-		{
-			public void run(IProgressMonitor monitor) throws InvocationTargetException, InterruptedException
-			{
-				try
-				{
-					mobileExporter.doExport(false, monitor);
-				}
-				catch (Exception ex)
-				{
-					ServoyLog.logError(ex);
-					errorMessage[0] = ex.getMessage();
-				}
-				if (delayAfterExport > 0) Thread.sleep(delayAfterExport);
-			}
-		};
-		try
-		{
-			getContainer().run(true, false, job);
-		}
-		catch (Exception e)
-		{
-			ServoyLog.logError(e);
-		}
-		return errorMessage[0];
+		return WarExportPageLogic.export(mobileExporter, delayAfterExport, job -> getContainer().run(true, false, job));
 	}
 
 	@Override
 	public String getErrorMessage()
 	{
-		if (isWarExport())
-		{
-			if (getOutputFolder() == null || "".equals(getOutputFolder()))
-			{
-				return "No output directory specified";
-			}
-			File outputFile = new File(getOutputFolder());
-			if (!outputFile.exists())
-			{
-				return "Output folder doesn't exist.";
-			}
-			if (!outputFile.isDirectory())
-			{
-				return "Output path is not a folder.";
-			}
-			if (!outputFile.canWrite())
-			{
-				return "Output folder cannot be written.";
-			}
-		}
-		else
-		{
-			if (phoneGapUsername.getText() == null || "".equals(phoneGapUsername.getText()))
-			{
-				return "No PhoneGap username specified.";
-			}
-			if (phoneGapPassword.getText() == null || "".equals(phoneGapPassword.getText()))
-			{
-				return "No PhoneGap password specified.";
-			}
-		}
-		return super.getErrorMessage();
+		boolean warExport = isWarExport();
+		String error = WarExportPageLogic.errorMessage(warExport, warExport ? getOutputFolder() : null, warExport ? null : phoneGapUsername.getText(),
+			warExport ? null : phoneGapPassword.getText());
+		return error != null ? error : super.getErrorMessage();
 	}
 
 	String getPassword()
@@ -550,35 +453,14 @@ public class WarExportPage extends WizardPage implements IMobileExportProperties
 	@Override
 	public boolean saveProperties()
 	{
-		if (isWarExport())
+		boolean warExport = isWarExport();
+		String error = WarExportPageLogic.saveProperties(getDialogSettings(), SecurePreferencesFactory::getDefault, warExport,
+			warExport ? getOutputFolder() : null, warExport ? null : phoneGapUsername.getText(), warExport ? null : phoneGapPassword.getText(),
+			!warExport && savePasswordCheck.getSelection());
+		if (error != null)
 		{
-			getDialogSettings().put(WarExportPage.OUTPUT_PATH_KEY, getOutputFolder());
-		}
-		else
-		{
-			getDialogSettings().put(WarExportPage.PHONEGAP_EMAIL, phoneGapUsername.getText());
-			getDialogSettings().put(WarExportPage.IN_SECURE_STORE, savePasswordCheck.getSelection());
-			if (savePasswordCheck.getSelection())
-			{
-				// new PhoneGap account or updating existing account
-				ISecurePreferences securePreferences = SecurePreferencesFactory.getDefault();
-				ISecurePreferences node = securePreferences.node(SECURE_STORAGE_ACCOUNTS_NODE);
-				String password = phoneGapPassword.getText();
-				String username = phoneGapUsername.getText();
-				try
-				{
-					if (!password.equals(node.get(username, null)))
-					{
-						node.put(username, password, true);
-					}
-				}
-				catch (StorageException e)
-				{
-					Debug.error(e);
-					setErrorMessage("Cannot save the password to Secure Storage: " + e.getMessage() + " Please check your Secure Storage settings.");
-					return false;
-				}
-			}
+			setErrorMessage(error);
+			return false;
 		}
 		return true;
 	}

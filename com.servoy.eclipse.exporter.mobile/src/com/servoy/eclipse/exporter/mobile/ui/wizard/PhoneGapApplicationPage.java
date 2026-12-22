@@ -21,12 +21,6 @@ import java.io.File;
 import java.net.URL;
 import java.util.Arrays;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.xpath.XPath;
-import javax.xml.xpath.XPathConstants;
-import javax.xml.xpath.XPathExpression;
-import javax.xml.xpath.XPathFactory;
-
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.CheckboxTableViewer;
 import org.eclipse.jface.viewers.LabelProvider;
@@ -49,15 +43,11 @@ import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.browser.IWebBrowser;
 import org.eclipse.ui.browser.IWorkbenchBrowserSupport;
-import org.w3c.dom.Document;
-import org.w3c.dom.Node;
-import org.xml.sax.SAXException;
 
 import com.servoy.eclipse.exporter.mobile.ui.wizard.ExportMobileWizard.IMobileExportPropertiesPage;
 import com.servoy.eclipse.model.mobile.exporter.MobileExporter;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.util.EditorUtil;
-import com.servoy.j2db.util.Utils;
 
 /**
  * @author lvostinar
@@ -307,9 +297,7 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 	private void setDefaultPageData()
 	{
 		String solutionName = exporter.getSolutionName();
-		String hasConfig = getDialogSettings().get(HAS_CONFIG_FILE_KEY + solutionName);
-		boolean hasConfigXml = hasConfig != null ? Utils.getAsBoolean(hasConfig) : true;
-		if (hasConfigXml)
+		if (PhoneGapApplicationPageLogic.hasConfigXml(getDialogSettings(), solutionName))
 		{
 			btnUseConfigXml.setSelection(true);
 			String config_path = getDialogSettings().get(CONFIG_FILE_PATH_KEY + solutionName);
@@ -319,15 +307,12 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 		else
 		{
 			btnUsePhonegap.setSelection(true);
-			String applicationName = getDialogSettings().get(APPLICATION_NAME_KEY + solutionName);
-			String description = getDialogSettings().get(APPLICATION_DESCRIPTION_KEY + solutionName);
-			String version = getDialogSettings().get(APPLICATION_VERSION_KEY + solutionName);
-			String icon = getDialogSettings().get(APPLICATION_ICON_KEY + solutionName);
-			applicationNameCombo.setText(applicationName != null ? applicationName : "");
-			txtDescription.setText(description != null ? description : "");
-			txtVersion.setText(version != null ? version : "");
-			btnPublic.setSelection(getDialogSettings().getBoolean(IS_APPLICATION_PUBLIC_KEY + solutionName));
-			iconPath.setText(icon != null ? icon : "");
+			PhoneGapApplicationPageLogic.PhoneGapFields fields = PhoneGapApplicationPageLogic.phoneGapFields(getDialogSettings(), solutionName);
+			applicationNameCombo.setText(fields.applicationName());
+			txtDescription.setText(fields.description());
+			txtVersion.setText(fields.version());
+			btnPublic.setSelection(fields.publicApplication());
+			iconPath.setText(fields.icon());
 			enablePhoneGapApplicationFields();
 		}
 		String[] selectedCertificates = loadSelectedCertificates();
@@ -338,12 +323,7 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 
 	private String[] loadSelectedCertificates()
 	{
-		String certificates = getDialogSettings().get(CERTIFICATES_KEY + exporter.getSolutionName());
-		if (certificates != null)
-		{
-			return certificates.split(",");
-		}
-		return null;
+		return PhoneGapApplicationPageLogic.selectedCertificates(getDialogSettings(), exporter.getSolutionName());
 	}
 
 	private void enableConfigXmlFields()
@@ -391,56 +371,15 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 		{
 			EditorUtil.saveDirtyEditors(getShell(), true);
 
-			File configFile = getConfigFile();
-
-			String appName = null;
-			String appVersion = null;
-			String appDescription = null;
-			String path = null;
-			if (btnUsePhonegap.getSelection())
-			{
-				appName = applicationNameCombo.getText();
-				appVersion = txtVersion.getText();
-				appDescription = txtDescription.getText();
-				path = iconPath.getText();
-			}
-			else
-			{
-				appName = getConfigApplicationName(configFile);
-			}
-
-			String[] selectedCertificates = getSelectedCerticates();
-			boolean appPublic = btnPublic.getSelection();
-
-			return new PhoneGapApplication(appName, appVersion, appDescription, appPublic, path, selectedCertificates);
+			return PhoneGapApplicationPageLogic.application(btnUsePhonegap.getSelection(), applicationNameCombo.getText(), txtVersion.getText(),
+				txtDescription.getText(), iconPath.getText(), getConfigFile(), getSelectedCerticates(), btnPublic.getSelection());
 		}
 		return null;
 	}
 
 	String getConfigApplicationName(File configFile) throws Exception
 	{
-		try
-		{
-			DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-			Document document = dbf.newDocumentBuilder().parse(configFile);
-			XPathFactory xpf = XPathFactory.newInstance();
-			XPath xpath = xpf.newXPath();
-			XPathExpression expression = xpath.compile("/widget/name");
-
-			Node node = (Node)expression.evaluate(document, XPathConstants.NODE);
-			if (node == null || node.getTextContent() == null || "".equals(node.getTextContent()))
-			{
-				throw new Exception("The XML configuration file does not specify the application name.");
-			}
-			else
-			{
-				return node.getTextContent();
-			}
-		}
-		catch (SAXException e)
-		{
-			throw new Exception("The XML configuration file cannot be parsed: " + e.getMessage());
-		}
+		return PhoneGapApplicationPageLogic.configApplicationName(configFile);
 	}
 
 	@Override
@@ -449,15 +388,9 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 		//in case the export type is war, we don't care about these errors (to enable the 'Finish' button)
 		if (warExportPage.isWarExport()) return null;
 
-		if (btnUsePhonegap.getSelection() && (applicationNameCombo.getText() == null || "".equals(applicationNameCombo.getText())))
-		{
-			return "No PhoneGap application name specified.";
-		}
-		if (btnUseConfigXml.getSelection() && (configPath.getText() == null || "".equals(configPath.getText())))
-		{
-			return "No config.xml file specified.";
-		}
-		return super.getErrorMessage();
+		String error = PhoneGapApplicationPageLogic.errorMessage(false, btnUsePhonegap.getSelection(), applicationNameCombo.getText(),
+			btnUseConfigXml.getSelection(), configPath.getText());
+		return error != null ? error : super.getErrorMessage();
 	}
 
 	public PhoneGapConnector getConnector()
@@ -484,7 +417,7 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 
 	private void setSelectedCertificates(String[] certificates)
 	{
-		certificatesViewer.setCheckedElements((certificates != null) ? certificates : new String[] { });
+		certificatesViewer.setCheckedElements(PhoneGapApplicationPageLogic.certificatesOrEmpty(certificates));
 	}
 
 	private void selectConfigType()
@@ -514,7 +447,7 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 
 	public File getConfigFile()
 	{
-		return (btnUseConfigXml.getSelection() && "".equals(configPath.getText())) ? null : new File(configPath.getText());
+		return PhoneGapApplicationPageLogic.configFile(btnUseConfigXml.getSelection(), configPath.getText());
 	}
 
 	/**
@@ -533,31 +466,10 @@ public class PhoneGapApplicationPage extends WizardPage implements IMobileExport
 	@Override
 	public boolean saveProperties()
 	{
-		String solutionName = exporter.getSolutionName();
-		getDialogSettings().put(HAS_CONFIG_FILE_KEY + solutionName, btnUseConfigXml.getSelection());
-		getDialogSettings().put(CONFIG_FILE_PATH_KEY + solutionName, configPath.getText());
-		getDialogSettings().put(APPLICATION_NAME_KEY + solutionName, applicationNameCombo.getText());
-		getDialogSettings().put(APPLICATION_DESCRIPTION_KEY + solutionName, txtDescription.getText());
-		getDialogSettings().put(APPLICATION_VERSION_KEY + solutionName, txtVersion.getText());
-		getDialogSettings().put(IS_APPLICATION_PUBLIC_KEY + solutionName, btnPublic.getSelection());
-		getDialogSettings().put(APPLICATION_ICON_KEY + solutionName, iconPath.getText());
-		storeSelectedCertificates();
-		getDialogSettings().put(OPEN_PHONEGAP_BUILD_PAGE_KEY, btnOpenPhonegapLink.getSelection());
+		PhoneGapApplicationPageLogic.saveProperties(getDialogSettings(), exporter.getSolutionName(),
+			new PhoneGapApplicationPageLogic.PageProperties(btnUseConfigXml.getSelection(), configPath.getText(), applicationNameCombo.getText(),
+				txtDescription.getText(), txtVersion.getText(), btnPublic.getSelection(), iconPath.getText(), getSelectedCerticates(),
+				btnOpenPhonegapLink.getSelection()));
 		return true;
-	}
-
-	private void storeSelectedCertificates()
-	{
-		String[] selectedCertificates = getSelectedCerticates();
-		String certificates = "";
-		for (int i = 0; i < selectedCertificates.length; i++)
-		{
-			certificates += selectedCertificates[i];
-			if (i < selectedCertificates.length - 1) certificates += ",";
-		}
-		if (!certificates.equals(""))
-		{
-			getDialogSettings().put(CERTIFICATES_KEY + exporter.getSolutionName(), certificates);
-		}
 	}
 }

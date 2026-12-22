@@ -17,8 +17,6 @@
 
 package com.servoy.eclipse.exporter.mobile.ui.wizard;
 
-import java.util.Arrays;
-
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.ListViewer;
 import org.eclipse.jface.wizard.WizardPage;
@@ -90,15 +88,9 @@ public class MediaOrderPage extends WizardPage
 				int[] selectionIndices = list.getSelectionIndices();
 				if (selectionIndices.length > 0)
 				{
-					Arrays.sort(selectionIndices);
-					if (selectionIndices[0] > 0)
+					java.util.List<String> input = (java.util.List<String>)listViewer.getInput();
+					if (MediaOrderPageLogic.moveUp(input, selectionIndices))
 					{
-						java.util.List<String> input = (java.util.List<String>)listViewer.getInput();
-						for (int index : selectionIndices)
-						{
-							String obj = input.remove(index - 1);
-							input.add(index, obj);
-						}
 						listViewer.refresh();
 						mobileExporter.setMediaOrder(input);
 					}
@@ -116,15 +108,9 @@ public class MediaOrderPage extends WizardPage
 				int[] selectionIndices = list.getSelectionIndices();
 				if (selectionIndices.length > 0)
 				{
-					Arrays.sort(selectionIndices);
 					java.util.List<String> input = (java.util.List<String>)listViewer.getInput();
-					if (selectionIndices[selectionIndices.length - 1] < (input.size() - 1))
+					if (MediaOrderPageLogic.moveDown(input, selectionIndices))
 					{
-						for (int i = selectionIndices.length; --i >= 0;)
-						{
-							String obj = input.remove(selectionIndices[i] + 1);
-							input.add(selectionIndices[i], obj);
-						}
 						listViewer.refresh();
 					}
 					mobileExporter.setMediaOrder(input);

@@ -74,19 +74,26 @@ public class LicensePage extends WizardPage implements IMobileExportPropertiesPa
 
 		final GroupLayout groupLayout = new GroupLayout(container);
 		groupLayout.setHorizontalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
-			groupLayout.createSequentialGroup().addContainerGap().add(groupLayout.createParallelGroup(GroupLayout.LEADING).add(companyLabel).add(licenseLabel)).addPreferredGap(
-				LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.TRAILING).add(companyText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseText,
-					GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE).add(
-					validationLabel)).addContainerGap()));
+			groupLayout.createSequentialGroup().addContainerGap().add(groupLayout.createParallelGroup(GroupLayout.LEADING).add(companyLabel).add(licenseLabel))
+				.addPreferredGap(
+					LayoutStyle.RELATED)
+				.add(
+					groupLayout.createParallelGroup(GroupLayout.TRAILING).add(companyText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseText,
+						GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE).add(
+							validationLabel))
+				.addContainerGap()));
 		groupLayout.setVerticalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
 			groupLayout.createSequentialGroup().addContainerGap().add(
 				groupLayout.createParallelGroup(GroupLayout.LEADING).add(companyText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-					GroupLayout.PREFERRED_SIZE).add(companyLabel)).addPreferredGap(LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(licenseText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-					GroupLayout.PREFERRED_SIZE).add(licenseLabel)).addPreferredGap(LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(licenseButton)).addPreferredGap(LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(validationLabel)).addContainerGap()));
+					GroupLayout.PREFERRED_SIZE).add(companyLabel))
+				.addPreferredGap(LayoutStyle.RELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(licenseText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+						GroupLayout.PREFERRED_SIZE).add(licenseLabel))
+				.addPreferredGap(LayoutStyle.RELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.BASELINE).add(licenseButton))
+				.addPreferredGap(LayoutStyle.RELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.BASELINE).add(validationLabel))
+				.addContainerGap()));
 		container.setLayout(groupLayout);
 
 		licenseButton.addSelectionListener(new SelectionAdapter()
@@ -108,7 +115,7 @@ public class LicensePage extends WizardPage implements IMobileExportPropertiesPa
 		{
 			licenseText.setText(license);
 		}
-		if (company != null && !"".equals(company))
+		if (LicensePageLogic.checkOnOpen(company))
 		{
 			checkLicense(container, validationLabel);
 		}
@@ -116,25 +123,15 @@ public class LicensePage extends WizardPage implements IMobileExportPropertiesPa
 
 	private void checkLicense(Composite container, Label validationLabel)
 	{
-		if (ApplicationServerRegistry.get().checkMobileLicense(companyText.getText(), licenseText.getText()))
-		{
-			validationLabel.setForeground(container.getDisplay().getSystemColor(SWT.COLOR_BLACK));
-			validationLabel.setText("License OK");
-			mobileExporter.setSkipConnect(true);
-		}
-		else
-		{
-			validationLabel.setForeground(container.getDisplay().getSystemColor(SWT.COLOR_RED));
-			validationLabel.setText("License invalid");
-			mobileExporter.setSkipConnect(false);
-		}
+		boolean valid = LicensePageLogic.checkLicense(ApplicationServerRegistry.get(), mobileExporter, companyText.getText(), licenseText.getText());
+		validationLabel.setForeground(container.getDisplay().getSystemColor(valid ? SWT.COLOR_BLACK : SWT.COLOR_RED));
+		validationLabel.setText(valid ? LicensePageLogic.LICENSE_OK : LicensePageLogic.LICENSE_INVALID);
 		container.layout();
 	}
 
 	public boolean saveProperties()
 	{
-		getDialogSettings().put(COMPANY_KEY, companyText.getText());
-		getDialogSettings().put(LICENSE_KEY, licenseText.getText());
+		LicensePageLogic.saveProperties(getDialogSettings(), companyText.getText(), licenseText.getText());
 		return true;
 	}
 

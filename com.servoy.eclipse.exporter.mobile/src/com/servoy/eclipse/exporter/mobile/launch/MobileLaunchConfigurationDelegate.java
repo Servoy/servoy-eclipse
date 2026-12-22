@@ -86,30 +86,20 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 			File warFinalLocation = getWarExportDir(configuration);
 			File tmpWarFile = tmpExportFolder.listFiles()[0]; // the temp dir should now contain a single .war file - otherwise we can accept a RuntimeException
 
-			String dirName = tmpWarFile.getName().substring(0, tmpWarFile.getName().length() - 4); // drop the ".war" extension
-			File finalWarFile = new File(warFinalLocation, tmpWarFile.getName());
-			File finalWarDir = new File(warFinalLocation, dirName);
-
 			// we initially traced actual deployment folder, but since Tomcat 7 that was not enough, there was an additional delay until app. was accessible, so
 			// now we track the internal Tomcat created one;
-			File warDeploymentTrackingDir = new File(warFinalLocation, "../work/Catalina/localhost/" + dirName);
+			MobileLaunchConfigurationDelegateLogic.DeploymentPaths paths = MobileLaunchConfigurationDelegateLogic.deploymentPaths(warFinalLocation,
+				tmpWarFile.getName());
+			File finalWarFile = paths.finalWarFile();
+			File finalWarDir = paths.finalWarDir();
+			File warDeploymentTrackingDir = paths.trackingDir();
 
 			beforeWaitForDeployment(monitor, configuration);
 
 			// actual deployment/move
 			long startTimestamp = System.currentTimeMillis();
 
-			int maxWaitTime;
-			try
-			{
-				maxWaitTime = Integer.parseInt(configuration.getAttribute(IMobileLaunchConstants.MAX_WAR_DEPLOYMENT_TIME,
-					IMobileLaunchConstants.DEFAULT_MAX_WAR_DEPLOYMENT_TIME));
-			}
-			catch (NumberFormatException ex)
-			{
-				maxWaitTime = Integer.parseInt(IMobileLaunchConstants.DEFAULT_MAX_WAR_DEPLOYMENT_TIME);
-			}
-			maxWaitTime = maxWaitTime * 1000;
+			int maxWaitTime = MobileLaunchConfigurationDelegateLogic.maxWaitTimeMillis(configuration);
 
 			// undeploy if needed
 			if (finalWarFile.exists() || finalWarDir.exists())
@@ -140,7 +130,8 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 					}
 				}
 
-				while ((warDeploymentTrackingDir.exists() || finalWarDir.exists()) && (System.currentTimeMillis() - startTimestamp) < maxWaitTime)
+				while (MobileLaunchConfigurationDelegateLogic.keepWaitingForUndeploy(warDeploymentTrackingDir.exists(), finalWarDir.exists(),
+					System.currentTimeMillis() - startTimestamp, maxWaitTime))
 				{
 					// wait for mobile war to be deployed
 					try
@@ -154,7 +145,7 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 					if (monitor != null && monitor.isCanceled()) return;
 				}
 				if (warDeploymentTrackingDir.exists()) throw new CoreException(new Status(IStatus.ERROR, Activator.PLUGIN_ID,
-					"Timed out undeploying old war - after: " + (maxWaitTime / 1000) + " seconds."));
+					MobileLaunchConfigurationDelegateLogic.undeployTimeoutMessage(maxWaitTime)));
 			}
 
 			// deploy
@@ -163,7 +154,8 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 
 			FileUtils.moveFileToDirectory(tmpWarFile, warFinalLocation, false);
 
-			while (!warDeploymentTrackingDir.exists() && (System.currentTimeMillis() - startTimestamp) < maxWaitTime)
+			while (MobileLaunchConfigurationDelegateLogic.keepWaitingForDeploy(warDeploymentTrackingDir.exists(), System.currentTimeMillis() - startTimestamp,
+				maxWaitTime))
 			{
 				// wait for mobile war to be deployed
 				try
@@ -176,14 +168,14 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 				}
 				if (monitor != null && monitor.isCanceled()) return;
 			}
-			if (!warDeploymentTrackingDir.exists()) throw new CoreException(new Status(IStatus.ERROR, Activator.PLUGIN_ID, "War deployment timeout after: " +
-				(maxWaitTime / 1000) + " seconds. You can increase that if needed from the toolbar launch icon drop-down -> Organize..."));
+			if (!warDeploymentTrackingDir.exists()) throw new CoreException(
+				new Status(IStatus.ERROR, Activator.PLUGIN_ID, MobileLaunchConfigurationDelegateLogic.deployTimeoutMessage(maxWaitTime)));
 
 			// make sure deployed war is available over HTTP - the file system checks are not enough...
-			if (!httpCheckOK(monitor, startTimestamp, maxWaitTime, getApplicationURL(configuration)) && monitor == null || monitor.isCanceled())
+			if (MobileLaunchConfigurationDelegateLogic.httpCheckFailed(httpCheckOK(monitor, startTimestamp, maxWaitTime, getApplicationURL(configuration)),
+				monitor))
 				throw new CoreException(
-					new Status(IStatus.ERROR, Activator.PLUGIN_ID, "War deployment http check failed after: " + (maxWaitTime / 1000) +
-						" seconds. You can increase that if needed from the toolbar launch icon drop-down -> Organize..."));
+					new Status(IStatus.ERROR, Activator.PLUGIN_ID, MobileLaunchConfigurationDelegateLogic.httpCheckFailedMessage(maxWaitTime)));
 			if (monitor != null && monitor.isCanceled()) return;
 		}
 		catch (IOException e)
@@ -278,12 +270,10 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 
 	protected void beforeWaitForDeployment(IProgressMonitor monitor, ILaunchConfiguration configuration) throws CoreException
 	{
-		boolean nodebug = Boolean.valueOf(configuration.getAttribute(IMobileLaunchConstants.NODEBUG, "true")).booleanValue();
-		if (!nodebug)
+		if (!MobileLaunchConfigurationDelegateLogic.isNoDebug(configuration))
 		{
 			if (monitor != null) monitor.subTask("switching to service solution (so that it can be debugged)");
-			String solutionName = configuration.getAttribute(IMobileLaunchConstants.SOLUTION_NAME, "");
-			String serviceSolutionName = configuration.getAttribute(IMobileLaunchConstants.SERVICE_SOLUTION, solutionName + "_service");
+			String serviceSolutionName = MobileLaunchConfigurationDelegateLogic.serviceSolutionName(configuration);
 			ServoyProject serviceProject = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(serviceSolutionName);
 			if (serviceProject != null)
 			{
@@ -339,32 +329,13 @@ public class MobileLaunchConfigurationDelegate extends LaunchConfigurationDelega
 
 	protected String getApplicationURL(ILaunchConfiguration configuration) throws CoreException
 	{
-		boolean nodebug = Boolean.valueOf(configuration.getAttribute(IMobileLaunchConstants.NODEBUG, "true")).booleanValue();
-		String mobileClientURL = configuration.getAttribute(IMobileLaunchConstants.APPLICATION_URL, "");
-		if (nodebug && !mobileClientURL.contains("nodebug=true"))
-		{
-			mobileClientURL = mobileClientURL + ((mobileClientURL.indexOf('?') != -1) ? '&' : '?') + "nodebug=true";
-		}
-		return mobileClientURL;
+		return MobileLaunchConfigurationDelegateLogic.applicationURL(configuration);
 	}
 
 	protected void prepareExporter(MobileExporter exporter, File exportFolder, ILaunchConfiguration configuration, ILaunch launch, IProgressMonitor monitor)
 		throws CoreException
 	{
-		String solutionName = configuration.getAttribute(IMobileLaunchConstants.SOLUTION_NAME, "");
-		String serverUrl = configuration.getAttribute(IMobileLaunchConstants.SERVER_URL, "");
-		String serviceSolutionName = configuration.getAttribute(IMobileLaunchConstants.SERVICE_SOLUTION, (String)null);
-		int timeout = Integer.valueOf(configuration.getAttribute(IMobileLaunchConstants.TIMEOUT, IMobileLaunchConstants.DEFAULT_TIMEOUT)).intValue();
-		String company = configuration.getAttribute(IMobileLaunchConstants.COMPANY_NAME, "");
-		String license = configuration.getAttribute(IMobileLaunchConstants.LICENSE_CODE, "");
-		boolean validLicense = getApplicationServer().checkMobileLicense(company, license);
-
-		exporter.setSolutionName(solutionName);
-		exporter.setOutputFolder(exportFolder);
-		exporter.setServerURL(serverUrl);
-		exporter.setServiceSolutionName(serviceSolutionName);
-		exporter.setTimeout(timeout);
-		exporter.setSkipConnect(validLicense);
+		MobileLaunchConfigurationDelegateLogic.prepareExporter(exporter, exportFolder, configuration, getApplicationServer());
 	}
 
 	private static IBrowserDescriptor getBrowserDescriptor(String browserId)

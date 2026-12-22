@@ -1,7 +1,6 @@
 package com.servoy.eclipse.exporter.mobile.launch;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import org.apache.commons.collections4.BidiMap;
 import org.apache.commons.collections4.bidimap.DualHashBidiMap;
@@ -189,15 +188,7 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 			@Override
 			public void modifyText(ModifyEvent e)
 			{
-				String txt = ((Text)e.widget).getText();
-				if (txt == null || "".equals(txt) || (txt != null && !txt.matches("\\d+")))
-				{
-					setErrorMessage("No valid timeout specified");
-				}
-				else
-				{
-					setErrorMessage(null);
-				}
+				setErrorMessage(MobileLaunchConfigurationTabLogic.timeoutErrorMessage(((Text)e.widget).getText()));
 				setDirty(true);
 				updateLaunchConfigurationDialog();
 			}
@@ -217,14 +208,7 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 			public void widgetSelected(SelectionEvent e)
 			{
 				Button button = (Button)e.widget;
-				if (button.getSelection())
-				{
-					txtNoDebugFeedback.setText(NODEBUG_CHECK_TXT);
-				}
-				else
-				{
-					txtNoDebugFeedback.setText(NODEBUG_UNCHECK_TXT);
-				}
+				txtNoDebugFeedback.setText(MobileLaunchConfigurationTabLogic.noDebugFeedback(button.getSelection(), NODEBUG_CHECK_TXT, NODEBUG_UNCHECK_TXT));
 				setDirty(true);
 				updateLaunchConfigurationDialog();
 				super.widgetSelected(e);
@@ -266,19 +250,7 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 			@Override
 			public void verifyText(VerifyEvent e)
 			{
-				if (e.text == null || e.text.length() == 0) e.doit = true;
-				else
-				{
-					try
-					{
-						Integer.valueOf(e.text);
-						e.doit = true;
-					}
-					catch (NumberFormatException ex)
-					{
-						e.doit = false;
-					}
-				}
+				e.doit = MobileLaunchConfigurationTabLogic.acceptsWarDeploymentTimeInput(e.text);
 			}
 		});
 		Label lblWarDeployUnit = new Label(container, SWT.NONE);
@@ -422,22 +394,8 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 	{
 		try
 		{
-			String solutionName = configuration.getAttribute(IMobileLaunchConstants.SOLUTION_NAME, "not defined");
-			lblSolutionname.setText(solutionName);
-			txtServerURL.setText(configuration.getAttribute(IMobileLaunchConstants.SERVER_URL, MobileExporter.getDefaultServerURL()));
-			txtStartURL.setText(configuration.getAttribute(IMobileLaunchConstants.APPLICATION_URL, getDefaultApplicationURL()));
-			txtTimeout.setText(configuration.getAttribute(IMobileLaunchConstants.TIMEOUT, IMobileLaunchConstants.DEFAULT_TIMEOUT));
-			txtServiceSolution.setText(configuration.getAttribute(IMobileLaunchConstants.SERVICE_SOLUTION, solutionName + "_service"));
-			checkNoDebug.setSelection(Boolean.valueOf(configuration.getAttribute(IMobileLaunchConstants.NODEBUG, "true")).booleanValue());
-			String browserId = configuration.getAttribute(IMobileLaunchConstants.BROWSER_ID, "default");
-			String browserName = possibleBrowsersNames.get(browserId);
-			int comboIndexToSelect = Arrays.asList(browserList).indexOf(browserName);
-			combo.select(comboIndexToSelect == -1 ? 0 : comboIndexToSelect);
-			maxTxtWarDeployTime.setText(
-				configuration.getAttribute(IMobileLaunchConstants.MAX_WAR_DEPLOYMENT_TIME, IMobileLaunchConstants.DEFAULT_MAX_WAR_DEPLOYMENT_TIME));
-			if (maxTxtWarDeployTime.getText().length() == 0) maxTxtWarDeployTime.setText(IMobileLaunchConstants.DEFAULT_MAX_WAR_DEPLOYMENT_TIME);
-			txtCompanyName.setText(configuration.getAttribute(IMobileLaunchConstants.COMPANY_NAME, ""));
-			txtLicenseCode.setText(configuration.getAttribute(IMobileLaunchConstants.LICENSE_CODE, ""));
+			MobileLaunchConfigurationTabLogic.initialize(configuration, new WidgetFields(), this::getDefaultApplicationURL, possibleBrowsersNames,
+				browserList);
 		}
 		catch (CoreException e)
 		{
@@ -448,17 +406,11 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 	@Override
 	public void performApply(ILaunchConfigurationWorkingCopy configuration)
 	{
-		configuration.setAttribute(IMobileLaunchConstants.SOLUTION_NAME, lblSolutionname.getText());
-		configuration.setAttribute(IMobileLaunchConstants.SERVER_URL, txtServerURL.getText());
-		configuration.setAttribute(IMobileLaunchConstants.SERVICE_SOLUTION, txtServiceSolution.getText());
-		configuration.setAttribute(IMobileLaunchConstants.APPLICATION_URL, txtStartURL.getText());
-		configuration.setAttribute(IMobileLaunchConstants.TIMEOUT, txtTimeout.getText());
-		configuration.setAttribute(IMobileLaunchConstants.NODEBUG, Boolean.toString(checkNoDebug.getSelection()));
-		String browserId = possibleBrowsersNames.getKey(browserList[combo.getSelectionIndex() == -1 ? 0 : combo.getSelectionIndex()]);
-		configuration.setAttribute(IMobileLaunchConstants.BROWSER_ID, browserId);
-		configuration.setAttribute(IMobileLaunchConstants.MAX_WAR_DEPLOYMENT_TIME, maxTxtWarDeployTime.getText());
-		configuration.setAttribute(IMobileLaunchConstants.COMPANY_NAME, txtCompanyName.getText());
-		configuration.setAttribute(IMobileLaunchConstants.LICENSE_CODE, txtLicenseCode.getText());
+		MobileLaunchConfigurationTabLogic.apply(configuration,
+			new MobileLaunchConfigurationTabLogic.Values(lblSolutionname.getText(), txtServerURL.getText(), txtServiceSolution.getText(), txtStartURL.getText(),
+				txtTimeout.getText(), checkNoDebug.getSelection(), browserList, combo.getSelectionIndex(), maxTxtWarDeployTime.getText(),
+				txtCompanyName.getText(), txtLicenseCode.getText()),
+			possibleBrowsersNames);
 	}
 
 	@Override
@@ -471,12 +423,65 @@ public class MobileLaunchConfigurationTab extends AbstractLaunchConfigurationTab
 	@Override
 	public boolean isValid(ILaunchConfiguration launchConfig)
 	{
-		String txt = txtTimeout.getText();
-		if (txt == null || "".equals(txt) || (txt != null && !txt.matches("\\d+")))
+		return MobileLaunchConfigurationTabLogic.isValidTimeout(txtTimeout.getText());
+	}
+
+	private class WidgetFields implements MobileLaunchConfigurationTabLogic.Fields
+	{
+		public void setSolutionName(String solutionName)
 		{
-			return false;
+			lblSolutionname.setText(solutionName);
 		}
-		return true;
+
+		public void setServerURL(String serverURL)
+		{
+			txtServerURL.setText(serverURL);
+		}
+
+		public void setStartURL(String startURL)
+		{
+			txtStartURL.setText(startURL);
+		}
+
+		public void setTimeout(String timeout)
+		{
+			txtTimeout.setText(timeout);
+		}
+
+		public void setServiceSolution(String serviceSolution)
+		{
+			txtServiceSolution.setText(serviceSolution);
+		}
+
+		public void setNoDebug(boolean noDebug)
+		{
+			checkNoDebug.setSelection(noDebug);
+		}
+
+		public void selectBrowser(int index)
+		{
+			combo.select(index);
+		}
+
+		public void setMaxWarDeploymentTime(String time)
+		{
+			maxTxtWarDeployTime.setText(time);
+		}
+
+		public String getMaxWarDeploymentTime()
+		{
+			return maxTxtWarDeployTime.getText();
+		}
+
+		public void setCompanyName(String companyName)
+		{
+			txtCompanyName.setText(companyName);
+		}
+
+		public void setLicenseCode(String licenseCode)
+		{
+			txtLicenseCode.setText(licenseCode);
+		}
 	}
 
 }

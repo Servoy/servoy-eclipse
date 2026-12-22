@@ -23,13 +23,11 @@ import java.util.Set;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.viewers.IStructuredSelection;
-import org.eclipse.jface.wizard.IWizardPage;
 import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -57,8 +55,6 @@ import com.servoy.eclipse.warexporter.export.ExportWarModel;
 public class ExportMobileWizard extends DirtySaveExportWizard implements IExportWizard
 {
 	private static final String PROPERTY_IS_OPEN_URL = "isOpenURL";
-
-	private static final String CAN_FINISH = "canFinish_";
 
 	private final MobileExporter mobileExporter;
 
@@ -179,7 +175,7 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 		{
 			finished = exportToPhoneGap();
 		}
-		getDialogSettings().put(CAN_FINISH + mobileExporter.getSolutionName(), finished);
+		getDialogSettings().put(ExportMobileWizardLogic.canFinishKey(mobileExporter.getSolutionName()), finished);
 		return finished;
 	}
 
@@ -188,16 +184,7 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 	 */
 	private boolean saveDialogProperties()
 	{
-		boolean saved = true;
-		for (int i = 0; i < getPageCount(); i++)
-		{
-			IWizardPage page = getPages()[i];
-			if (page instanceof IMobileExportPropertiesPage)
-			{
-				saved = saved && ((IMobileExportPropertiesPage)page).saveProperties();
-			}
-		}
-		return saved;
+		return ExportMobileWizardLogic.saveProperties(getPages());
 	}
 
 	private boolean exportToPhoneGap()
@@ -214,26 +201,19 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 				@Override
 				protected IStatus run(IProgressMonitor monitor)
 				{
-					String error = pgAppPage.getConnector().createOrUpdatePhoneGapApplication(username, password, app, mobileExporter, configFile);
-					if (error != null)
-					{
-						return new Status(IStatus.ERROR, com.servoy.eclipse.exporter.mobile.Activator.PLUGIN_ID, error);
-					}
-
-					if (openPhoneGapUrl)
-					{
-						try
-						{
-							IWorkbenchBrowserSupport support = PlatformUI.getWorkbench().getBrowserSupport();
-							IWebBrowser browser = support.getExternalBrowser();
-							browser.openURL(new URL("https://build.phonegap.com/people/sign_in"));
-						}
-						catch (Exception ex)
-						{
-							ServoyLog.logError(ex);
-						}
-					}
-					return Status.OK_STATUS;
+					return ExportMobileWizardLogic.uploadToPhoneGap(pgAppPage.getConnector(), username, password, app, mobileExporter, configFile,
+						openPhoneGapUrl, () -> {
+							try
+							{
+								IWorkbenchBrowserSupport support = PlatformUI.getWorkbench().getBrowserSupport();
+								IWebBrowser browser = support.getExternalBrowser();
+								browser.openURL(new URL("https://build.phonegap.com/people/sign_in"));
+							}
+							catch (Exception ex)
+							{
+								ServoyLog.logError(ex);
+							}
+						});
 				}
 			};
 			uploadToPhoneGap.schedule();
@@ -314,20 +294,8 @@ public class ExportMobileWizard extends DirtySaveExportWizard implements IExport
 	@Override
 	public boolean canFinish()
 	{
-		if (getDialogSettings().getBoolean(CAN_FINISH + mobileExporter.getSolutionName()) || pgAppPage.equals(getContainer().getCurrentPage()) ||
-			finishPage.equals(getContainer().getCurrentPage()))
-		{
-			for (int i = 0; i < getPageCount(); i++)
-			{
-				IWizardPage page = getPages()[i];
-				if (page.getErrorMessage() != null || !page.isPageComplete())
-				{
-					return false;
-				}
-			}
-			return true;
-		}
-		return false;
+		return ExportMobileWizardLogic.canFinish(getDialogSettings().getBoolean(ExportMobileWizardLogic.canFinishKey(mobileExporter.getSolutionName())),
+			() -> pgAppPage.equals(getContainer().getCurrentPage()) || finishPage.equals(getContainer().getCurrentPage()), getPages());
 	}
 
 

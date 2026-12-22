@@ -21,11 +21,8 @@ import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.ModifyEvent;
 import org.eclipse.swt.events.ModifyListener;
-import org.eclipse.swt.events.SelectionEvent;
-import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.grouplayout.GroupLayout;
 import org.eclipse.swt.layout.grouplayout.LayoutStyle;
-import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
@@ -88,29 +85,28 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 		groupLayout.setHorizontalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
 			groupLayout.createSequentialGroup().addContainerGap().add(
 				groupLayout.createParallelGroup(GroupLayout.LEADING, false).add(solutionLabel).add(serverURLLabel).add(serviceSolutionLabel).add(
-					timeoutLabel)).addPreferredGap(LayoutStyle.RELATED).add(
-				groupLayout.createParallelGroup(GroupLayout.LEADING).add(solutionName).add(serverURL, GroupLayout.PREFERRED_SIZE, 400, Short.MAX_VALUE).add(
-					serviceSolutionName, GroupLayout.PREFERRED_SIZE, 400, Short.MAX_VALUE).add(timeout, GroupLayout.PREFERRED_SIZE, 400,
-						Short.MAX_VALUE)).addContainerGap()));
+					timeoutLabel))
+				.addPreferredGap(LayoutStyle.RELATED).add(
+					groupLayout.createParallelGroup(GroupLayout.LEADING).add(solutionName).add(serverURL, GroupLayout.PREFERRED_SIZE, 400, Short.MAX_VALUE).add(
+						serviceSolutionName, GroupLayout.PREFERRED_SIZE, 400, Short.MAX_VALUE).add(timeout, GroupLayout.PREFERRED_SIZE, 400,
+							Short.MAX_VALUE))
+				.addContainerGap()));
 
 		groupLayout.setVerticalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
 			groupLayout.createSequentialGroup().addContainerGap().add(
 				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(solutionName).add(solutionLabel)).add(7).add(
-				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(serverURL, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-					GroupLayout.PREFERRED_SIZE).add(serverURLLabel)).add(7).add(
-				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(serviceSolutionName, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-					GroupLayout.PREFERRED_SIZE).add(serviceSolutionLabel)).add(7).add(
-				groupLayout.createParallelGroup(GroupLayout.BASELINE).add(timeout, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-					GroupLayout.PREFERRED_SIZE).add(timeoutLabel))));
+					groupLayout.createParallelGroup(GroupLayout.BASELINE).add(serverURL, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+						GroupLayout.PREFERRED_SIZE).add(serverURLLabel))
+				.add(7).add(
+					groupLayout.createParallelGroup(GroupLayout.BASELINE).add(serviceSolutionName, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+						GroupLayout.PREFERRED_SIZE).add(serviceSolutionLabel))
+				.add(7).add(
+					groupLayout.createParallelGroup(GroupLayout.BASELINE).add(timeout, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+						GroupLayout.PREFERRED_SIZE).add(timeoutLabel))));
 
 		container.setLayout(groupLayout);
 
-		String defaultServerURL = getDialogSettings().get(SERVER_URL_KEY);
-		if (defaultServerURL == null)
-		{
-			defaultServerURL = MobileExporter.getDefaultServerURL();
-		}
-		serverURL.setText(defaultServerURL);
+		serverURL.setText(ExportOptionsPageLogic.initialServerUrl(getDialogSettings(), MobileExporter::getDefaultServerURL));
 		mobileExporter.setServerURL(getServerURL());
 		serverURL.addModifyListener(new ModifyListener()
 		{
@@ -120,12 +116,7 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 			}
 		});
 
-		String defaultServiceSolutionName = getDialogSettings().get(SERVICE_SOLUTION_KEY_PREFIX + mobileExporter.getSolutionName());
-		if (defaultServiceSolutionName == null)
-		{
-			defaultServiceSolutionName = mobileExporter.getSolutionName() + "_service";
-		}
-		serviceSolutionName.setText(defaultServiceSolutionName);
+		serviceSolutionName.setText(ExportOptionsPageLogic.initialServiceSolutionName(getDialogSettings(), mobileExporter.getSolutionName()));
 		mobileExporter.setServiceSolutionName(getServiceSolutionName());
 		serviceSolutionName.addModifyListener(new ModifyListener()
 		{
@@ -138,13 +129,7 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 			}
 		});
 
-		String defaultTimeout = getDialogSettings().get(TIMEOUT_KEY);
-		if (defaultTimeout == null)
-		{
-			defaultTimeout = "30";
-		}
-
-		timeout.setText(defaultTimeout);
+		timeout.setText(ExportOptionsPageLogic.initialTimeout(getDialogSettings()));
 		mobileExporter.setTimeout(Integer.parseInt(getTimeout()));
 		timeout.addModifyListener(new ModifyListener()
 		{
@@ -160,8 +145,7 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 
 	private String getServerURL()
 	{
-		String url = serverURL.getText();
-		return "".equals(url) ? null : url;
+		return ExportOptionsPageLogic.serverUrl(serverURL.getText());
 	}
 
 	private String getServiceSolutionName()
@@ -177,15 +161,8 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 	@Override
 	public String getErrorMessage()
 	{
-		if (getServiceSolutionName() == null || "".equals(getServiceSolutionName()))
-		{
-			return "No service solution specified";
-		}
-		if (getTimeout() == null || "".equals(getTimeout()) || (getTimeout() != null && !getTimeout().matches("\\d+")))
-		{
-			return "No valid timeout specified";
-		}
-		return super.getErrorMessage();
+		String error = ExportOptionsPageLogic.errorMessage(getServiceSolutionName(), getTimeout());
+		return error != null ? error : super.getErrorMessage();
 	}
 
 	@Override
@@ -197,9 +174,8 @@ public class ExportOptionsPage extends WizardPage implements IMobileExportProper
 	@Override
 	public boolean saveProperties()
 	{
-		getDialogSettings().put(ExportOptionsPage.SERVER_URL_KEY, serverURL.getText());
-		getDialogSettings().put(ExportOptionsPage.SERVICE_SOLUTION_KEY_PREFIX + mobileExporter.getSolutionName(), getServiceSolutionName());
-		getDialogSettings().put(ExportOptionsPage.TIMEOUT_KEY, getTimeout());
+		ExportOptionsPageLogic.saveProperties(getDialogSettings(), mobileExporter.getSolutionName(), serverURL.getText(), getServiceSolutionName(),
+			getTimeout());
 		return true;
 	}
 

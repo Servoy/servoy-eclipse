@@ -61,8 +61,8 @@ public class StartMobileClientHandler extends StartClientHandler implements IHan
 		DebugPlugin.getDefault();
 		DebugUIPlugin.getDefault();
 
-		final String launchConfig = event.getParameter("com.servoy.eclipse.mobile.launch.config") != null
-			? event.getParameter("com.servoy.eclipse.mobile.launch.config") : fDialogSettings.get("com.servoy.eclipse.mobile.launch.config");
+		final String launchConfig = StartMobileClientHandlerLogic.launchConfigToStart(event.getParameter(StartMobileClientHandlerLogic.LAUNCH_CONFIG_KEY),
+			fDialogSettings.get(StartMobileClientHandlerLogic.LAUNCH_CONFIG_KEY));
 		Job job = new Job("Starting mobile client")
 		{
 			@Override
@@ -70,7 +70,7 @@ public class StartMobileClientHandler extends StartClientHandler implements IHan
 			{
 				ServoyProject activeProject = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 
-				if (StartMobileClientContribution.ORGANIZE.equals(launchConfig))
+				if (StartMobileClientHandlerLogic.isOrganize(launchConfig))
 				{
 					final String groupId = DebugUITools.getLaunchGroup(
 						StartMobileClientContribution.getLaunchConfigsForProject(activeProject, true, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID)[0],
@@ -97,11 +97,9 @@ public class StartMobileClientHandler extends StartClientHandler implements IHan
 				else
 				{
 					String solutionName = activeProject.getSolution().getName();
-					String config = launchConfig == null
-						? StartMobileClientContribution.getDefaultConfigName(solutionName, IMobileLaunchConstants.LAUNCH_CONFIGURATION_TYPE_ID, true)
-						: launchConfig;
+					String config = StartMobileClientHandlerLogic.configName(launchConfig, solutionName);
 					DebugUITools.launch(StartMobileClientContribution.getLaunchConfigByName(solutionName, config), ILaunchManager.RUN_MODE);
-					fDialogSettings.put("com.servoy.eclipse.mobile.launch.config", config);
+					fDialogSettings.put(StartMobileClientHandlerLogic.LAUNCH_CONFIG_KEY, config);
 				}
 				return Status.OK_STATUS;
 			}
