@@ -54,7 +54,8 @@ The caller passes everything in the prompt, there is no other state:
 ## Rules that always apply
 
 - Write only NEW files. Never edit or delete an existing file (the only file you may delete is
-  a test you created yourself). Never push. Never stage or commit.
+  a test you created yourself). Never push. Never stage or commit. (In standalone use the one
+  exception is rewriting your own kept proof file as a disabled test, see "Standalone use".)
 - If the target test path already exists, do not write: status `Inconclusive`, reason
   "target exists".
 - Never switch branches, stash or check out.
@@ -187,5 +188,23 @@ and defaults the orchestrators use:
   this question. Then, as separate follow-up questions independent of that answer: when an
   issue tracker is Jira/GitHub, "Attach the test source to the issue?" (show the exact text;
   needs a SEPARATE explicit yes; uses the in-memory `TEST_SOURCE`, so it works whether the
-  file was deleted or kept); and only if Keep was chosen, "Commit the test?" (show the exact
-  file and commit message; needs a SEPARATE explicit yes).
+  file was deleted or kept); and only if Keep was chosen, how to commit it, default first:
+  "Commit the test disabled (Recommended)", "Commit the test enabled", "Do not commit". Each
+  commit shows the exact file and commit message and needs a SEPARATE explicit yes.
+
+## Disabled proof syntax
+
+A proven test fails until the fix lands, so a committed proof is by default disabled, with a
+reason that names the case and says it is re-enabled together with the fix:
+
+- JUnit 6 (Jupiter): `@Disabled("<KEY>: <claim>; re-enable together with the fix")` on the
+  test method (`org.junit.jupiter.api.Disabled`).
+- Vitest: `it.skip(...)` (or `test.skip(...)`), with `// <KEY>: <claim>; re-enable together
+  with the fix` on the line above.
+
+This is an explicit, documented disable that names its case, not a silent skip (`Assume` /
+`assumeXxx`), so it does not break the "no silent skips" rule above. For any other runner the
+disabled option is not offered: never guess the syntax. The commit message is
+`<KEY> add disabled regression proof [ai]` (enabled: `<KEY> add regression proof [ai]`), plus
+the repo's conventions. In `MODE=sdd` there is no commit option at all: Phase 6 owns the
+commit.

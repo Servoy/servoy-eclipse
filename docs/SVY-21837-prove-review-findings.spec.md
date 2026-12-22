@@ -187,9 +187,23 @@ passed.
      in-memory `TEST_SOURCE`, so it works whether the file was deleted or kept. Never posts
      without that second approval.
   3. (case-review only, asked only if "Keep" was chosen in 1) a separate follow-up question
-     "Commit the test?": shows the exact file and commit message (`<KEY> add regression proof
-     [ai]` plus repo conventions) and requires a separate explicit yes. There is no commit
-     option in SDD (Phase 6 owns the commit).
+     on how to commit it, default first:
+     - "Commit the test disabled (Recommended)": a proven test fails until the fix lands, and
+       committing it enabled would break CI and local runs. The orchestrator rewrites its own
+       kept proof file so the test is disabled with a reason naming the case (JUnit 6
+       `@Disabled("<KEY>: <claim>; re-enable together with the fix")` on the method; Vitest
+       `it.skip(...)` / `test.skip(...)` with that reason in a comment above). This is an
+       explicit, documented disable, not a silent skip, so it does not conflict with the
+       "no `Assume`" rule. Offered only for those two runners (never guess the syntax for
+       another). Commit message `<KEY> add disabled regression proof [ai]`. The author
+       re-enables the test together with the fix.
+     - "Commit the test enabled": committed as-is (only sensible on the author's own fix
+       branch). Commit message `<KEY> add regression proof [ai]`.
+     - "Do not commit".
+     Each commit option shows the exact file content (after the disable rewrite, when chosen)
+     and commit message and requires a separate explicit yes; only that file is staged. The
+     rewrite is the one exception to "the skill writes only new files": it edits only the proof
+     file created in this run. There is no commit option in SDD (Phase 6 owns the commit).
 - `Not reproduced`: the skill deletes its test and returns `TEST_SOURCE` and `RUN_OUTPUT`. Before
   the finding is dropped (case-review: moved to Dropped findings and rating recomputed; SDD:
   removed from Blocking and verdict possibly flipped) the orchestrator shows both to the user
@@ -241,6 +255,12 @@ passed.
   finding was the only one at its level, the rating drops one level at most and the briefing
   states "downgraded from X after proof failed to reproduce <finding>". A `Proven` finding
   never raises the rating by itself but records the evidence. `Inconclusive` changes nothing.
+- case-review Phase F.1 (resolve or bounce the Jira issue): when any finding has
+  `Proof status: Proven`, the review counts as "problems found" whatever the rating, so the
+  `In Progress` transition (e.g. `Code review problem`) is the recommended option and the
+  question names the proven finding(s). Without this, a Low rating could still recommend
+  Resolve even though a failing test proves a bug. `Not reproduced (user kept the finding)`
+  does not trigger it.
 - SDD code review: the verdict is `CHANGES NEEDED` while any Blocking finding remains. It
   becomes `APPROVED` (non-blocking items stay listed) only when every Blocking finding that
   was `Not reproduced` was confirmed dropped by the user and no other Blocking finding
@@ -333,8 +353,15 @@ Delivery in two phases (can be one PR; if the diff is too large, split at the bo
       cost and disposition prompts (first question delete default / keep, the file is deleted
       for "Delete" or no answer; then separate follow-ups: attach (case-review, Jira/GitHub,
       uses the in-memory `TEST_SOURCE`, works whether deleted or kept) and commit (only after
-      Keep); attach and commit show the exact text and need a separate yes; no commit option
+      Keep; "Commit the test disabled (Recommended)" / "Commit the test enabled" / "Do not
+      commit"); attach and commit show the exact text and need a separate yes; no commit option
       in SDD).
+- [ ] The disabled commit uses JUnit 6 `@Disabled("<KEY>: ...")` or Vitest `it.skip` with a
+      reason naming the case, is offered only for those runners, and edits only the proof
+      file created in that run.
+- [ ] In case-review Phase F.1, any `Proven` finding makes the `In Progress` transition the
+      recommended option regardless of the Phase E rating, and the question names the proven
+      finding(s); a user-kept `Not reproduced` finding does not.
 - [ ] A `Not reproduced` finding is dropped only after the user sees its `TEST_SOURCE` and
       `RUN_OUTPUT` and confirms; a kept one is recorded as `Proof status: Not reproduced (user
       kept the finding)`, stays (Top risks / Blocking) and is not re-run; an SDD verdict

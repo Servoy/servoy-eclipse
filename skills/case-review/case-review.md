@@ -18,4 +18,5 @@ behind your explicit confirmation:
   phase reports;
 - the Jira issue's assignee, status and worklog;
 - a new proof test created by the `prove-finding` skill. It is deleted by default, kept only
-  if you choose so, and committed only after a further separate explicit yes.
+  if you choose so, and committed (by default disabled, so CI stays green until the fix
+  lands) only after a further separate explicit yes.

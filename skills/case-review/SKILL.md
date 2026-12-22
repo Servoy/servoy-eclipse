@@ -485,9 +485,24 @@ Handling:
      "Attach the test source to the issue?": show the exact text; posting needs a SEPARATE
      explicit yes and uses the mechanics of "Post review questions" below. Attaching uses the
      in-memory `TEST_SOURCE`, so it works whether the file was deleted or kept.
-  3. Separately, and only if "Keep" was chosen in 1, ask "Commit the test?": show the exact
-     file and commit message (`<KEY> add regression proof [ai]` plus repo conventions) and
-     require a SEPARATE explicit yes.
+  3. Separately, and only if "Keep" was chosen in 1, ask how to commit it (`question`, default
+     first):
+     - "Commit the test disabled (Recommended)": the proof fails until the fix lands, so it is
+       committed disabled to keep CI and local runs green. Rewrite the proof file you kept so
+       its test is disabled with a reason naming the case: JUnit 6 `@Disabled("<KEY>: <claim>;
+       re-enable together with the fix")` on the test method, Vitest `it.skip(...)` (or
+       `test.skip(...)`) with the same reason in a comment on the line above. This is an
+       explicit, documented disable, not a silent skip (`Assume`), so it does not break the
+       "no silent skips" rule. Offer this option only for those two runners; for any other
+       runner do not offer it (never guess the syntax). Commit message:
+       `<KEY> add disabled regression proof [ai]` plus repo conventions.
+     - "Commit the test enabled": the test is committed as it is and fails until the fix lands
+       (only sensible on the author's own fix branch). Commit message:
+       `<KEY> add regression proof [ai]` plus repo conventions.
+     - "Do not commit": the file stays in the working tree.
+     For either commit option, first show the exact file content (after the disable rewrite,
+     when chosen) and the exact commit message, and require a SEPARATE explicit yes. Stage only
+     that file. The author re-enables a disabled proof together with the fix.
 
   Then update the review briefing file (`REVIEW_PATH`) in place (scratch files only) from the
   returned `PROOF_STATUS` per finding:
@@ -625,6 +640,11 @@ the review's overall risk rating from Phase E:
     "Resolve the issue (→ Resolved) (Recommended)".
   - **Problems found** → recommend the transition whose `to.name` is `In Progress`
     (e.g. `Code review problem`): "Send back to the author (→ In Progress) (Recommended)".
+  - **Any finding has `Proof status: Proven`** → always counts as problems found, whatever
+    the Phase E rating (a `Proven` finding never raises the rating, so the rating alone could
+    point to Resolve): recommend the `In Progress` transition and name the proven finding(s)
+    in the question, e.g. "... (overall risk: `<rating>`, 1 finding proven by a failing test:
+    <title>)". `Not reproduced (user kept the finding)` does not trigger this.
   - Always also offer the other transition, and "Leave it in In Review".
 
 **HUMAN GATE 2 — time spent (required for *either* transition).** In the SVY workflow the
@@ -687,7 +707,8 @@ writes, all behind the explicit human gates above, are:
 - the Jira issue's **assignee, status, and a worklog** (Phase A.0 and F.1) — the worklog is
   the review time, logged on the resolve/bounce transition per the user's Time Spent answer;
 - a new **proof test** created by the `prove-finding` skill (Phase F), deleted by default;
-  it is kept only after the user chooses "Keep", and committed only after a further separate
+  it is kept only after the user chooses "Keep", optionally rewritten as a disabled test, and
+  committed (disabled or enabled) only after a further separate
   explicit yes.
 
 If the reviewer wants a fix applied, that is a separate task.
