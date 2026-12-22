@@ -7,7 +7,13 @@ describe('TooltipService html sanitizing', () => {
     let service: TooltipService;
     let doc: Document;
 
+    function removeTooltipDivs() {
+        document.querySelectorAll('#mktipmsg').forEach(el => el.remove());
+    }
+
     beforeEach(() => {
+        // other tooltip specs can leave their tooltip div (same id) in the document
+        removeTooltipDivs();
         TestBed.configureTestingModule({
             providers: [TooltipService, WindowRefService]
         });
@@ -17,7 +23,7 @@ describe('TooltipService html sanitizing', () => {
 
     afterEach(() => {
         service.hideTooltip();
-        doc.getElementById('mktipmsg')?.remove();
+        removeTooltipDivs();
     });
 
     function show(message: string): HTMLElement {
