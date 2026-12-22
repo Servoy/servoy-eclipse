@@ -19,9 +19,10 @@ package com.servoy.eclipse.core;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
 import java.awt.Dimension;
+import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -34,9 +35,13 @@ import com.servoy.eclipse.core.ServoyModel.OwnFileChange;
 import com.servoy.eclipse.core.tests.utils.CoreTestSolution;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IColumnTypes;
+import com.servoy.j2db.persistence.LayoutContainer;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.ScriptNameValidator;
+import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.persistence.WebComponent;
 
 /**
  * SVY-21576: unit tests for the own-file classification helper
@@ -75,13 +80,18 @@ import com.servoy.j2db.persistence.Solution;
  */
 class ServoyModelOwnFileChangedTest
 {
-	/**
-	 * The parent folder of the solution project, used as the resolution base for
-	 * relative serialized paths.
-	 */
 	private static final ScriptNameValidator VALIDATOR = new ScriptNameValidator();
 
+	/**
+	 * The parent folder of the solution project.
+	 */
 	private static final File SOLUTION_PARENT_DIR = new File(System.getProperty("java.io.tmpdir"), "svy21576-ws");
+
+	/**
+	 * The location of the solution project, named like the solution ("mysolution"), used as the
+	 * resolution base for the serialized paths.
+	 */
+	private static final File SOLUTION_PROJECT_DIR = new File(SOLUTION_PARENT_DIR, "mysolution");
 
 	private static Solution newSolution(String name) throws Exception
 	{
@@ -157,7 +167,7 @@ class ServoyModelOwnFileChangedTest
 
 			assertAll(
 				() -> assertEquals(OwnFileChange.FORM_CSS_ONLY,
-					ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, changedFilePaths),
+					ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, changedFilePaths),
 					"a changed form .less must classify as FORM_CSS_ONLY so only formCss is refreshed (SVY-21576)"),
 				() -> assertFalse(changedFilePaths.contains(frmPath(form)),
 					"guard: the .frm must NOT be in the changed set for this scenario"));
@@ -178,7 +188,7 @@ class ServoyModelOwnFileChangedTest
 
 			String expected = new File(SOLUTION_PARENT_DIR, "mysolution/forms/myform.less").getAbsolutePath();
 			assertEquals(OwnFileChange.FORM_CSS_ONLY,
-				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, Set.of(expected)),
+				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, Set.of(expected)),
 				"the helper must match the expected forms/<form>.less path: " + expected);
 		}
 
@@ -201,7 +211,7 @@ class ServoyModelOwnFileChangedTest
 			changedFilePaths.add(lessPath(form));
 
 			assertEquals(OwnFileChange.OWN_FILE,
-				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, changedFilePaths),
+				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, changedFilePaths),
 				"when the .frm itself changed, the full refresh branch applies even if the .less also changed");
 		}
 	}
@@ -225,7 +235,7 @@ class ServoyModelOwnFileChangedTest
 			changedFilePaths.add(frmPath(form));
 
 			assertEquals(OwnFileChange.OWN_FILE,
-				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, changedFilePaths),
+				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, changedFilePaths),
 				"a changed form .frm must classify as OWN_FILE");
 		}
 	}
@@ -252,7 +262,7 @@ class ServoyModelOwnFileChangedTest
 
 			assertAll(
 				() -> assertEquals(OwnFileChange.NONE,
-					ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, changedFilePaths),
+					ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, changedFilePaths),
 					"a child-.js-only change must classify as NONE (SVY-21249)"),
 				() -> assertFalse(changedFilePaths.contains(frmPath(form)),
 					"guard: the .frm must NOT be in the changed set"),
@@ -271,7 +281,7 @@ class ServoyModelOwnFileChangedTest
 			Form form = newForm(solution, "myform");
 
 			assertEquals(OwnFileChange.NONE,
-				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PARENT_DIR, new HashSet<>()),
+				ServoyModel.classifyOwnCompositeFileChange(form, SOLUTION_PROJECT_DIR, new HashSet<>()),
 				"an empty changed set must classify as NONE");
 		}
 	}
@@ -302,7 +312,7 @@ class ServoyModelOwnFileChangedTest
 
 			assertAll(
 				() -> assertEquals(OwnFileChange.NONE,
-					ServoyModel.classifyOwnCompositeFileChange(relation, SOLUTION_PARENT_DIR, changedFilePaths),
+					ServoyModel.classifyOwnCompositeFileChange(relation, SOLUTION_PROJECT_DIR, changedFilePaths),
 					"a non-Form composite must not get the .less (FORM_CSS_ONLY) handling"),
 				() -> assertFalse(changedFilePaths.contains(frmPath(relation)),
 					"guard: the relation's own file must NOT be in the changed set"));
@@ -321,8 +331,171 @@ class ServoyModelOwnFileChangedTest
 			Relation relation = newRelation(solution, "myrelation");
 
 			assertEquals(OwnFileChange.OWN_FILE,
-				ServoyModel.classifyOwnCompositeFileChange(relation, SOLUTION_PARENT_DIR, Set.of(frmPath(relation))),
+				ServoyModel.classifyOwnCompositeFileChange(relation, SOLUTION_PROJECT_DIR, Set.of(frmPath(relation))),
 				"a non-Form composite whose own serialized file changed must classify as OWN_FILE");
+		}
+	}
+	@Nested
+	class ProjectFolderName
+	{
+		/**
+		 * SVY-21697 review: the serialized paths start with the solution name, but the
+		 * project folder can be named differently (a project imported from a checkout
+		 * without copying). The own-file check must still match the real changed file
+		 * there; otherwise an external .frm change would be classified as NONE and
+		 * never reach the editing solution.
+		 */
+		@Test
+		@DisplayName("a project folder not named after the solution still matches the .frm and .less")
+		void projectFolderWithOtherNameStillMatches() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			File checkoutDir = new File(SOLUTION_PARENT_DIR, "git-checkout-folder");
+
+			assertAll(
+				() -> assertEquals(OwnFileChange.OWN_FILE,
+					ServoyModel.classifyOwnCompositeFileChange(form, checkoutDir,
+						Set.of(new File(checkoutDir, "forms/myform.frm").getAbsolutePath())),
+					"the .frm in a differently named project folder must classify as OWN_FILE"),
+				() -> assertEquals(OwnFileChange.FORM_CSS_ONLY,
+					ServoyModel.classifyOwnCompositeFileChange(form, checkoutDir,
+						Set.of(new File(checkoutDir, "forms/myform.less").getAbsolutePath())),
+					"the .less in a differently named project folder must classify as FORM_CSS_ONLY"));
+		}
+
+		@Test
+		@DisplayName("resolveInSolutionProject replaces the solution name segment with the project folder")
+		void resolveReplacesSolutionSegment()
+		{
+			File checkoutDir = new File(SOLUTION_PARENT_DIR, "git-checkout-folder");
+
+			assertAll(
+				() -> assertEquals(new File(checkoutDir, "forms/myform.frm").getAbsolutePath(),
+					ServoyModel.resolveInSolutionProject(checkoutDir, "mysolution/forms/myform.frm")),
+				() -> assertEquals(new File(checkoutDir, "solution_settings.obj").getAbsolutePath(),
+					ServoyModel.resolveInSolutionProject(checkoutDir, "solution_settings.obj"),
+					"a path without a solution segment resolves directly in the project folder"));
+		}
+	}
+
+	@Nested
+	class StoredInContainerFile
+	{
+		@Test
+		@DisplayName("a component of a form is stored in the form's file, the form itself is not")
+		void componentIsStoredInContainerFile() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewWebComponent("sidenav", "servoyextra-sidenav");
+
+			assertAll(
+				() -> assertTrue(ServoyModel.isStoredInContainerFile(component), "a form element is serialized in the form's .frm"),
+				() -> assertFalse(ServoyModel.isStoredInContainerFile(form), "a form has a file of its own"));
+		}
+
+		@Test
+		@DisplayName("a component nested in a layout container is stored in a container file")
+		void nestedComponentIsStoredInContainerFile() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			LayoutContainer container = form.createNewLayoutContainer();
+			WebComponent component = container.createNewWebComponent("label", "bootstrapcomponents-label");
+
+			assertAll(
+				() -> assertTrue(ServoyModel.isStoredInContainerFile(container)),
+				() -> assertTrue(ServoyModel.isStoredInContainerFile(component)));
+		}
+
+		@Test
+		@DisplayName("a form variable is not stored in a container file (it is in the form's .js)")
+		void scriptVariableIsNotStoredInContainerFile() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			ScriptVariable variable = form.createNewScriptVariable(VALIDATOR, "myvar", IColumnTypes.TEXT);
+
+			assertFalse(ServoyModel.isStoredInContainerFile(variable),
+				"script elements must keep being copied to the editing solution, that is how a new variable reaches it");
+		}
+
+		@Test
+		@DisplayName("a solution older than file version 38 keeps components in their own files")
+		void legacyFileVersionComponentIsNotStoredInContainerFile() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewWebComponent("sidenav", "servoyextra-sidenav");
+			solution.getSolutionMetaData().setFileVersion(SolutionSerializer.VERSION_38 - 1);
+
+			assertFalse(ServoyModel.isStoredInContainerFile(component));
+		}
+	}
+
+	@Nested
+	class ItemChange
+	{
+		/**
+		 * SVY-21697: a component the user deleted in the editor (not saved) is still in
+		 * the real solution. Creating a form variable writes only the form's .js; the
+		 * component must then classify as NONE so it is not copied back into the
+		 * editing form.
+		 */
+		@Test
+		@DisplayName("a component whose form .frm did not change (only the .js) classifies as NONE")
+		void componentWithOnlyFormJsChangedIsNone() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewWebComponent("sidenav", "servoyextra-sidenav");
+
+			assertEquals(OwnFileChange.NONE,
+				ServoyModel.classifyOwnCompositeFileChange(component, SOLUTION_PROJECT_DIR, Set.of(childJsPath(form))));
+		}
+
+		@Test
+		@DisplayName("a component whose form .frm changed classifies as OWN_FILE")
+		void componentWithFormFrmChangedIsOwnFile() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewWebComponent("sidenav", "servoyextra-sidenav");
+
+			assertAll(
+				() -> assertEquals(frmPath(form), frmPath(component), "guard: a component resolves to its form's .frm"),
+				() -> assertEquals(OwnFileChange.OWN_FILE,
+					ServoyModel.classifyOwnCompositeFileChange(component, SOLUTION_PROJECT_DIR, Set.of(frmPath(form))),
+					"an external change to the form's .frm (git pull, team sync) must still reach the editing component"));
+		}
+
+		@Test
+		@DisplayName("a component nested in a layout container resolves to the top-level form .frm")
+		void nestedComponentResolvesToFormFrm() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewLayoutContainer().createNewWebComponent("label", "bootstrapcomponents-label");
+
+			assertAll(
+				() -> assertEquals(OwnFileChange.OWN_FILE,
+					ServoyModel.classifyOwnCompositeFileChange(component, SOLUTION_PROJECT_DIR, Set.of(frmPath(form)))),
+				() -> assertEquals(OwnFileChange.NONE,
+					ServoyModel.classifyOwnCompositeFileChange(component, SOLUTION_PROJECT_DIR, Set.of(childJsPath(form)))));
+		}
+
+		@Test
+		@DisplayName("a component never gets the form-only .less handling")
+		void componentWithFormLessChangedIsNone() throws Exception
+		{
+			Solution solution = newSolution("mysolution");
+			Form form = newForm(solution, "myform");
+			WebComponent component = form.createNewWebComponent("sidenav", "servoyextra-sidenav");
+
+			assertEquals(OwnFileChange.NONE,
+				ServoyModel.classifyOwnCompositeFileChange(component, SOLUTION_PROJECT_DIR, Set.of(lessPath(form))),
+				"the form itself takes the .less refresh; its components are not overwritten for it");
 		}
 	}
 }
