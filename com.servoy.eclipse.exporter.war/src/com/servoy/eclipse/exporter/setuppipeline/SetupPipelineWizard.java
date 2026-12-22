@@ -5,7 +5,6 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -16,12 +15,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import javax.crypto.Cipher;
 
@@ -189,7 +185,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 			// 1. Collect data from wizard pages
 			final String namespace = detailsPage.getNamespace();
 			final String applicationJobName = detailsPage.getApplicationJobName();
-			String appUrl = String.format("https://%s-dev.%s.servoy-cloud.eu", applicationJobName, namespace);
+			String appUrl = SetupPipelineWizardLogic.appUrl(applicationJobName, namespace);
 
 			final String gitUsername = detailsPage.getGitUsername();
 			final String gitPassword = detailsPage.getGitPassword();
@@ -197,8 +193,8 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 
 			if (pipelineExists(namespace, applicationJobName))
 			{
-				org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(), "Pipeline Exists",
-					"A pipeline with this job name already exists in the namespace.");
+				org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(), SetupPipelineWizardLogic.PIPELINE_EXISTS_TITLE,
+					SetupPipelineWizardLogic.PIPELINE_EXISTS_MESSAGE);
 				return false;
 			}
 
@@ -222,39 +218,18 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 
 			// Create HTTP client and POST request
 			HttpClient client = HttpClient.newHttpClient();
-			HttpRequest request = HttpRequest.newBuilder()
-				.uri(URI.create(SETUP_PIPELINE_URL))
-				.header("Content-Type", "application/json")
-				.header("Authorization", "Bearer " + loginToken)
-				.POST(HttpRequest.BodyPublishers.ofString(setupPipelineJson.toString()))
-				.build();
+			HttpRequest request = SetupPipelineWizardLogic.buildRequest(SETUP_PIPELINE_URL, loginToken, setupPipelineJson);
 
 			// Send the request
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-			int statusCode = response.statusCode();
-
-			// Optional: handle response
-			if (statusCode >= 400)
+			SetupPipelineWizardLogic.Outcome outcome = SetupPipelineWizardLogic.outcome(response.statusCode());
+			if (!outcome.success())
 			{
-				switch (statusCode)
-				{
-					case 401 :
-						org.eclipse.jface.dialogs.MessageDialog.openError(getShell(), "Pipeline Error",
-							"Failed to set up pipeline: Unauthorized (401). Please check your login token.");
-						break;
-					case 409 :
-						org.eclipse.jface.dialogs.MessageDialog.openError(getShell(), "Pipeline Error",
-							"Failed to set up pipeline: Conflict (409). A pipeline with the same name may already exist.");
-						break;
-					default :
-						org.eclipse.jface.dialogs.MessageDialog.openError(getShell(), "Pipeline Error",
-							"Failed to set up pipeline. Please check your details and try again. If this problem persists, please create a support ticket.");
-						break;
-				}
+				org.eclipse.jface.dialogs.MessageDialog.openError(getShell(), outcome.title(), outcome.message());
 				return false;
 			}
 
-			org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(), "Pipeline Created", "Servoy Cloud pipeline has been successfully set up.");
+			org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(), outcome.title(), outcome.message());
 			return true;
 
 		}
@@ -262,8 +237,8 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		catch (final Exception e)
 		{
 			org.eclipse.jface.dialogs.MessageDialog.openError(getShell(),
-				"Error",
-				"Failed to set up pipeline: " + e.getMessage());
+				SetupPipelineWizardLogic.ERROR_TITLE,
+				SetupPipelineWizardLogic.failureMessage(e));
 			e.printStackTrace();
 			return false;
 		}
@@ -272,26 +247,8 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 	@Override
 	public boolean canFinish()
 	{
-		String propsPath = jenkinsPage.getServoyPropsPath().trim();
-		if (!propsPath.isEmpty())
-		{
-			File props = new File(propsPath);
-			if (props.exists())
-			{
-				return true; // Allow Finish even if Next is disabled
-			}
-			else
-			{
-				return false;
-			}
-		}
-
-		if (detailsPage.isPageComplete() && jenkinsPage.isPageComplete() && solutionsPage.isPageComplete())
-		{
-			return true;
-		}
-
-		return false;
+		return SetupPipelineWizardLogic.canFinish(jenkinsPage.getServoyPropsPath(),
+			() -> detailsPage.isPageComplete() && jenkinsPage.isPageComplete() && solutionsPage.isPageComplete());
 	}
 
 	void createJenkinsCustomDir() throws ExportException
@@ -319,7 +276,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 			Path faviconSourceDir = Paths.get(jenkinsPage.getFaviconsDir());
 			copyFaviconFiles(faviconSourceDir, rootPath);
 
-			if (jenkinsPage.getServoyPropsPath() != null && !jenkinsPage.getServoyPropsPath().isEmpty())
+			if (SetupPipelineWizardLogic.isSet(jenkinsPage.getServoyPropsPath()))
 			{
 				Path originalFile = Paths.get(jenkinsPage.getServoyPropsPath());
 
@@ -403,7 +360,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 				if (k instanceof String)
 				{
 					String key = (String)k;
-					if (shouldEncrypt(key) && !properties.getProperty(key, "").startsWith(IWarExportModel.enc_prefix))
+					if (SetupPipelineWizardLogic.needsEncryption(key, properties.getProperty(key, "")))
 					{
 						try
 						{
@@ -418,7 +375,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 				}
 			}
 
-			if (exportModel.getUserHome() != null && exportModel.getUserHome().trim().length() > 0)
+			if (SetupPipelineWizardLogic.hasUserHome(exportModel.getUserHome()))
 			{
 				properties.setProperty(Settings.USER_HOME, exportModel.getUserHome());
 			}
@@ -433,68 +390,26 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 			}
 
 			Map<String, String> upgradedLicenses = exportModel.getUpgradedLicenses();
-			if (upgradedLicenses != null)
+			if (SetupPipelineWizardLogic.shouldMergeLicenses(upgradedLicenses, exportModel.getLicenses()))
 			{
-				if (!exportModel.getLicenses().isEmpty() || !upgradedLicenses.isEmpty())
+				Cipher desCipher = null;
+				try
 				{
-					List<License> licenses = new ArrayList<>();
-					Cipher desCipher = null;
-					try
-					{
-						Cipher cipher = Cipher.getInstance("DESede"); //$NON-NLS-1$
-						cipher.init(Cipher.DECRYPT_MODE, SecuritySupport.getCryptKey());
-						desCipher = cipher;
-					}
-					catch (Exception e)
-					{
-						ServoyLog.logError("Cannot load encrypted previous export passwords", e);
-					}
-
-					Set<String> codes = new HashSet<String>();
-					if (properties.get("licenseManager.numberOfLicenses") != null)
-					{
-						int totalLicenses = Integer.parseInt(properties.getProperty("licenseManager.numberOfLicenses"));
-						for (int i = 0; i < totalLicenses; i++)
-						{
-							String code = properties.getProperty("license." + i + ".code", "");
-							if (code.startsWith(IWarExportModel.enc_prefix)) code = exportModel.decryptPassword(desCipher, code);
-							codes.add(code);
-							licenses.add(
-								new License(properties.getProperty("license." + i + ".company_name"), code,
-									properties.getProperty("license." + i + ".licenses")));
-						}
-					}
-
-					for (License license : exportModel.getLicenses())
-					{
-						if (ApplicationServerRegistry.get().checkClientLicense(license.getCompanyKey(), license.getCode(), license.getNumberOfLicenses()))
-						{
-							if (codes.contains(license.getCode()))
-							{
-								ServoyLog.logInfo("Duplicate license for license key " + license.getCode().substring(0, 4) +
-									"**-******-******. Please check the servoy.properties file");
-								continue;
-							}
-							licenses.add(license);
-						}
-						else
-						{
-							ServoyLog.logError(new Exception("The license \"" + license.getCompanyKey() + ", " + license.getCode().substring(0, 4) +
-								"**-******-******," + license.getNumberOfLicenses() + "\" is not valid"));
-						}
-					}
-
-					for (License license : licenses)
-					{
-						if (upgradedLicenses.containsKey(license.getCode()))
-						{
-							license.setCode(upgradedLicenses.get(license.getCode()));
-						}
-					}
-
-					AbstractWarExportModel.writeLicenses(properties, licenses);
-
+					Cipher cipher = Cipher.getInstance("DESede"); //$NON-NLS-1$
+					cipher.init(Cipher.DECRYPT_MODE, SecuritySupport.getCryptKey());
+					desCipher = cipher;
 				}
+				catch (Exception e)
+				{
+					ServoyLog.logError("Cannot load encrypted previous export passwords", e);
+				}
+
+				final Cipher decryptCipher = desCipher;
+				List<License> licenses = SetupPipelineWizardLogic.mergeLicenses(properties, exportModel.getLicenses(), upgradedLicenses,
+					code -> exportModel.decryptPassword(decryptCipher, code),
+					(companyKey, code, numberOfLicenses) -> ApplicationServerRegistry.get().checkClientLicense(companyKey, code, numberOfLicenses));
+
+				AbstractWarExportModel.writeLicenses(properties, licenses);
 			}
 
 			properties.store(fos, "");
@@ -507,8 +422,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 
 	boolean shouldEncrypt(String key)
 	{
-		String lcKey = key.toLowerCase();
-		return lcKey.indexOf("password") != -1 || lcKey.indexOf("passphrase") != -1;
+		return SetupPipelineWizardLogic.shouldEncrypt(key);
 	}
 
 
@@ -520,9 +434,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		{
 			List<String> drivers = exportModel.getDrivers();
 
-			List<String> nondefaultDrivers = drivers.stream()
-				.filter(p -> !defaultJdbcDrivers.contains(p))
-				.collect(Collectors.toList());
+			List<String> nondefaultDrivers = SetupPipelineWizardLogic.nonDefault(drivers, defaultJdbcDrivers);
 
 			if (nondefaultDrivers.isEmpty())
 			{
@@ -561,9 +473,7 @@ public class SetupPipelineWizard extends Wizard implements IWorkbenchWizard, IEx
 		{
 			List<String> plugins = exportModel.getPlugins();
 
-			List<String> nonDefaultPlugins = plugins.stream()
-				.filter(p -> !defaultPluginsList.contains(p))
-				.collect(Collectors.toList());
+			List<String> nonDefaultPlugins = SetupPipelineWizardLogic.nonDefault(plugins, defaultPluginsList);
 
 			if (nonDefaultPlugins.isEmpty()) return;
 

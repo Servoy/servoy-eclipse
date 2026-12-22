@@ -6,15 +6,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.jface.wizard.WizardPage;
-import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
-import org.eclipse.jgit.transport.RemoteConfig;
-import org.eclipse.jgit.transport.URIish;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.layout.GridData;
@@ -22,8 +17,6 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.ui.dialogs.ServoyLoginDialog;
@@ -121,21 +114,14 @@ public class SetupPipelineDetailsPage extends WizardPage
 			Composite container = new Composite(parent, SWT.NONE);
 			container.setLayout(new GridLayout(1, false));
 			Label msgLabel = new Label(container, SWT.WRAP);
-			if (!ServoyLoginDialog.isCloudReachable())
-			{
-				msgLabel.setText("Servoy Cloud is currently unreachable. Pipeline setup requires a cloud connection and is temporarily unavailable.");
-			}
-			else
-			{
-				msgLabel.setText("Login is required to set up a pipeline.");
-			}
+			msgLabel.setText(SetupPipelineDetailsPageLogic.noLoginMessage(ServoyLoginDialog.isCloudReachable()));
 			setControl(container);
 			return;
 		}
 
 		try
 		{
-			String url = CROWD + loginTokenForJson[0]; // Append token to the URL
+			String url = SetupPipelineDetailsPageLogic.applicationsUrl(CROWD, loginTokenForJson[0]);
 			HttpRequest request = HttpRequest.newBuilder()
 				.uri(URI.create(url))
 				.header("Accept", "application/json")
@@ -155,30 +141,19 @@ public class SetupPipelineDetailsPage extends WizardPage
 
 			if (response.statusCode() == 200)
 			{
-				JSONObject jsonObject = new JSONObject(response.body());
-				String namespace = (String)jsonObject.get("namespace");
+				SetupPipelineDetailsPageLogic.Applications applications = SetupPipelineDetailsPageLogic.parseApplications(response.body());
 
-				if (namespace != null && !namespace.trim().isEmpty())
+				if (applications.hasValidNamespace())
 				{
-					namespaceText.setText(namespace);
+					namespaceText.setText(applications.namespace());
 				}
 				else
 				{
-					// Show error message in the wizard page
-					setErrorMessage("Namespace is missing or invalid. Please verify your Servoy Cloud configuration.");
-					setPageComplete(false); // Prevent moving forward
+					setErrorMessage(SetupPipelineDetailsPageLogic.INVALID_NAMESPACE_MESSAGE);
+					setPageComplete(false);
 				}
 
-				Object applicationsObj = jsonObject.get("applications");
-				if (applicationsObj instanceof JSONArray applicationsArray)
-				{
-					for (int i = 0; i < applicationsArray.length(); i++)
-					{
-						JSONObject appObj = applicationsArray.getJSONObject(i);
-						String name = appObj.getString("name");
-						names.add(name);
-					}
-				}
+				names.addAll(applications.names());
 
 			}
 
@@ -186,15 +161,15 @@ public class SetupPipelineDetailsPage extends WizardPage
 
 			Composite gitSection = createSection(container, "Git Information");
 			gitUsernameText = createLabeledText(gitSection, "Git Username:");
-			gitUsernameText.setText(gitInfo.userName != null ? gitInfo.userName : "");
+			gitUsernameText.setText(SetupPipelineDetailsPageLogic.orEmpty(gitInfo.userName));
 
 			gitPasswordText = createLabeledText(gitSection, "Git Password / Token:", true);
 
 			gitUrlText = createLabeledText(gitSection, "Git Repository URL:");
-			gitUrlText.setText(gitInfo.url != null ? gitInfo.url : "");
+			gitUrlText.setText(SetupPipelineDetailsPageLogic.orEmpty(gitInfo.url));
 
 			currentBranch = createLabeledText(gitSection, "Current Branch:");
-			currentBranch.setText(gitInfo.gitBranch != null ? gitInfo.gitBranch : "");
+			currentBranch.setText(SetupPipelineDetailsPageLogic.orEmpty(gitInfo.gitBranch));
 
 			setControl(container);
 
@@ -209,38 +184,15 @@ public class SetupPipelineDetailsPage extends WizardPage
 
 	private void validatePage()
 	{
-		boolean hasAppName = applicationJobNameText != null &&
-			!applicationJobNameText.getText().trim().isEmpty();
+		SetupPipelineDetailsPageLogic.Result result = SetupPipelineDetailsPageLogic.validate(textOf(applicationJobNameText), names,
+			textOf(gitUsernameText), textOf(gitPasswordText), textOf(gitUrlText));
+		setErrorMessage(result.errorMessage());
+		setPageComplete(result.complete());
+	}
 
-		boolean hasGitInfo = gitUsernameText != null && gitPasswordText != null && gitUrlText != null &&
-			!gitUsernameText.getText().trim().isEmpty() &&
-			!gitUrlText.getText().trim().isEmpty();
-
-		if (!hasAppName)
-		{
-			setErrorMessage("Application job name is required.");
-			setPageComplete(false);
-			return;
-		}
-
-		String enteredName = applicationJobNameText.getText().trim();
-		if (names.stream().anyMatch(n -> n.equalsIgnoreCase(enteredName)))
-		{
-			setErrorMessage("Application name already exists: " + enteredName);
-			setPageComplete(false);
-			return;
-		}
-
-		if (!hasGitInfo)
-		{
-			setErrorMessage("Git information is incomplete. Please provide username, password/token, and repository URL.");
-			setPageComplete(false);
-			return;
-		}
-
-		// If everything is valid
-		setErrorMessage(null);
-		setPageComplete(true);
+	private static String textOf(Text text)
+	{
+		return text != null ? text.getText() : null;
 	}
 
 	public String getCurrentBranch()
@@ -293,45 +245,13 @@ public class SetupPipelineDetailsPage extends WizardPage
 
 	private GitInfo getRemoteInfo(File repoRoot)
 	{
-		try
-		{
-			FileRepositoryBuilder builder = new FileRepositoryBuilder();
-			Repository repository = builder.setGitDir(new File(repoRoot, ".git"))
-				.readEnvironment()
-				.findGitDir()
-				.build();
-
-			String gitBranch = repository.getBranch();
-
-			Collection<RemoteConfig> remotes = RemoteConfig.getAllRemoteConfigs(repository.getConfig());
-			for (RemoteConfig remote : remotes)
-			{
-				for (URIish uri : remote.getURIs())
-				{
-					String url = uri.toString();
-					String token = uri.getPass(); // Token if present
-					String repoName = extractRepoName(uri.getPath());
-					String userName = uri.getUser();
-					String host = uri.getHost();
-					return new GitInfo(url, token, repoName, userName, host, gitBranch);
-				}
-			}
-		}
-		catch (Exception e)
-		{
-			e.printStackTrace();
-		}
-		return new GitInfo("", "", "", "", "", "");
+		SetupPipelineDetailsPageLogic.RemoteInfo info = SetupPipelineDetailsPageLogic.readRemoteInfo(repoRoot);
+		return new GitInfo(info.url(), info.token(), info.repoName(), info.userName(), info.host(), info.gitBranch());
 	}
 
 	String extractRepoName(String path)
 	{
-		if (path != null && path.endsWith(".git"))
-		{
-			String[] parts = path.split("/");
-			return parts[parts.length - 1].replace(".git", "");
-		}
-		return null;
+		return SetupPipelineDetailsPageLogic.extractRepoName(path);
 	}
 
 	// Helper class

@@ -17,12 +17,6 @@
 
 package com.servoy.eclipse.warexporter.ui.wizard;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.util.Properties;
-
-import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.wizard.IWizardPage;
@@ -45,8 +39,9 @@ import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.warexporter.export.ExportWarModel;
-import com.servoy.j2db.persistence.IServer;
-import com.servoy.j2db.util.Utils;
+import com.servoy.eclipse.warexporter.ui.wizard.ServoyPropertiesSelectionPageLogic.BrowseTarget;
+import com.servoy.eclipse.warexporter.ui.wizard.ServoyPropertiesSelectionPageLogic.FileDialogStart;
+import com.servoy.eclipse.warexporter.ui.wizard.ServoyPropertiesSelectionPageLogic.LicenseWarning;
 
 /**
  *
@@ -149,9 +144,7 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 	{
 		if (event.widget == fileNameText)
 		{
-			String potentialFileName = fileNameText.getText();
-			exportModel.setServoyPropertiesFileName(potentialFileName);
-			exportModel.setOverwriteSocketFactoryProperties(false);
+			ServoyPropertiesSelectionPageLogic.propertiesFileTyped(exportModel, fileNameText.getText());
 		}
 		else if (event.widget == log4jConfigurationFileText)
 		{
@@ -169,71 +162,35 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 			GridLayout gridLayout = new GridLayout();
 			shell.setLayout(gridLayout);
 			FileDialog dlg = new FileDialog(shell, SWT.OPEN);
-			if (exportModel.getWarFileName() != null)
-			{
-				String fileName = null;
-				if (event.widget == browseButton)
-				{
-					fileName = exportModel.getServoyPropertiesFileName();
-					if (fileName == null) fileName = "servoy.properties";
-				}
-				else if (event.widget == browseLog4jConfigurationFileButton)
-				{
-					fileName = exportModel.getLog4jConfigurationFile();
-					if (fileName == null) fileName = "log4j.xml";
-
-				}
-				else if (event.widget == browseWebXmlButton)
-				{
-					fileName = exportModel.getWebXMLFileName();
-					if (fileName == null) fileName = "web.xml";
-
-				}
-				File f = new File(fileName);
-				if (f.isDirectory())
-				{
-					dlg.setFilterPath(f.getAbsolutePath());
-					dlg.setFileName(null);
-				}
-				else
-				{
-					dlg.setFilterPath(f.getParent());
-					dlg.setFileName(f.getName());
-				}
-			}
+			BrowseTarget target;
+			Text targetText;
 			if (event.widget == browseButton)
 			{
-				String[] extensions = { "*.properties" };
-				dlg.setFilterExtensions(extensions);
+				target = BrowseTarget.SERVOY_PROPERTIES;
+				targetText = fileNameText;
 			}
 			else if (event.widget == browseLog4jConfigurationFileButton)
 			{
-				String[] extensions = { "*.xml", "*.json", "*.jsn", "*.yaml", "*.yml", "*.properties" };
-				dlg.setFilterExtensions(extensions);
+				target = BrowseTarget.LOG4J;
+				targetText = log4jConfigurationFileText;
 			}
 			else
 			{
-				String[] extensions = { "*.xml" };
-				dlg.setFilterExtensions(extensions);
+				target = BrowseTarget.WEB_XML;
+				targetText = fileWebXmlNameText;
 			}
+			FileDialogStart start = ServoyPropertiesSelectionPageLogic.browseStart(exportModel, target);
+			if (start != null)
+			{
+				dlg.setFilterPath(start.filterPath());
+				dlg.setFileName(start.fileName());
+			}
+			dlg.setFilterExtensions(target.extensions);
 			String chosenFileName = dlg.open();
 			if (chosenFileName != null)
 			{
-				if (event.widget == browseButton)
-				{
-					exportModel.setServoyPropertiesFileName(chosenFileName);
-					fileNameText.setText(chosenFileName);
-				}
-				else if (event.widget == browseLog4jConfigurationFileButton)
-				{
-					exportModel.setLog4jConfigurationFile(chosenFileName);
-					log4jConfigurationFileText.setText(chosenFileName);
-				}
-				else if (event.widget == browseWebXmlButton)
-				{
-					exportModel.setWebXMLFileName(chosenFileName);
-					fileWebXmlNameText.setText(chosenFileName);
-				}
+				ServoyPropertiesSelectionPageLogic.fileChosen(exportModel, target, chosenFileName);
+				targetText.setText(chosenFileName);
 			}
 		}
 		checkPageComplete();
@@ -245,87 +202,15 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 	private void checkPageComplete()
 	{
 		exportModel.setServoyPropertiesFileName(fileNameText.getText());
-		boolean messageSet = false;
 		if (exportModel.getServoyPropertiesFileName() != null) checkLicenses(); // this can set WARNING message on wizard page
 
-		boolean servoyPropertiesFileIsGiven = (exportModel.getServoyPropertiesFileName() != null);
-		if (servoyPropertiesFileIsGiven)
+		String errorMessage = ServoyPropertiesSelectionPageLogic.checkPage(exportModel, log4jConfigurationFileText.getText(),
+			fileWebXmlNameText.getText());
+		if (errorMessage != null)
 		{
-			String checkFileMessage = exportModel.checkServoyPropertiesFileExists();
-			if (checkFileMessage != null)
-			{
-				setMessage(checkFileMessage, IMessageProvider.ERROR);
-				messageSet = true;
-			}
-			else
-			{
-				try (FileInputStream fis = new FileInputStream(new File(exportModel.getServoyPropertiesFileName())))
-				{
-					Properties prop = new Properties();
-					prop.load(fis);
-
-					// just make sure the model is now set to follow the given servoy properties file
-					exportModel.setStartRMI(false);
-
-					String numberOfServers = prop.getProperty("ServerManager.numberOfServers");
-					if (numberOfServers != null)
-					{
-						int nrOfServers = Utils.getAsInteger(numberOfServers.trim(), false);
-						boolean repositoryExists = false;
-						for (int i = 0; i < nrOfServers && !repositoryExists; i++)
-						{
-							String serverName = prop.getProperty("server." + i + ".serverName");
-							if (serverName.equals(IServer.REPOSITORY_SERVER)) repositoryExists = true;
-						}
-						if (!repositoryExists)
-						{
-							setMessage("Servoy properties file '" + exportModel.getServoyPropertiesFileName() +
-								"' is not valid because it doesn't contain 'repository_server' database (which is required).", IMessageProvider.ERROR);
-							messageSet = true;
-						}
-
-					}
-					else
-					{
-						setMessage("File '" + exportModel.getServoyPropertiesFileName() +
-							"' doesn't look like a valid servoy properties file; no database servers are defined (ServerManager.numberOfServers is not defined).",
-							IMessageProvider.ERROR);
-						messageSet = true;
-					}
-				}
-				catch (IOException e)
-				{
-					setMessage("Couldn't load the servoy properties file: " + exportModel.getServoyPropertiesFileName() + ", error: " + e.getMessage(),
-						IMessageProvider.ERROR);
-					messageSet = true;
-				}
-
-			}
+			setMessage(errorMessage, IMessageProvider.ERROR);
 		}
-
-		if (!messageSet)
-		{
-			exportModel.setLog4jConfigurationFile(StringUtils.defaultIfBlank(log4jConfigurationFileText.getText(), null));
-			String message = exportModel.checkLog4jConfigurationFile();
-			if (message != null)
-			{
-				setMessage(message, ERROR);
-				messageSet = true;
-			}
-		}
-
-		if (!messageSet)
-		{
-			exportModel.setWebXMLFileName(StringUtils.defaultIfBlank(fileWebXmlNameText.getText(), null));
-			String message = exportModel.checkWebXML();
-			if (message != null)
-			{
-				setMessage(message, ERROR);
-				messageSet = true;
-			}
-		}
-
-		if (!messageSet)
+		else
 		{
 			setMessage(null);
 		}
@@ -336,19 +221,17 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 	protected void checkLicenses()
 	{
 		final Object[] upgrade = exportModel.checkAndAutoUpgradeLicenses();
-		if (upgrade != null && upgrade.length >= 3)
+		LicenseWarning warning = ServoyPropertiesSelectionPageLogic.licenseWarning(upgrade);
+		if (warning != LicenseWarning.NONE)
 		{
-			if (!Utils.getAsBoolean(upgrade[0]))
+			if (warning == LicenseWarning.INVALID)
 			{
-				setMessage("License code '" + upgrade[1] + "' defined in the selected properties file is invalid." + (upgrade[2] != null ? upgrade[2] : ""),
-					WARNING);
+				setMessage(ServoyPropertiesSelectionPageLogic.invalidLicenseMessage(upgrade), WARNING);
 			}
 			else
 			{
 				Display.getDefault().asyncExec(() -> {
-					String message = "License code '" + upgrade[1] + "' was auto upgraded to '" + upgrade[2] +
-						"' but the changes could not be written to the selected properties file. Please adjust the '" +
-						exportModel.getServoyPropertiesFileName() + "' file manually.";
+					String message = ServoyPropertiesSelectionPageLogic.upgradeNotSavedMessage(upgrade, exportModel.getServoyPropertiesFileName());
 					setMessage(message, WARNING);
 					ServoyLog.logInfo(message);
 					MessageDialog.openWarning(getShell(), "Could not save changes to the properties file", message);
@@ -360,7 +243,7 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 	@Override
 	public IWizardPage getNextPage()
 	{
-		if (exportModel.getServoyPropertiesFileName() == null)
+		if (ServoyPropertiesSelectionPageLogic.wizardDecidesNextPage(exportModel.getServoyPropertiesFileName()))
 		{
 			return super.getNextPage();
 		}
@@ -373,9 +256,7 @@ public class ServoyPropertiesSelectionPage extends WizardPage implements Listene
 		fileNameText.setText("");
 		log4jConfigurationFileText.setText("");
 		fileWebXmlNameText.setText("");
-		exportModel.setServoyPropertiesFileName(null);
-		exportModel.setLog4jConfigurationFile(null);
-		exportModel.setWebXMLFileName(null);
+		ServoyPropertiesSelectionPageLogic.restoreDefaults(exportModel);
 		checkPageComplete();
 
 		getWizard().getContainer().updateButtons();

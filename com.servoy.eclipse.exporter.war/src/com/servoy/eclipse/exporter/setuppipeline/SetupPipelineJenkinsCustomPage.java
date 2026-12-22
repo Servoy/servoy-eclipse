@@ -59,7 +59,7 @@ public class SetupPipelineJenkinsCustomPage extends WizardPage
 
 		String applicationServerDir = ApplicationServerRegistry.get().getServoyApplicationServerDirectory();
 
-//		servoyPropsText.setText(applicationServerDir + "servoy.properties");
+		//		servoyPropsText.setText(applicationServerDir + "servoy.properties");
 
 		faviconDirText.setText(applicationServerDir + "server" + File.separator + "webapps" + File.separator + "ROOT");
 
@@ -68,7 +68,7 @@ public class SetupPipelineJenkinsCustomPage extends WizardPage
 		//webXmlText.addModifyListener(validationListener);
 		//contextXmlText.addModifyListener(validationListener);
 		//log4jXmlText.addModifyListener(validationListener);
-		
+
 		setPageComplete(true);
 
 		ModifyListener validationListener = e -> setPageComplete(isPageComplete());
@@ -152,46 +152,9 @@ public class SetupPipelineJenkinsCustomPage extends WizardPage
 	@Override
 	public boolean isPageComplete()
 	{
-		String faviconPath = faviconDirText.getText().trim();
-		if (faviconPath.isEmpty())
-		{
-			setErrorMessage("Favicons directory is required.");
-			return false;
-		}
-
-		File favDir = new File(faviconPath);
-		if (!favDir.exists() || !favDir.isDirectory())
-		{
-			setErrorMessage("Favicons directory is invalid.");
-			return false;
-		}
-
-		String[] requiredFavicons = { "favicon.ico", "favicon32x32.png", "favicon192x192.png" };
-
-		for (String f : requiredFavicons)
-		{
-			if (!new File(favDir, f).exists())
-			{
-				setErrorMessage("Missing required favicon: " + f);
-				return false;
-			}
-		}
-
-		String propsPath = servoyPropsText.getText().trim();
-		if (!propsPath.isEmpty())
-		{
-			File props = new File(propsPath);
-			if (!props.exists())
-			{
-				setErrorMessage("servoy.properties file does not exist.");
-				return false;
-			}
-			setErrorMessage(null);
-			return false; // Next disabled intentionally
-		}
-
-		setErrorMessage(null);
-		return true;
+		SetupPipelineJenkinsCustomPageLogic.Result result = SetupPipelineJenkinsCustomPageLogic.validate(faviconDirText.getText(), servoyPropsText.getText());
+		setErrorMessage(result.errorMessage());
+		return result.complete();
 	}
 
 	public String getServoyPropsPath()

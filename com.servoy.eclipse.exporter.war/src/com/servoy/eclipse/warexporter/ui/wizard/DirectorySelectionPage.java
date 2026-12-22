@@ -18,9 +18,6 @@
 package com.servoy.eclipse.warexporter.ui.wizard;
 
 import java.io.File;
-import java.io.FilenameFilter;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.jface.viewers.CheckStateChangedEvent;
@@ -38,7 +35,6 @@ import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.ui.wizards.ICheckBoxView;
 import com.servoy.eclipse.ui.wizards.SelectAllButtonsBar;
-import com.servoy.j2db.util.Utils;
 
 /**
  *
@@ -146,46 +142,12 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 
 	String[] appendRequiredLabelAndFolderBrackets(Object[] fileNames)
 	{
-		ArrayList<String> appendRequiredFileNames = new ArrayList<String>();
-		List<String> requiredFilesAsList = requiredFiles != null && requiredFiles.length > 0 ? Arrays.asList(requiredFiles) : null;
-		String sFileName;
-		for (Object fileName : fileNames)
-		{
-			sFileName = fileName.toString();
-			if (isAcceptedFileType(sFileName))
-			{
-				if (requiredFilesAsList != null && requiredFilesAsList.indexOf(sFileName) != -1) appendRequiredFileNames.add(0, sFileName + REQUIRED_LABEL);
-				else appendRequiredFileNames.add(sFileName);
-			}
-			else
-			{
-				appendRequiredFileNames.add('[' + sFileName + ']');
-			}
-		}
-		return appendRequiredFileNames.toArray(new String[appendRequiredFileNames.size()]);
-
+		return DirectorySelectionPageLogic.appendRequiredLabelAndFolderBrackets(fileNames, requiredFiles);
 	}
 
 	String[] removeRequiredLabelAndFolderBrackets(Object[] fileNames)
 	{
-		ArrayList<String> removeRequiedFileNames = new ArrayList<String>();
-		List<String> requiredFilesAsList = requiredFiles != null && requiredFiles.length > 0 ? Arrays.asList(requiredFiles) : null;
-		String sFileName, requiredFileName;
-		for (Object fileName : fileNames)
-		{
-			sFileName = fileName.toString();
-			if (requiredFilesAsList != null && sFileName.endsWith(REQUIRED_LABEL))
-			{
-				requiredFileName = sFileName.substring(0, sFileName.length() - REQUIRED_LABEL.length());
-				if (requiredFilesAsList.indexOf(requiredFileName) != -1) sFileName = requiredFileName;
-			}
-			else if (sFileName.startsWith("[") && sFileName.endsWith("]"))
-			{
-				sFileName = sFileName.substring(1, sFileName.length() - 1);
-			}
-			removeRequiedFileNames.add(sFileName);
-		}
-		return removeRequiedFileNames.toArray(new String[removeRequiedFileNames.size()]);
+		return DirectorySelectionPageLogic.removeRequiredLabelAndFolderBrackets(fileNames, requiredFiles);
 	}
 
 	class DirectoryContentProvider implements IStructuredContentProvider
@@ -200,44 +162,8 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 
 		public Object[] getElements(Object inputElement)
 		{
-			if (inputElement instanceof File)
-			{
-				final String[] fileNames = ((File)inputElement).list(new FilenameFilter()
-				{
-					public boolean accept(File dir, String name)
-					{
-						return isAcceptedFileType(name);
-					}
-				});
-
-				if (includeSubdirectories)
-				{
-					String[] directoryNames = ((File)inputElement).list(new FilenameFilter()
-					{
-						public boolean accept(File dir, String name)
-						{
-							for (String fileName : fileNames)
-							{
-								String fileNameNoExtension = fileName.substring(0, fileName.indexOf('.'));
-								if (fileNameNoExtension.equalsIgnoreCase(name)) return false;
-							}
-							return new File(dir, name).isDirectory();
-						}
-					});
-					return appendRequiredLabelAndFolderBrackets(Utils.arrayJoin(fileNames, directoryNames));
-				}
-				else
-				{
-					return appendRequiredLabelAndFolderBrackets(fileNames);
-				}
-			}
-			return null;
+			return DirectorySelectionPageLogic.listElements(inputElement, includeSubdirectories, requiredFiles);
 		}
-	}
-
-	private static boolean isAcceptedFileType(String fileName)
-	{
-		return fileName.toLowerCase().endsWith(".jar") || fileName.toLowerCase().endsWith(".zip");
 	}
 
 	/*
@@ -249,12 +175,9 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 	public void checkStateChanged(CheckStateChangedEvent event)
 	{
 		ICheckable checkable = event.getCheckable();
-		if (requiredFiles != null)
-		{
-			for (String requiredFile : requiredFiles)
-				if (!checkable.getChecked(requiredFile + REQUIRED_LABEL)) checkable.setChecked(requiredFile + REQUIRED_LABEL, true);
-		}
-		if (checkboxTableViewer.getCheckedElements().length < checkboxTableViewer.getTable().getItemCount())
+		for (String requiredLabel : DirectorySelectionPageLogic.requiredLabelsToCheck(requiredFiles, false))
+			if (!checkable.getChecked(requiredLabel)) checkable.setChecked(requiredLabel, true);
+		if (DirectorySelectionPageLogic.hasUncheckedItems(checkboxTableViewer.getCheckedElements().length, checkboxTableViewer.getTable().getItemCount()))
 		{
 			selectAllButtons.enableAll();
 		}
@@ -284,12 +207,8 @@ public class DirectorySelectionPage extends WizardPage implements ICheckStateLis
 	public void deselectAll()
 	{
 		checkboxTableViewer.setAllChecked(false);
-		if (requiredFiles != null)
-		{
-			for (String requiredFile : requiredFiles)
-				if (requiredFile != null && requiredFiles.length > 0)
-					checkboxTableViewer.setChecked(requiredFile + DirectorySelectionPage.REQUIRED_LABEL, true);
-		}
+		for (String requiredLabel : DirectorySelectionPageLogic.requiredLabelsToCheck(requiredFiles, true))
+			checkboxTableViewer.setChecked(requiredLabel, true);
 	}
 
 	@Override

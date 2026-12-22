@@ -42,9 +42,8 @@ import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.model.war.exporter.AbstractWarExportModel.License;
 import com.servoy.eclipse.warexporter.export.ExportWarModel;
+import com.servoy.eclipse.warexporter.ui.wizard.LicensePageLogic.SaveResult;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
-import com.servoy.j2db.server.shared.IApplicationServerSingleton;
-import com.servoy.j2db.util.Pair;
 
 /**
  * Allows exporting client licenses into the war.
@@ -102,22 +101,30 @@ public class LicensePage extends WizardPage implements IRestoreDefaultPage
 			final GroupLayout groupLayout = new GroupLayout(container);
 			groupLayout.setHorizontalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(groupLayout.createSequentialGroup().addContainerGap().add(
 				groupLayout.createParallelGroup(GroupLayout.LEADING).add(companyLabel).add(numberOfLicensesLabel).add(licenseLabel)).addPreferredGap(
-					LayoutStyle.RELATED).add(
-						groupLayout.createParallelGroup(GroupLayout.TRAILING).add(companyText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(
-							noOfLicensesText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseText, GroupLayout.PREFERRED_SIZE, 130,
-								Short.MAX_VALUE).add(
-									groupLayout.createSequentialGroup().add(deleteButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE).add(
-										licenseButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE))).addContainerGap()));
+					LayoutStyle.RELATED)
+				.add(
+					groupLayout.createParallelGroup(GroupLayout.TRAILING).add(companyText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(
+						noOfLicensesText, GroupLayout.PREFERRED_SIZE, 130, Short.MAX_VALUE).add(licenseText, GroupLayout.PREFERRED_SIZE, 130,
+							Short.MAX_VALUE)
+						.add(
+							groupLayout.createSequentialGroup().add(deleteButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE).add(
+								licenseButton, GroupLayout.PREFERRED_SIZE, 120, GroupLayout.PREFERRED_SIZE)))
+				.addContainerGap()));
 			groupLayout.setVerticalGroup(groupLayout.createParallelGroup(GroupLayout.LEADING).add(
 				groupLayout.createSequentialGroup().addContainerGap().add(groupLayout.createParallelGroup(GroupLayout.LEADING).add(companyText,
 					GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE).add(companyLabel)).addPreferredGap(
-						LayoutStyle.RELATED).add(
-							groupLayout.createParallelGroup(GroupLayout.LEADING).add(noOfLicensesText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-								GroupLayout.PREFERRED_SIZE).add(numberOfLicensesLabel)).addPreferredGap(LayoutStyle.RELATED).add(
-									groupLayout.createParallelGroup(GroupLayout.LEADING).add(licenseText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
-										GroupLayout.PREFERRED_SIZE).add(licenseLabel)).addPreferredGap(LayoutStyle.RELATED).add(
-											groupLayout.createParallelGroup(GroupLayout.BASELINE).add(deleteButton).add(licenseButton)).addPreferredGap(
-												LayoutStyle.RELATED).addContainerGap()));
+						LayoutStyle.RELATED)
+					.add(
+						groupLayout.createParallelGroup(GroupLayout.LEADING).add(noOfLicensesText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+							GroupLayout.PREFERRED_SIZE).add(numberOfLicensesLabel))
+					.addPreferredGap(LayoutStyle.RELATED).add(
+						groupLayout.createParallelGroup(GroupLayout.LEADING).add(licenseText, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE,
+							GroupLayout.PREFERRED_SIZE).add(licenseLabel))
+					.addPreferredGap(LayoutStyle.RELATED).add(
+						groupLayout.createParallelGroup(GroupLayout.BASELINE).add(deleteButton).add(licenseButton))
+					.addPreferredGap(
+						LayoutStyle.RELATED)
+					.addContainerGap()));
 			container.setLayout(groupLayout);
 
 			licenseButton.addSelectionListener(new SelectionAdapter()
@@ -151,9 +158,10 @@ public class LicensePage extends WizardPage implements IRestoreDefaultPage
 					setEnabledButtons(licenseButton, deleteButton);
 					if (currentContainer == licenseFieldsComposite)
 					{
-						if (exportModel.containsLicense(licenseText.getText()))
+						String duplicateMessage = LicensePageLogic.duplicateLicenseMessage(exportModel, licenseText.getText());
+						if (duplicateMessage != null)
 						{
-							setMessage("License " + licenseText.getText() + " already exists.", IMessageProvider.ERROR);
+							setMessage(duplicateMessage, IMessageProvider.ERROR);
 							licenseText.setSelection(0, licenseText.getText().length());
 							licenseButton.setEnabled(false);
 						}
@@ -195,8 +203,8 @@ public class LicensePage extends WizardPage implements IRestoreDefaultPage
 
 		private void setEnabledButtons(final Button licenseButton, final Button deleteButton)
 		{
-			boolean enableButtons = !StringUtils.isEmpty(companyText.getText().trim()) && !StringUtils.isEmpty(licenseText.getText().trim()) &&
-				!StringUtils.isEmpty(noOfLicensesText.getText().trim()) && StringUtils.isEmpty(getErrorMessage());
+			boolean enableButtons = LicensePageLogic.buttonsEnabled(companyText.getText(), licenseText.getText(), noOfLicensesText.getText(),
+				getErrorMessage());
 			licenseButton.setEnabled(enableButtons);
 			deleteButton.setEnabled(enableButtons);
 		}
@@ -215,40 +223,19 @@ public class LicensePage extends WizardPage implements IRestoreDefaultPage
 	{
 		setMessage("");
 
-		String licenseText = licenseTxt.getText();
-		License l = new License(companyText, licenseText, noOfLicensesText.trim());
-		IApplicationServerSingleton server = ApplicationServerRegistry.get();
-		if (server.checkClientLicense(companyText, licenseText, noOfLicensesText.trim()))
+		SaveResult result = LicensePageLogic.saveLicense(exportModel, ApplicationServerRegistry.get(), companyText, licenseTxt.getText(),
+			noOfLicensesText);
+		if (result.message() != null)
 		{
-			boolean isNew = !exportModel.containsLicense(l.getCode());
-			exportModel.addLicense(l);
-
-			if (isNew)
-			{
-				setMessage("License " + licenseText + " was saved.", IMessageProvider.INFORMATION);
-				addNewLicenseFields();
-			}
+			setMessage(result.message(), result.messageType());
 		}
-		else
+		if (result.addNewLicenseFields())
 		{
-			Pair<Boolean, String> code = server.upgradeLicense(companyText, licenseText, noOfLicensesText.trim());
-			if (code != null && code.getLeft().booleanValue())
-			{
-				if (!licenseText.equals(code.getRight()))
-				{
-					setMessage("License " + l.getCompanyKey() + " " + l.getCode() + " was auto upgraded to " + code.getRight(), IMessageProvider.INFORMATION);
-					if (!exportModel.containsLicense(code.getRight()) && !exportModel.containsLicense(l.getCode()))
-					{
-						addNewLicenseFields();
-					}
-					exportModel.replaceLicenseCode(l, code.getRight());
-					licenseTxt.setText(code.getRight());
-				}
-			}
-			else
-			{
-				setMessage("License " + licenseText + " invalid." + (code != null ? code.getRight() : ""), IMessageProvider.ERROR);
-			}
+			addNewLicenseFields();
+		}
+		if (result.upgradedCode() != null)
+		{
+			licenseTxt.setText(result.upgradedCode());
 		}
 		container.layout();
 	}

@@ -17,10 +17,7 @@
 
 package com.servoy.eclipse.warexporter.ui.wizard;
 
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.Properties;
 
 import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.swt.SWT;
@@ -43,8 +40,7 @@ import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.warexporter.export.ExportWarModel;
-import com.servoy.j2db.util.Settings;
-import com.servoy.j2db.util.SortedProperties;
+import com.servoy.eclipse.warexporter.ui.wizard.DeployConfigurationPageLogic.FileDialogStart;
 
 /**
  * @author gboros
@@ -274,9 +270,7 @@ public class DeployConfigurationPage extends WizardPage implements Listener, Sel
 		exportTitaniumSourceMaps.setToolTipText(
 			"It can be useful if you want the titanium client side (browser) code to be debugged easier.\nSorce maps are useful to see the original sources when debugging.\nDevelopment is useful for debugging heap snapshots/memory.");
 
-		if ("sourcemaps".equals(exportModel.exportNG2Mode())) exportTitaniumSourceMaps.select(1);
-		else if ("dev".equals(exportModel.exportNG2Mode())) exportTitaniumSourceMaps.select(2);
-		else exportTitaniumSourceMaps.select(0);
+		exportTitaniumSourceMaps.select(DeployConfigurationPageLogic.titaniumModeIndex(exportModel.exportNG2Mode()));
 
 		gd = new GridData(GridData.FILL_HORIZONTAL);
 		gd.horizontalSpan = 2;
@@ -288,18 +282,7 @@ public class DeployConfigurationPage extends WizardPage implements Listener, Sel
 			@Override
 			public void widgetSelected(SelectionEvent e)
 			{
-				String compilationArg;
-				switch (exportTitaniumSourceMaps.getSelectionIndex())
-				{
-					case 1 :
-						compilationArg = "sourcemaps";
-						break;
-					case 2 :
-						compilationArg = "dev";
-						break;
-					default :
-						compilationArg = "true";
-				}
+				String compilationArg = DeployConfigurationPageLogic.titaniumModeArgument(exportTitaniumSourceMaps.getSelectionIndex());
 				exportModel.setExportNG2Mode(compilationArg); // as Titanium is the only main client to use currently, we never give "false" here
 			}
 		});
@@ -362,11 +345,9 @@ public class DeployConfigurationPage extends WizardPage implements Listener, Sel
 		{
 			userHomeText.setText("");
 			exportModel.setUserHome(null);
-			try (FileInputStream fis = new FileInputStream(new File(exportModel.getServoyPropertiesFileName())))
+			try
 			{
-				Properties properties = new SortedProperties();
-				properties.load(fis);
-				String propertyUserHome = properties.getProperty(Settings.USER_HOME);
+				String propertyUserHome = DeployConfigurationPageLogic.userHomeFromProperties(exportModel.getServoyPropertiesFileName());
 				if (propertyUserHome != null)
 				{
 					userHomeText.setText(propertyUserHome);
@@ -396,21 +377,10 @@ public class DeployConfigurationPage extends WizardPage implements Listener, Sel
 			GridLayout gridLayout = new GridLayout();
 			shell.setLayout(gridLayout);
 			FileDialog dlg = new FileDialog(shell, SWT.OPEN);
-			String fileName = exportModel.getTomcatContextXMLFileName();
-			if (fileName == null) fileName = "context.xml";
-			File f = new File(fileName);
-			if (f.isDirectory())
-			{
-				dlg.setFilterPath(f.getAbsolutePath());
-				dlg.setFileName(null);
-			}
-			else
-			{
-				dlg.setFilterPath(f.getParent());
-				dlg.setFileName(f.getName());
-			}
-			String[] extensions = { "*.xml" };
-			dlg.setFilterExtensions(extensions);
+			FileDialogStart start = DeployConfigurationPageLogic.contextXmlDialogStart(exportModel.getTomcatContextXMLFileName());
+			dlg.setFilterPath(start.filterPath());
+			dlg.setFileName(start.fileName());
+			dlg.setFilterExtensions(DeployConfigurationPageLogic.CONTEXT_XML_EXTENSIONS);
 			String chosenFileName = dlg.open();
 			if (chosenFileName != null)
 			{
@@ -446,40 +416,13 @@ public class DeployConfigurationPage extends WizardPage implements Listener, Sel
 		overwriteDBServerPropertiesBtn.setSelection(true);
 		overwriteAllPropertiesBtn.setSelection(false);
 		userHomeText.setText("");
-
-		exportModel.setOverwriteDeployedDBServerProperties(true);
-		exportModel.setOverwriteDeployedServoyProperties(false);
-		exportModel.setUserHome(null);
-
 		automaticallyUpgradeRepository.setSelection(false);
-		exportModel.setAutomaticallyUpgradeRepository(false);
-
 		fileContextNameText.setText("");
-		exportModel.setTomcatContextXMLFileName("");
-		//		createTomcatContextXML.setSelection(false);
-		exportModel.setCreateTomcatContextXML(false);
-		//		antiResourceLocking.setSelection(false);
-		//		antiResourceLocking.setEnabled(false);
-		exportModel.setAntiResourceLocking(false);
-		//		clearReferencesStatic.setSelection(false);
-		//		clearReferencesStatic.setEnabled(false);
-		exportModel.setClearReferencesStatic(false);
-		//		clearReferencesStopThreads.setEnabled(false);
-		//		clearReferencesStopThreads.setSelection(false);
-		exportModel.setClearReferencesStopThreads(false);
-		//		clearReferencesStopTimerThreads.setSelection(false);
-		//		clearReferencesStopTimerThreads.setEnabled(false);
-		exportModel.setClearReferencesStopTimerThreads(false);
-
 		exportTitaniumSourceMaps.select(0);
-		exportModel.setExportNG2Mode("true");
-
 		precompressBrotliBtn.setSelection(false);
 		precompressGzipBtn.setSelection(false);
 		injectTomcatPrecompressedBtn.setSelection(false);
-		exportModel.setPrecompressBrotli(false);
-		exportModel.setPrecompressGzip(false);
-		exportModel.setInjectTomcatPrecompressed(false);
+		DeployConfigurationPageLogic.restoreDefaults(exportModel);
 	}
 
 	@Override

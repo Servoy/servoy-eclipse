@@ -17,10 +17,7 @@
 
 package com.servoy.eclipse.warexporter.ui.wizard;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.SortedSet;
 
 import org.eclipse.jface.viewers.CheckStateChangedEvent;
@@ -39,7 +36,6 @@ import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.ui.wizards.ICheckBoxView;
 import com.servoy.eclipse.ui.wizards.SelectAllButtonsBar;
-import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.persistence.IServerManagerInternal;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 
@@ -107,60 +103,25 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 
 	String[] appendRequiredLabel(Object[] serverNames)
 	{
-		ArrayList<String> appendRequiredServerNames = new ArrayList<String>();
-		List<String> requiredServersAsList = requiredServers != null && requiredServers.length > 0 ? Arrays.asList(requiredServers) : null;
-		if (requiredServersAsList != null)
-		{
-			for (String requiredServerName : requiredServersAsList)
-			{
-				appendRequiredServerNames.add(requiredServerName + DirectorySelectionPage.REQUIRED_LABEL);
-			}
-		}
-		String sServerName;
-		for (Object serverName : serverNames)
-		{
-			sServerName = serverName.toString();
-			if (requiredServersAsList == null || requiredServersAsList.indexOf(sServerName) == -1) appendRequiredServerNames.add(sServerName);
-		}
-		return appendRequiredServerNames.toArray(new String[appendRequiredServerNames.size()]);
-
+		return ServersSelectionPageLogic.appendRequiredLabel(serverNames, requiredServers);
 	}
 
 	String[] removeRequiredLabel(Object[] serverNames)
 	{
-		ArrayList<String> removeRequiedServerNames = new ArrayList<String>();
-		List<String> requiredServersAsList = requiredServers != null && requiredServers.length > 0 ? Arrays.asList(requiredServers) : null;
-		String sServerName, requiredServerName;
-		for (Object serverName : serverNames)
-		{
-			sServerName = serverName.toString();
-			if (requiredServersAsList != null && sServerName.endsWith(DirectorySelectionPage.REQUIRED_LABEL))
-			{
-				requiredServerName = sServerName.substring(0, sServerName.length() - DirectorySelectionPage.REQUIRED_LABEL.length());
-				if (requiredServersAsList.indexOf(requiredServerName) != -1) sServerName = requiredServerName;
-			}
-			removeRequiedServerNames.add(sServerName);
-		}
-		return removeRequiedServerNames.toArray(new String[removeRequiedServerNames.size()]);
+		return ServersSelectionPageLogic.removeRequiredLabel(serverNames, requiredServers);
 	}
 
 	public void storeInput()
 	{
-		selectedServers.clear();
-		String[] checkedElements = removeRequiredLabel(checkboxTableViewer.getCheckedElements());
-		for (Object object : checkedElements)
-		{
-			selectedServers.add(object.toString());
-		}
-		if (!selectedServers.contains(IServer.REPOSITORY_SERVER)) selectedServers.add(IServer.REPOSITORY_SERVER);
+		ServersSelectionPageLogic.storeSelection(selectedServers, checkboxTableViewer.getCheckedElements(), requiredServers);
 	}
 
 	@Override
 	public IWizardPage getNextPage()
 	{
 		storeInput();
-		if (selectedServers.size() == 0) return null;
-		return serverConfigurationPages.get(selectedServers.first());
+		String firstServerName = ServersSelectionPageLogic.firstServerName(selectedServers);
+		return firstServerName != null ? serverConfigurationPages.get(firstServerName) : null;
 	}
 
 	class ServersContentProvider implements IStructuredContentProvider
@@ -188,15 +149,9 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 	public void checkStateChanged(CheckStateChangedEvent event)
 	{
 		ICheckable checkable = event.getCheckable();
-		if (requiredServers != null)
-		{
-			for (String requiredServer : requiredServers)
-				if (!checkable.getChecked(requiredServer + DirectorySelectionPage.REQUIRED_LABEL))
-				{
-					checkable.setChecked(requiredServer + DirectorySelectionPage.REQUIRED_LABEL, true);
-				}
-		}
-		if (checkboxTableViewer.getCheckedElements().length < checkboxTableViewer.getTable().getItemCount())
+		for (String requiredLabel : DirectorySelectionPageLogic.requiredLabelsToCheck(requiredServers, false))
+			if (!checkable.getChecked(requiredLabel)) checkable.setChecked(requiredLabel, true);
+		if (DirectorySelectionPageLogic.hasUncheckedItems(checkboxTableViewer.getCheckedElements().length, checkboxTableViewer.getTable().getItemCount()))
 		{
 			selectAllButtons.enableAll();
 		}
@@ -216,12 +171,8 @@ public class ServersSelectionPage extends WizardPage implements ICheckStateListe
 	public void deselectAll()
 	{
 		checkboxTableViewer.setAllChecked(false);
-		if (requiredServers != null)
-		{
-			for (String requiredServer : requiredServers)
-				if (requiredServer != null && requiredServers.length > 0)
-					checkboxTableViewer.setChecked(requiredServer + DirectorySelectionPage.REQUIRED_LABEL, true);
-		}
+		for (String requiredLabel : DirectorySelectionPageLogic.requiredLabelsToCheck(requiredServers, true))
+			checkboxTableViewer.setChecked(requiredLabel, true);
 	}
 
 	@Override

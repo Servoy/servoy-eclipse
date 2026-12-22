@@ -73,8 +73,6 @@ import com.servoy.j2db.persistence.IServer;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
-import com.servoy.j2db.util.Pair;
-import com.servoy.j2db.util.Utils;
 
 
 /**
@@ -84,9 +82,6 @@ import com.servoy.j2db.util.Utils;
  */
 public class ExportWarWizard extends DirtySaveExportWizard implements IExportWizard, IRestoreDefaultWizard, ICopyWarToCommandLineWizard
 {
-
-	private static final String DEFAULT_VALIDATORS_JAR = "default_validators.jar";
-	private static final String CONVERTERS_JAR = "converters.jar";
 
 	FileSelectionPage fileSelectionPage;
 
@@ -208,10 +203,11 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 		exportModel.waitForSearchJobToFinish();
 
 		// check if we automatically export components for non active solutions.
-		if (exportModel.isExportNonActiveSolutions() && exportNonActiveSolutionsDialog)
+		if (ExportWarWizardLogic.nonActiveSolutionsDialogPending(exportModel.isExportNonActiveSolutions(), exportNonActiveSolutionsDialog))
 		{
 			exportNonActiveSolutionsDialog = false;
-			if (componentsSelectionPage.availableWebObjectsList.getItems().length > 0 || servicesSelectionPage.availableWebObjectsList.getItems().length > 0)
+			if (ExportWarWizardLogic.hasAvailableWebObjects(componentsSelectionPage.availableWebObjectsList.getItems(),
+				servicesSelectionPage.availableWebObjectsList.getItems()))
 			{
 				final boolean[] exportNonActiveSolutionsComponents = new boolean[] { true };
 				Display.getDefault().syncExec(() -> {
@@ -221,24 +217,12 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 
 				if (exportNonActiveSolutionsComponents[0])
 				{
-					// components
-					for (String componentName : componentsSelectionPage.availableWebObjectsList.getItems())
-					{
-						componentsSelectionPage.selectedWebObjectsList.add(componentName);
-					}
-					String[] selectedComp = componentsSelectionPage.selectedWebObjectsList.getItems();
-					Arrays.sort(selectedComp);
-					componentsSelectionPage.selectedWebObjectsList.setItems(selectedComp);
+					componentsSelectionPage.selectedWebObjectsList.setItems(AbstractWebObjectSelectionPageLogic.mergeSorted(
+						componentsSelectionPage.selectedWebObjectsList.getItems(), componentsSelectionPage.availableWebObjectsList.getItems()));
 					componentsSelectionPage.availableWebObjectsList.removeAll();
 
-					// services
-					for (String componentName : servicesSelectionPage.availableWebObjectsList.getItems())
-					{
-						servicesSelectionPage.selectedWebObjectsList.add(componentName);
-					}
-					String[] selectedServ = servicesSelectionPage.selectedWebObjectsList.getItems();
-					Arrays.sort(selectedServ);
-					servicesSelectionPage.selectedWebObjectsList.setItems(selectedServ);
+					servicesSelectionPage.selectedWebObjectsList.setItems(AbstractWebObjectSelectionPageLogic.mergeSorted(
+						servicesSelectionPage.selectedWebObjectsList.getItems(), servicesSelectionPage.availableWebObjectsList.getItems()));
 					servicesSelectionPage.availableWebObjectsList.removeAll();
 				}
 				else
@@ -258,25 +242,21 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 			if (checkFile == null)
 			{
 				final Object[] upgrade = exportModel.checkAndAutoUpgradeLicenses();
-				if (upgrade != null && upgrade.length >= 3)
+				switch (ExportWarWizardLogic.propertiesLicenseStep(upgrade))
 				{
-					if (!Utils.getAsBoolean(upgrade[0]))
-					{
+					case INVALID :
 						getContainer().showPage(servoyPropertiesSelectionPage);
-						servoyPropertiesSelectionPage.setErrorMessage(
-							"License code '" + upgrade[1] + "' defined in the selected properties file is invalid." + (upgrade[2] != null ? upgrade[2] : ""));
+						servoyPropertiesSelectionPage.setErrorMessage(ExportWarWizardLogic.invalidPropertiesLicenseMessage(upgrade));
 						return false;
-					}
-					else
-					{
+					case AUTO_UPGRADED :
 						Display.getDefault().asyncExec(() -> {
-							String message = "License code '" + upgrade[1] + "' was auto upgraded to '" + upgrade[2] +
-								"'. The export contains the new license code, but the changes could not be written to the selected properties file. Please adjust the '" +
-								exportModel.getServoyPropertiesFileName() + "' file manually.";
+							String message = ExportWarWizardLogic.autoUpgradedPropertiesLicenseMessage(upgrade, exportModel.getServoyPropertiesFileName());
 							ServoyLog.logInfo(message);
 							MessageDialog.openWarning(getShell(), "Could not save changes to the properties file", message);
 						});
-					}
+						break;
+					default :
+						break;
 				}
 			}
 			else
@@ -292,16 +272,15 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 			if ((code = checkAndAutoUpgradeLicenses()) != null)
 			{
 				getContainer().showPage(licenseConfigurationPage);
-				licenseConfigurationPage.setErrorMessage("License " + code + " is not valid and cannot be auto upgraded.");
+				licenseConfigurationPage.setErrorMessage(ExportWarWizardLogic.notUpgradableLicenseMessage(code));
 				return false;
 			}
 		}
 
-		boolean alreadyAsked = getDialogSettings().getBoolean("export.no_validators_or_converters.question");
+		boolean alreadyAsked = getDialogSettings().getBoolean(ExportWarWizardLogic.NO_VALIDATORS_OR_CONVERTERS_QUESTION_KEY);
 		if (!alreadyAsked)
 		{
-			boolean noConvertorsOrValidators = !exportModel.getPlugins().contains(CONVERTERS_JAR) ||
-				!exportModel.getPlugins().contains(DEFAULT_VALIDATORS_JAR);
+			boolean noConvertorsOrValidators = ExportWarWizardLogic.missingConvertersOrValidators(exportModel.getPlugins());
 			final boolean[] exportWithoutConvOrVal = new boolean[] { true };
 			if (noConvertorsOrValidators)
 			{
@@ -312,22 +291,15 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 			}
 			if (!exportWithoutConvOrVal[0])
 			{
-				if (!exportModel.getPlugins().contains(CONVERTERS_JAR)) exportModel.getPlugins().add(CONVERTERS_JAR);
-				if (!exportModel.getPlugins().contains(DEFAULT_VALIDATORS_JAR)) exportModel.getPlugins().add(DEFAULT_VALIDATORS_JAR);
+				ExportWarWizardLogic.addConvertersAndValidators(exportModel.getPlugins());
 			}
-			else getDialogSettings().put("export.no_validators_or_converters.question", true);
+			else getDialogSettings().put(ExportWarWizardLogic.NO_VALIDATORS_OR_CONVERTERS_QUESTION_KEY, true);
 		}
 
 		// servoy_jasperreports relies on shared libraries provided by other plugins (see WarExporter.JASPERREPORTS_REQUIRED_PLUGINS); make sure they are
 		// exported as well, otherwise the plugin fails at runtime. Mirrored here (in addition to the enforcement in WarExporter.copyPlugins) so the generated
 		// command line equivalent stays consistent with what is actually exported.
-		if (exportModel.getPlugins().contains(WarExporter.JASPERREPORTS_JAR))
-		{
-			for (String requiredPlugin : WarExporter.JASPERREPORTS_REQUIRED_PLUGINS)
-			{
-				if (!exportModel.getPlugins().contains(requiredPlugin)) exportModel.getPlugins().add(requiredPlugin);
-			}
-		}
+		ExportWarWizardLogic.addJasperReportsRequiredPlugins(exportModel.getPlugins());
 
 		exportModel.saveSettings(getDialogSettings());
 		errorFlag = false;
@@ -467,34 +439,8 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 	String checkAndAutoUpgradeLicenses()
 	{
 		IApplicationServerSingleton server = ApplicationServerRegistry.get();
-		for (License l : exportModel.getLicenses())
-		{
-			if (!server.checkClientLicense(l.getCompanyKey(), l.getCode(), l.getNumberOfLicenses()))
-			{
-				//try to auto upgrade
-				Pair<Boolean, String> code = server.upgradeLicense(l.getCompanyKey(), l.getCode(), l.getNumberOfLicenses());
-				if (code == null || !code.getLeft().booleanValue())
-				{
-					if (code != null)
-					{
-						Display.getDefault().asyncExec(new Runnable()
-						{
-							public void run()
-							{
-								MessageDialog.openError(getShell(), "Error creating the WAR file",
-									"License " + l.getCode() + (!code.getLeft().booleanValue() ? " error: " + code.getRight() : " is not valid."));
-							}
-						});
-					}
-					return l.getCode();
-				}
-				else if (code.getLeft().booleanValue() && !l.getCode().equals(code.getRight()))
-				{
-					exportModel.replaceLicenseCode(l, code.getRight());
-				}
-			}
-		}
-		return null;
+		return ExportWarWizardLogic.checkAndAutoUpgradeLicenses(exportModel.getLicenses(), server, exportModel,
+			message -> Display.getDefault().asyncExec(() -> MessageDialog.openError(getShell(), "Error creating the WAR file", message)));
 	}
 
 	@Override
@@ -730,18 +676,14 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 			fileSaveDialog.setFilterIndex(0);
 			fileSaveDialog.setFilterNames(new String[] { "Servoy properties file (*.properties)" });
 
-			String pathOfFileToSave = exportModel.getGenerateExportCommandLinePropertiesFileSavePath();
-			if (pathOfFileToSave != null)
-			{
-				File previouslyUsedSaveLocation = new File(pathOfFileToSave);
-				if (previouslyUsedSaveLocation.exists()) fileSaveDialog.setFilterPath(previouslyUsedSaveLocation.getAbsolutePath());
-			}
+			String filterPath = ExportWarWizardLogic.propertiesSaveDialogFilterPath(exportModel.getGenerateExportCommandLinePropertiesFileSavePath());
+			if (filterPath != null) fileSaveDialog.setFilterPath(filterPath);
 
-			extraInfoForTheUser = "Please point (using the -pfw arg) to the location of the previously saved servoy.properties file when executing this command.";
+			extraInfoForTheUser = ExportWarWizardLogic.POINT_TO_SAVED_PROPERTIES_INFO;
 
 			fileSaveDialog.setText(
 				"Please choose a location where the generated servoy.properties file will be saved");
-			pathOfFileToSave = fileSaveDialog.open();
+			String pathOfFileToSave = fileSaveDialog.open();
 			if (pathOfFileToSave != null)
 			{
 				try
@@ -754,9 +696,8 @@ public class ExportWarWizard extends DirtySaveExportWizard implements IExportWiz
 						e);
 				}
 			}
-			else pathOfFileToSave = "servoy.properties";
 
-			appendToBuilder(sb, " -pfw ", pathOfFileToSave);
+			appendToBuilder(sb, " -pfw ", ExportWarWizardLogic.commandLinePropertiesFile(pathOfFileToSave));
 		}
 
 		appendToBuilder(sb, " -as ", exportModel.getServoyApplicationServerDir());

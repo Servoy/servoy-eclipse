@@ -125,7 +125,7 @@ public class ListSelectionPage extends WizardPage implements ICheckStateListener
 	@Override
 	public void checkStateChanged(CheckStateChangedEvent event)
 	{
-		if (checkboxTableViewer.getCheckedElements().length < checkboxTableViewer.getTable().getItemCount())
+		if (DirectorySelectionPageLogic.hasUncheckedItems(checkboxTableViewer.getCheckedElements().length, checkboxTableViewer.getTable().getItemCount()))
 		{
 			selectAllButtons.enableAll();
 		}

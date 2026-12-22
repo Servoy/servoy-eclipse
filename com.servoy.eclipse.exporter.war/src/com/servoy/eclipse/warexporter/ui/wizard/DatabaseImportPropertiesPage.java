@@ -17,9 +17,6 @@
 
 package com.servoy.eclipse.warexporter.ui.wizard;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
-
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.CheckboxTableViewer;
 import org.eclipse.jface.wizard.WizardPage;
@@ -34,6 +31,8 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.warexporter.export.ExportWarModel;
+import com.servoy.eclipse.warexporter.ui.wizard.DatabaseImportPropertiesPageLogic.CheckAction;
+import com.servoy.eclipse.warexporter.ui.wizard.DatabaseImportPropertiesPageLogic.InitialState;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 
 /**
@@ -51,7 +50,6 @@ public class DatabaseImportPropertiesPage extends WizardPage implements IRestore
 	private Button overrideSequenceTypesButton;
 	private Button overrideDefaultValuesButton;
 	private Button overwriteGroupsButton;
-	private final String ALLOW_DMC_TEXT = "Allow data model changes";
 
 	public DatabaseImportPropertiesPage(ExportWarModel exportModel)
 	{
@@ -69,16 +67,9 @@ public class DatabaseImportPropertiesPage extends WizardPage implements IRestore
 		composite.setLayout(gridLayout);
 
 		allowDataModelChangeButton = new Button(composite, SWT.CHECK);
-		if ("false".equals(exportModel.getAllowDataModelChanges()))
-		{
-			allowDataModelChangeButton.setSelection(false);
-			allowDataModelChangeButton.setText(ALLOW_DMC_TEXT);
-		}
-		else
-		{
-			allowDataModelChangeButton.setSelection(true);
-			allowDataModelChangeButton.setText(ALLOW_DMC_TEXT + " (for all servers)"); // can be altered later if there is a list of allowed servers
-		}
+		InitialState initialState = DatabaseImportPropertiesPageLogic.initialState(exportModel.getAllowDataModelChanges());
+		allowDataModelChangeButton.setSelection(initialState.allowSelected());
+		allowDataModelChangeButton.setText(initialState.label());
 		allowDataModelChangeButton.addSelectionListener(new SelectionAdapter()
 		{
 			@Override
@@ -94,38 +85,32 @@ public class DatabaseImportPropertiesPage extends WizardPage implements IRestore
 		allowDataModelServers = new CheckboxTableViewer(table);
 		allowDataModelServers.setContentProvider(ArrayContentProvider.getInstance());
 		allowDataModelServers.setInput(ApplicationServerRegistry.get().getServerManager().getServerNames(true, false, true, true));
-		if ("true".equals(exportModel.getAllowDataModelChanges()))
+		if (initialState.checkedServers() != null)
 		{
-			allowDataModelServers.setAllChecked(true);
-		}
-		else if ("false".equals(exportModel.getAllowDataModelChanges()))
-		{
-			allowDataModelServers.setAllChecked(false);
+			allowDataModelServers.setCheckedElements(initialState.checkedServers());
 		}
 		else
 		{
-			allowDataModelServers.setCheckedElements(exportModel.getAllowDataModelChanges().split(","));
-			allowDataModelChangeButton.setText(ALLOW_DMC_TEXT + " (only for servers checked below)");
+			allowDataModelServers.setAllChecked(initialState.allChecked());
 		}
 
 		allowDataModelServers.addCheckStateListener(e -> {
 			boolean globalAllowValue = allowDataModelChangeButton.getSelection();
 			if (globalAllowValue)
 			{
-				Object[] checkedElements = allowDataModelServers.getCheckedElements();
-				if (checkedElements.length == 0)
+				CheckAction action = DatabaseImportPropertiesPageLogic.serversChecked(exportModel, globalAllowValue, allowDataModelServers.getCheckedElements(),
+					((String[])allowDataModelServers.getInput()).length);
+				if (action == CheckAction.DISALLOW_ALL)
 				{
 					setGlobalAllowDataModelChangesFlag(false);
 				}
-				else if (checkedElements.length == ((String[])allowDataModelServers.getInput()).length)
+				else if (action == CheckAction.ALLOW_ALL)
 				{
 					setGlobalAllowDataModelChangesFlag(true);
 				}
-				else
+				else if (action == CheckAction.ALLOW_CHECKED)
 				{
-					String selected = Arrays.stream(allowDataModelServers.getCheckedElements()).map(Object::toString).collect(Collectors.joining(","));
-					exportModel.setAllowDataModelChanges(selected);
-					allowDataModelChangeButton.setText(ALLOW_DMC_TEXT + " (only for servers checked below)");
+					allowDataModelChangeButton.setText(DatabaseImportPropertiesPageLogic.CHECKED_SERVERS_TEXT);
 				}
 			}
 		});
@@ -210,7 +195,7 @@ public class DatabaseImportPropertiesPage extends WizardPage implements IRestore
 
 	private void setGlobalAllowDataModelChangesFlag(boolean newAllowValue)
 	{
-		allowDataModelChangeButton.setText(ALLOW_DMC_TEXT + (newAllowValue ? " (for all servers)" : ""));
+		allowDataModelChangeButton.setText(DatabaseImportPropertiesPageLogic.globalLabel(newAllowValue));
 
 		allowDataModelChangeButton.setSelection(newAllowValue);
 		exportModel.setAllowDataModelChanges(Boolean.toString(newAllowValue));
@@ -222,18 +207,13 @@ public class DatabaseImportPropertiesPage extends WizardPage implements IRestore
 	public void restoreDefaults()
 	{
 		setGlobalAllowDataModelChangesFlag(true);
-		exportModel.setAllowDataModelChanges("true");
 		skipDatabaseViewsUpdate.setSelection(false);
-		exportModel.setSkipDatabaseViewsUpdate(false);
 		allowKeywordsButton.setSelection(false);
-		exportModel.setAllowSQLKeywords(false);
 		updateSequencesButton.setSelection(false);
-		exportModel.setUpdateSequences(false);
 		overrideSequenceTypesButton.setSelection(false);
-		exportModel.setOverrideSequenceTypes(false);
 		overrideDefaultValuesButton.setSelection(false);
 		overwriteGroupsButton.setSelection(false);
-		exportModel.setOverwriteGroups(false);
+		DatabaseImportPropertiesPageLogic.restoreDefaults(exportModel);
 	}
 
 	@Override

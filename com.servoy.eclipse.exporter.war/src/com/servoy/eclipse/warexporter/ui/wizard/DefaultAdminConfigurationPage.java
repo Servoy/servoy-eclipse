@@ -30,7 +30,6 @@ import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.warexporter.export.ExportWarModel;
-import com.servoy.j2db.util.Utils;
 
 /**
  * Wizard page which handles the configuration of the default admin user.
@@ -133,19 +132,14 @@ public class DefaultAdminConfigurationPage extends WizardPage implements Listene
 	private void checkPageComplete()
 	{
 		setErrorMessage(null);
-		boolean pageComplete = true;
-		if (Utils.stringIsEmpty(defaultAdminUserText.getText()) || Utils.stringIsEmpty(defaultAdminPasswordText.getText()) ||
-			Utils.stringIsEmpty(defaultAdminPasswordText2.getText()))
+		DefaultAdminConfigurationPageLogic.Result result = DefaultAdminConfigurationPageLogic.validate(defaultAdminUserText.getText(),
+			defaultAdminPasswordText.getText(), defaultAdminPasswordText2.getText());
+		if (result.errorMessage() != null)
 		{
-			pageComplete = false;
-		}
-		else if (!defaultAdminPasswordText.getText().equals(defaultAdminPasswordText2.getText()))
-		{
-			setErrorMessage("Passwords are not the same");
-			pageComplete = false;
+			setErrorMessage(result.errorMessage());
 		}
 
-		setPageComplete(pageComplete);
+		setPageComplete(result.complete());
 	}
 
 	@Override
@@ -156,9 +150,7 @@ public class DefaultAdminConfigurationPage extends WizardPage implements Listene
 		defaultAdminPasswordText2.setText("");
 		useAsRealAdmin.setSelection(false);
 
-		exportModel.setDefaultAdminUser(null);
-		exportModel.setDefaultAdminPassword(null);
-		exportModel.setUseAsRealAdminUser(false);
+		DefaultAdminConfigurationPageLogic.restoreDefaults(exportModel);
 
 		getWizard().getContainer().updateButtons();
 		getWizard().getContainer().updateMessage();

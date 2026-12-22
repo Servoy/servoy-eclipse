@@ -17,8 +17,6 @@
 
 package com.servoy.eclipse.warexporter.ui.wizard;
 
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -100,8 +98,8 @@ public abstract class AbstractWebObjectSelectionPage extends WizardPage implemen
 		{
 			private void selected()
 			{
-				btnRemove.setEnabled(selectedWebObjectsList.getSelection().length > 0 &&
-					Collections.disjoint(webObjectsUsedExplicitlyBySolution, Arrays.asList(selectedWebObjectsList.getSelection())));
+				btnRemove.setEnabled(
+					AbstractWebObjectSelectionPageLogic.canRemove(selectedWebObjectsList.getSelection(), webObjectsUsedExplicitlyBySolution));
 				btnSelect.setEnabled(false);
 				availableWebObjectsList.setSelection(-1);
 			}
@@ -186,14 +184,8 @@ public abstract class AbstractWebObjectSelectionPage extends WizardPage implemen
 			@Override
 			public void widgetSelected(SelectionEvent e)
 			{
-				for (String webObjectName : availableWebObjectsList.getItems())
-				{
-					selectedWebObjectsList.add(webObjectName);
-				}
-
-				String[] selected = selectedWebObjectsList.getItems();
-				Arrays.sort(selected);
-				selectedWebObjectsList.setItems(selected);
+				selectedWebObjectsList.setItems(
+					AbstractWebObjectSelectionPageLogic.mergeSorted(selectedWebObjectsList.getItems(), availableWebObjectsList.getItems()));
 				availableWebObjectsList.removeAll();
 
 				btnSelectAll.setEnabled(false);
@@ -241,32 +233,26 @@ public abstract class AbstractWebObjectSelectionPage extends WizardPage implemen
 			selectedWebObjectsList.add(selection);
 		}
 
-		String[] selected = selectedWebObjectsList.getItems();
-		Arrays.sort(selected);
-		selectedWebObjectsList.setItems(selected);
+		selectedWebObjectsList.setItems(AbstractWebObjectSelectionPageLogic.sorted(selectedWebObjectsList.getItems()));
 		btnSelect.setEnabled(false);
 	}
 
 	private void removeSelectedWebObjects()
 	{
-		for (String selection : selectedWebObjectsList.getSelection())
+		for (String selection : AbstractWebObjectSelectionPageLogic.removableSelection(selectedWebObjectsList.getSelection(),
+			webObjectsUsedExplicitlyBySolution))
 		{
-			if (!webObjectsUsedExplicitlyBySolution.contains(selection))
-			{
-				availableWebObjectsList.add(selection);
-				selectedWebObjectsList.remove(selection);
-			}
+			availableWebObjectsList.add(selection);
+			selectedWebObjectsList.remove(selection);
 		}
 
-		String[] available = availableWebObjectsList.getItems();
-		Arrays.sort(available);
-		availableWebObjectsList.setItems(available);
+		availableWebObjectsList.setItems(AbstractWebObjectSelectionPageLogic.sorted(availableWebObjectsList.getItems()));
 		btnRemove.setEnabled(false);
 	}
 
 	protected boolean checkThatAllPickableArePresentIn(Set<String> exportedList)
 	{
-		return getAvailableItems(true).stream().noneMatch((item) -> !exportedList.contains(item));
+		return AbstractWebObjectSelectionPageLogic.allPickablePresentIn(getAvailableItems(true), exportedList);
 	}
 
 	protected abstract Set<String> getAvailableItems(boolean alreadyPickedAtListCreationShouldBeInThere);

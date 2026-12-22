@@ -287,20 +287,8 @@ public class ServerConfigurationPage extends WizardPage implements IRestoreDefau
 	@Override
 	public IWizardPage getNextPage()
 	{
-		boolean next = false;
-		//check for the required repository_server and add it if not present in the selected servers list
-		for (String serverName : selectedServerNames)
-		{
-			if (next)
-			{
-				return serverConfigurationPages.get(serverName);
-			}
-			if (config.getName().equals(serverName))
-			{
-				next = true;
-			}
-		}
-		return null;
+		String nextServerName = ServerConfigurationPageLogic.nextServerName(selectedServerNames, config.getName());
+		return nextServerName != null ? serverConfigurationPages.get(nextServerName) : null;
 	}
 
 
@@ -380,29 +368,12 @@ public class ServerConfigurationPage extends WizardPage implements IRestoreDefau
 			@Override
 			protected void doSetValue(Object value)
 			{
-				String valType = value.toString();
-				int type = ServerConfig.VALIDATION_TYPE_DEFAULT;
-				if (ServerConfig.getConnectionValidationTypeAsString(ServerConfig.CONNECTION_EXCEPTION_VALIDATION).equals(valType))
+				ServerConfigurationPageLogic.ValidationTypeChoice choice = ServerConfigurationPageLogic.validationTypeFor(value.toString());
+				if (choice.validationQueryEnabled() != null)
 				{
-					type = ServerConfig.CONNECTION_EXCEPTION_VALIDATION;
-					validationQuery.setEnabled(false);
+					validationQuery.setEnabled(choice.validationQueryEnabled().booleanValue());
 				}
-				else if (ServerConfig.getConnectionValidationTypeAsString(ServerConfig.CONNECTION_METADATA_VALIDATION).equals(valType))
-				{
-					type = ServerConfig.CONNECTION_METADATA_VALIDATION;
-					validationQuery.setEnabled(false);
-				}
-				else if (ServerConfig.getConnectionValidationTypeAsString(ServerConfig.CONNECTION_QUERY_VALIDATION).equals(valType))
-				{
-					type = ServerConfig.CONNECTION_QUERY_VALIDATION;
-					validationQuery.setEnabled(true);
-				}
-				else if (ServerConfig.getConnectionValidationTypeAsString(ServerConfig.CONNECTION_DRIVER_VALIDATION).equals(valType))
-				{
-					type = ServerConfig.CONNECTION_DRIVER_VALIDATION;
-					validationQuery.setEnabled(false);
-				}
-				config.setConnectionValidationType(type);
+				config.setConnectionValidationType(choice.type());
 			}
 		};
 		IObservableValue validationTypeSelectionObserveWidget = WidgetProperties.widgetSelection().observe(validationType);
@@ -413,7 +384,7 @@ public class ServerConfigurationPage extends WizardPage implements IRestoreDefau
 	@Override
 	public void restoreDefaults()
 	{
-		url.setText("jdbc:postgresql://localhost:5432/" + config.getName());
+		url.setText(ServerConfigurationPageLogic.defaultUrl(config.getName()));
 		driver.setText("org.postgresql.Driver");
 		username.setText("DBA");
 		password.setText("");

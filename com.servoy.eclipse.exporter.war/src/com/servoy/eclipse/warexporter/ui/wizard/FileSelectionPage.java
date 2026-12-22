@@ -21,7 +21,6 @@ import java.io.File;
 
 import javax.swing.filechooser.FileSystemView;
 
-import org.eclipse.jface.dialogs.IMessageProvider;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.wizard.IWizardPage;
 import org.eclipse.jface.wizard.WizardPage;
@@ -501,23 +500,11 @@ public class FileSelectionPage extends WizardPage implements Listener, IRestoreD
 			exportModel.setWarFileName(potentialFileName);
 			setErrorMessage(null);
 			setPageComplete(true);
-			if (!potentialFileName.endsWith(".war"))
+			String error = FileSelectionPageLogic.validateWarFileName(potentialFileName);
+			if (error != null)
 			{
-				setErrorMessage("Path must be a war file.");
+				setErrorMessage(error);
 				setPageComplete(false);
-			}
-			else
-			{
-				File file = new File(potentialFileName);
-				try
-				{
-					file.getCanonicalPath();
-				}
-				catch (Exception ex)
-				{
-					setErrorMessage("Invalid path.");
-					setPageComplete(false);
-				}
 			}
 		}
 		else if (event.widget == browseButton)
@@ -526,19 +513,11 @@ public class FileSelectionPage extends WizardPage implements Listener, IRestoreD
 			GridLayout gridLayout = new GridLayout();
 			shell.setLayout(gridLayout);
 			FileDialog dlg = new FileDialog(shell, SWT.SAVE);
-			if (exportModel.getWarFileName() != null)
+			FileSelectionPageLogic.BrowseStart start = FileSelectionPageLogic.browseStart(exportModel.getWarFileName());
+			if (start != null)
 			{
-				File f = new File(exportModel.getWarFileName());
-				if (f.isDirectory())
-				{
-					dlg.setFilterPath(f.getAbsolutePath());
-					dlg.setFileName(null);
-				}
-				else
-				{
-					dlg.setFilterPath(f.getParent());
-					dlg.setFileName(f.getName());
-				}
+				dlg.setFilterPath(start.filterPath());
+				dlg.setFileName(start.fileName());
 			}
 			String[] extensions = { "*.war" };
 			dlg.setFilterExtensions(extensions);
@@ -556,76 +535,42 @@ public class FileSelectionPage extends WizardPage implements Listener, IRestoreD
 	@Override
 	public boolean canFlipToNextPage()
 	{
-		boolean result = true;
-		boolean messageSet = false;
 		if (exportModel.getWarFileName() == null) return false;
-		if (exportActiveSolution.getSelection() && ServoyModelFinder.getServoyModel().getActiveProject() == null)
-		{
-			setMessage("There is no active solution.", IMessageProvider.WARNING);
-			result = false;
-			messageSet = true;
-		}
-		if (fileNameText.getText().length() == 0)
-		{
-			result = false;
-		}
-		else
-		{
-			File f = new File(exportModel.getWarFileName());
-			if (f.exists())
-			{
-				if (f.isDirectory())
-				{
-					setMessage("Specified path points to an existing folder.", IMessageProvider.WARNING);
-					result = false;
-					messageSet = true;
-				}
-				else
-				{
-					setMessage("Specified path points to an existing file.", IMessageProvider.INFORMATION);
-					messageSet = true;
-				}
-			}
-		}
-		if (!messageSet)
-		{
-			setMessage(null);
-		}
-		return result;
+		boolean activeSolutionMissing = exportActiveSolution.getSelection() && ServoyModelFinder.getServoyModel().getActiveProject() == null;
+		FileSelectionPageLogic.FlipResult flip = FileSelectionPageLogic.canFlipToNextPage(exportModel.getWarFileName(), activeSolutionMissing,
+			fileNameText.getText());
+		setMessage(flip.message(), flip.messageType());
+		return flip.canFlip();
 	}
 
 	@Override
 	public IWizardPage getNextPage()
 	{
-		if (exportModel.getWarFileName() == null) return null;
-
-		if (!exportActiveSolution.getSelection())
+		if (!FileSelectionPageLogic.mayGoToNextPage(exportModel.getWarFileName(), exportActiveSolution.getSelection(), this::confirmWithoutActiveSolution,
+			this::confirmOverwrite))
 		{
-			MessageBox msg = new MessageBox(this.getShell(), SWT.ICON_QUESTION | SWT.YES | SWT.NO | SWT.CANCEL);
-			msg.setText("Export without active solution");
-			msg.setMessage(
-				"When a war is deployed without active solution, not all features are supported in the uploaded solution,\nDo you want to continue?");
-			if (msg.open() != SWT.YES)
-			{
-				return null;
-			}
+			return null;
 		}
-
-		File f = new File(exportModel.getWarFileName());
-		if (f.exists())
-		{
-			final boolean[] overwrite = new boolean[] { true };
-			Display.getDefault().syncExec(() -> {
-				overwrite[0] = MessageDialog.openQuestion(getShell(), "File already exists",
-					"The file you selected already exists on disk. Do you want to overwrite it?");
-			});
-			if (!overwrite[0])
-			{
-				return null;
-			}
-		}
-
 		return super.getNextPage();
+	}
+
+	private boolean confirmWithoutActiveSolution()
+	{
+		MessageBox msg = new MessageBox(this.getShell(), SWT.ICON_QUESTION | SWT.YES | SWT.NO | SWT.CANCEL);
+		msg.setText("Export without active solution");
+		msg.setMessage(
+			"When a war is deployed without active solution, not all features are supported in the uploaded solution,\nDo you want to continue?");
+		return msg.open() == SWT.YES;
+	}
+
+	private boolean confirmOverwrite()
+	{
+		final boolean[] overwrite = new boolean[] { true };
+		Display.getDefault().syncExec(() -> {
+			overwrite[0] = MessageDialog.openQuestion(getShell(), "File already exists",
+				"The file you selected already exists on disk. Do you want to overwrite it?");
+		});
+		return overwrite[0];
 	}
 
 	@Override
@@ -633,32 +578,21 @@ public class FileSelectionPage extends WizardPage implements Listener, IRestoreD
 	{
 		fileNameText.setText("");
 		exportSomeNonActiveSolutions.setSelection(false);
-		exportModel.setFileName(null);
 		exportActiveSolution.setSelection(true);
-		exportModel.setExportActiveSolution(true);
 		exportSampleDataButton.setSelection(false);
-		exportModel.setExportSampleData(false);
-		exportModel.setOverrideDefaultValues(false);
 		exportMetadataTablesButton.setSelection(false);
-		exportModel.setExportMetaData(false);
 		checkMetadataTablesButton.setSelection(false);
-		exportModel.setCheckMetadataTables(false);
-		exportSampleDataButton.setSelection(false);
-		exportModel.setExportSampleData(false);
 		rowsPerTableRadioButton.setSelection(true);
 		nrOfExportedSampleDataSpinner.setSelection(IExportSolutionModel.DEFAULT_NUMBER_OF_SAMPLE_DATA_ROWS_IF_DATA_IS_EXPORTED);
-		exportModel.setNumberOfSampleDataExported(IExportSolutionModel.DEFAULT_NUMBER_OF_SAMPLE_DATA_ROWS_IF_DATA_IS_EXPORTED);
 		allRowsRadioButton.setSelection(false);
 		exportI18NDataButton.setSelection(false);
-		exportModel.setExportI18NData(false);
 		insertNewI18NKeysOnlyButton.setSelection(true);
 		insertNewI18NKeysOnlyButton.setEnabled(false);
-		exportModel.setInsertNewI18NKeysOnly(false);
 		exportUsersButton.setSelection(false);
 		createNoneExistingUsersButton.setSelection(false);
 		overwriteExistingUsersButton.setSelection(false);
 		addUsersToAdminGroupButton.setSelection(false);
-		exportModel.setImportUserPolicy(0);
+		FileSelectionPageLogic.restoreModelDefaults(exportModel);
 		enableSolutionExportData();
 
 		getWizard().getContainer().updateButtons();
