@@ -17,9 +17,6 @@
 
 package com.servoy.eclipse.exporter.ngdesktop.ui.wizard;
 
-import java.io.File;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +24,6 @@ import java.util.List;
 import org.eclipse.equinox.security.storage.ISecurePreferences;
 import org.eclipse.equinox.security.storage.SecurePreferencesFactory;
 import org.eclipse.equinox.security.storage.StorageException;
-import org.eclipse.jface.dialogs.IDialogSettings;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.swt.SWT;
@@ -45,7 +41,6 @@ import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.PlatformUI;
 
 import com.servoy.eclipse.core.ServoyModelManager;
-import com.servoy.eclipse.core.util.SemVerComparator;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.ui.dialogs.ServoyLoginDialog;
 import com.servoy.eclipse.ui.preferences.NGDesktopConfiguration;
@@ -83,7 +78,6 @@ public class ExportPage extends WizardPage
 
 	private final List<String> selectedPlatforms = new ArrayList<String>();
 	private final ExportNGDesktopWizard exportElectronWizard;
-	private final String FIRST_VERSION_THAT_SUPPORTS_UPDATES = "2020.12";
 	List<String> remoteVersions = new ArrayList<String>();
 
 	public ExportPage(ExportNGDesktopWizard exportElectronWizard)
@@ -194,8 +188,7 @@ public class ExportPage extends WizardPage
 			{
 				final FileDialog dlg = new FileDialog(getShell(), SWT.NONE);
 				dlg.setFilterExtensions(new String[] { "*.png" });
-				final File myFile = new File(getDlgInitPath(iconPath.getText())); //make sure we have a usable path
-				dlg.setFilterPath(myFile.isDirectory() ? myFile.getAbsolutePath() : myFile.getParent());
+				dlg.setFilterPath(ExportPageLogic.browseFilterPath(getDlgInitPath(iconPath.getText())));
 				final String path = dlg.open();
 				if (path != null) iconPath.setText(path);
 			}
@@ -229,8 +222,7 @@ public class ExportPage extends WizardPage
 			{
 				final FileDialog dlg = new FileDialog(getShell(), SWT.NONE);
 				dlg.setFilterExtensions(new String[] { "*.bmp" });
-				final File myFile = new File(getDlgInitPath(imgPath.getText())); //make sure we have a usable path
-				dlg.setFilterPath(myFile.isDirectory() ? myFile.getAbsolutePath() : myFile.getParent());
+				dlg.setFilterPath(ExportPageLogic.browseFilterPath(getDlgInitPath(imgPath.getText())));
 				final String path = dlg.open();
 				if (path != null) imgPath.setText(path);
 			}
@@ -414,7 +406,7 @@ public class ExportPage extends WizardPage
 
 	private boolean isDeprecatedVersion()
 	{
-		return srcVersionCombo.getText().startsWith("*");
+		return ExportPageLogic.isDeprecatedVersion(srcVersionCombo.getText());
 	}
 
 	String getInitialImportPath()
@@ -438,61 +430,28 @@ public class ExportPage extends WizardPage
 	int getVersionIndex()
 	{
 		//we need an index from a sorted list
-		final String version = exportElectronWizard.getDialogSettings().get("ngdesktop_version");
-		final int result = remoteVersions.indexOf(version);
-		return result < 0 ? -1 : result;
+		return ExportPageLogic.versionIndex(remoteVersions, exportElectronWizard.getDialogSettings().get("ngdesktop_version"));
 	}
 
 	private String getUpdateUrl()
 	{
-		String urlStr = exportElectronWizard.getDialogSettings().get("update_url");
-		if (urlStr == null || urlStr.trim().length() == 0)
-		{
-			urlStr = applicationUrlText.getText().trim();
-			URL myUrl = null;
-			try
-			{
-				myUrl = new URL(urlStr);
-			}
-			catch (final MalformedURLException e)
-			{
-				urlStr = getApplicationUrl();
-				try
-				{
-					myUrl = new URL(urlStr);
-				}
-				catch (final MalformedURLException e1)
-				{
-					//nothing to do
-				}
-			}
-			if (myUrl != null) urlStr = myUrl.getProtocol() + "://" + myUrl.getAuthority() + "/updates";
-		}
-		return urlStr;
+		return ExportPageLogic.updateUrl(exportElectronWizard.getDialogSettings().get("update_url"), applicationUrlText.getText(),
+			this::getApplicationUrl);
 	}
 
 	String getAppName()
 	{
-		String appName = exportElectronWizard.getDialogSettings().get("application_name");
-		if (appName == null || appName.trim().length() == 0) appName = "ngdesktop";
-		return appName;
+		return ExportPageLogic.appName(exportElectronWizard.getDialogSettings().get("application_name"));
 	}
 
 	String getDlgInitPath(String value)
 	{
-		if (value != null && value.trim().length() > 0 && new File(value).exists()) return value;
-		final String newValue = System.getProperty("user.home");
-		if (newValue != null) return newValue;
-		//still here? then return something ... :D
-		return getInitialImportPath();
+		return ExportPageLogic.dlgInitPath(value, System.getProperty("user.home"), this::getInitialImportPath);
 	}
 
 	private void platformSelectionChangeListener(String selectedPlatform)
 	{
-		final int index = selectedPlatforms.indexOf(selectedPlatform);
-
-		if (index >= 0) selectedPlatforms.remove(index);
-		else selectedPlatforms.add(selectedPlatform);
+		ExportPageLogic.togglePlatform(selectedPlatforms, selectedPlatform);
 
 		setIncludeUpdateState();
 		updateUrlText.setEnabled(isUpdatableVersion());
@@ -505,53 +464,29 @@ public class ExportPage extends WizardPage
 
 	private void setIncludeUpdateState()
 	{
-		if (!selectedPlatforms.contains(WINDOWS_PLATFORM))
+		final ExportPageLogic.IncludeUpdateState state = ExportPageLogic.includeUpdateState(selectedPlatforms, srcVersionCombo.getText(),
+			includeUpdateBtn.getSelection());
+		if (!state.visible())
 		{
 			includeUpdateBtn.setVisible(false);
 			return;
 		}
-		if (!isUpdatableVersion())
-		{
-			includeUpdateBtn.setVisible(false);
-			return;
-		}
-		includeUpdateBtn.setText("Include update");
-		if (selectedPlatforms.size() > 1) includeUpdateBtn.setText("Include update (Windows)");
+		includeUpdateBtn.setText(state.text());
 		includeUpdateBtn.setVisible(true);
-		if (includeUpdateBtn.getSelection() == true && isUpdatableVersion()) return; //selection is not changing
-		includeUpdateBtn.setSelection(false);
+		if (state.clearSelection()) includeUpdateBtn.setSelection(false);
 	}
 
 	private boolean isUpdatableVersion()
 	{
-		if (selectedPlatforms.size() == 0) return false;
-		final int result = SemVerComparator.compare(srcVersionCombo.getText(), FIRST_VERSION_THAT_SUPPORTS_UPDATES);
-		if (result >= 0)
-			return true;
-		return false;
+		return ExportPageLogic.isUpdatableVersion(selectedPlatforms, srcVersionCombo.getText());
 	}
 
 	public void saveState()
 	{
-		String ngdesktop_version = srcVersionCombo.getText();
-		if (ngdesktop_version.startsWith("*")) ngdesktop_version = ngdesktop_version.substring(1).trim();
-
-		final IDialogSettings settings = exportElectronWizard.getDialogSettings();
-		settings.put("win_export", selectedPlatforms.indexOf(WINDOWS_PLATFORM) != -1);
-		settings.put("osx_export", selectedPlatforms.indexOf(MACOS_PLATFORM) != -1);
-		settings.put("linux_export", selectedPlatforms.indexOf(LINUX_PLATFORM) != -1);
-		settings.put("app_url", applicationUrlText.getText().trim());
-		settings.put("ngdesktop_version", ngdesktop_version);
-		settings.put("include_update", includeUpdateBtn.isVisible() && includeUpdateBtn.getSelection());
-		settings.put("icon_path", iconPath.getText().trim());
-		settings.put("image_path", imgPath.getText().trim());
-		settings.put("copyright", copyrightText.getText());
-		settings.put("ngdesktop_height", heightText.getText().trim());
-		settings.put("ngdesktop_width", widthText.getText().trim());
-		settings.put("application_name", appNameText.getText().trim());
-		settings.put("update_url", updateUrlText.getText().trim());
-		settings.put("email_address", emailAddress.getText().trim());
-		settings.put("store_data", storeBtn.getSelection());
+		final ExportPageLogic.PageValues values = new ExportPageLogic.PageValues(applicationUrlText.getText(), srcVersionCombo.getText(),
+			includeUpdateBtn.isVisible(), includeUpdateBtn.getSelection(), iconPath.getText(), imgPath.getText(), copyrightText.getText(),
+			heightText.getText(), widthText.getText(), appNameText.getText(), updateUrlText.getText(), emailAddress.getText(), storeBtn.getSelection());
+		ExportPageLogic.saveState(exportElectronWizard.getDialogSettings(), selectedPlatforms, values);
 	}
 
 	@Override

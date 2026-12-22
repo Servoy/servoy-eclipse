@@ -4,7 +4,6 @@ import java.awt.Dimension;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -105,12 +104,14 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 		final boolean result[] = { false, false };
 		ServoyLoginDialog.getLoginToken(loginToken -> {
 
-			if (Utils.stringIsEmpty(loginToken))
+			final ExportNGDesktopWizardLogic.LoginOutcome loginOutcome = ExportNGDesktopWizardLogic.loginOutcome(loginToken,
+				ServoyLoginDialog::isCloudReachable);
+			if (loginOutcome != ExportNGDesktopWizardLogic.LoginOutcome.PROCEED)
 			{
-				if (!ServoyLoginDialog.isCloudReachable())
+				if (loginOutcome == ExportNGDesktopWizardLogic.LoginOutcome.NO_LOGIN_CLOUD_UNREACHABLE)
 				{
-					final Runnable showMsg = () -> MessageDialog.openInformation(UIUtils.getActiveShell(), "NG Desktop Export",
-						"Servoy Cloud is currently unreachable. NG Desktop export requires a cloud connection and is temporarily unavailable.");
+					final Runnable showMsg = () -> MessageDialog.openInformation(UIUtils.getActiveShell(), ExportNGDesktopWizardLogic.TITLE,
+						ExportNGDesktopWizardLogic.CLOUD_UNREACHABLE_MESSAGE);
 					if (Display.getCurrent() != null) showMsg.run();
 					else Display.getDefault().syncExec(showMsg);
 				}
@@ -128,19 +129,19 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 				exportPage.getSelectedPlatforms().forEach((platform) -> {
 					exportSettings.put("platform", platform);
 
-					final String srvAddress = System.getProperty("ngdesktop.service.address");
-					if (srvAddress != null && isValidUrl(srvAddress))
-						service_url = srvAddress;
+					service_url = ExportNGDesktopWizardLogic.serviceUrl(service_url,
+						System.getProperty(ExportNGDesktopWizardLogic.SERVICE_ADDRESS_PROPERTY), ExportNGDesktopWizard.this::isValidUrl);
 
 					final String input = formatRequest(exportSettings);
+					final String buildStartUrl = ExportNGDesktopWizardLogic.buildStartUrl(service_url);
 
 					final HttpRequest postRequest = HttpRequest.newBuilder()
-						.uri(URI.create(service_url + "/build/start"))
+						.uri(URI.create(buildStartUrl))
 						.header("Content-Type", "application/json")
 						.POST(HttpRequest.BodyPublishers.ofString(input))
 						.build();
 
-					ServoyLog.logInfo("Send request to " + service_url + "/build/start");
+					ServoyLog.logInfo("Send request to " + buildStartUrl);
 
 					try
 					{
@@ -149,18 +150,10 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 							@Override
 							public Void handleResponse(ResponseInfo responseInfo, String content)
 							{
-								final int httpStatusCode = responseInfo.statusCode();
-
-								switch (httpStatusCode)
+								if (ExportNGDesktopWizardLogic.handleResponse(responseInfo.statusCode(), platform, content, errorMsg,
+									ExportNGDesktopWizard.this::getReasonPhrase))
 								{
-									case HttpURLConnection.HTTP_OK :
-										result[0] = true; //at least one platform has been delivered succesfully
-										break;
-									default :
-										final String reasonPhrase = getReasonPhrase(content);
-										errorMsg
-											.append(String.format("Platform: %s\nError code: %d\n%s", platform, httpStatusCode, reasonPhrase));
-										break;
+									result[0] = true; //at least one platform has been delivered succesfully
 								}
 								return null;
 							}
@@ -168,24 +161,22 @@ public class ExportNGDesktopWizard extends Wizard implements IExportWizard
 					}
 					catch (IOException | InterruptedException e)
 					{
-						errorMsg.append("Can't connect to the remote service.\nTry again later ...");
+						ExportNGDesktopWizardLogic.connectionFailed(errorMsg);
 						ServoyLog.logError(e);
 					}
 				});
 			}
 			catch (final Exception e)
 			{
-				errorMsg.append("Can't connect to the remote service.\nTry again later ...");
+				ExportNGDesktopWizardLogic.connectionFailed(errorMsg);
 				ServoyLog.logError(e);
 			}
 
 			final Runnable run = () -> {
-				if (errorMsg.length() > 0) MessageDialog.openError(UIUtils.getActiveShell(), "NG Desktop Export", errorMsg.toString());
-				else
-				{
-					final String message = "Your request has been added to the service queue.\nAn email with the download link(s) will be sent to the provided address ...";
-					MessageDialog.open(MessageDialog.INFORMATION, UIUtils.getActiveShell(), "NG Desktop Export", message, SWT.None, "OK");
-				}
+				final ExportNGDesktopWizardLogic.FinalMessage message = ExportNGDesktopWizardLogic.finalMessage(errorMsg);
+				if (message.error()) MessageDialog.openError(UIUtils.getActiveShell(), ExportNGDesktopWizardLogic.TITLE, message.text());
+				else MessageDialog.open(MessageDialog.INFORMATION, UIUtils.getActiveShell(), ExportNGDesktopWizardLogic.TITLE, message.text(), SWT.None,
+					"OK");
 			};
 			if (Display.getCurrent() != null) run.run();
 			else Display.getDefault().syncExec(run);
