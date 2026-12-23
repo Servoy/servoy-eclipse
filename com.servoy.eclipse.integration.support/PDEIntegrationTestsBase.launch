@@ -449,6 +449,7 @@
         <setEntry value="com.servoy.eclipse.developer.mcp@default:default"/>
         <setEntry value="com.servoy.eclipse.exporter.mobile@default:default"/>
         <setEntry value="com.servoy.eclipse.exporter.mobile.integration.tests@default:false"/>
+        <setEntry value="com.servoy.eclipse.exporter.war.integration.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.exporter.ngdesktop@default:default"/>
         <setEntry value="com.servoy.eclipse.exporter.ngdesktop.integration.tests@default:false"/>
         <setEntry value="com.servoy.eclipse.exporter.solution@default:default"/>
