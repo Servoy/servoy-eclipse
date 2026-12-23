@@ -89,6 +89,19 @@ For each item in the Implementation plan, verify it was actually done.
 - New dependencies declared in the correct `pom.xml` (right scope; version managed by the
   parent `<dependencyManagement>` where applicable) — NOT copy-pasted versions
 - No accidental `target/` or generated files committed
+- No access-bypassing reflection (`setAccessible`, or `getDeclared*` + `invoke`/`newInstance`/`get`)
+  on Servoy's own code in production code — use or add a proper API: **Blocking**. Reflection that
+  bypasses nothing (`Proxy`, annotations read at runtime), production code that by its nature works
+  by reflection, and third-party/JDK internals with no other way in are fine; a missing comment
+  saying why is Non-blocking
+- Testable code (the rules in the coding phase), for new classes and new code only:
+  - a service kept in a `final` field without a package-private constructor that takes it;
+    a static lookup called inline instead of through one small package-private (or `protected`,
+    when overridden from another package) method: **Non-blocking**
+  - a member made `public`, or a mutable static field added, only for tests: **Blocking**
+  - a change made for testability that changes production behaviour: **Blocking**
+  - existing code changed for testability outside what the task needs: **Non-blocking**,
+    ask to revert it
 
 ### 7. Output
 

@@ -86,7 +86,8 @@ production code uses it:
   package-private constructor or factory that takes the collaborators; (2) a NEW `protected` or
   package-private method that wraps a static call, which the existing code calls instead; (3) a
   `private` member made package-private (visibility only: no signature, no logic), with a short
-  comment on why it is not private. Not allowed: making anything `public` only for a test,
+  comment on why it is not private, only when the test cannot reach the code through the public
+  method (`private` stays the default). Not allowed: making anything `public` only for a test,
   changing the signature or the logic of an existing method. Name every such change in your Output.
   Anything else: stop and ask.
 - **Reflection** on a non-public member is the last resort: only when no test through the public

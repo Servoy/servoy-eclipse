@@ -38,6 +38,24 @@ For each step: read neighboring code to learn conventions, then make changes wit
 file-editing tools. Follow existing patterns, naming, and framework choices (e.g. plain JDBC
 vs ORM, DI style, JSON library) exactly as the repo already does them.
 
+**Write code that is easy to test.** This applies to new classes and to the code you add to
+existing ones. Never change production behaviour to make code testable.
+- **Services:** a class that keeps a service in a `final` field gets a package-private
+  constructor that takes it; the default constructor still creates the real one.
+- **Static lookups** (a singleton `getInstance()`/`get()`, a static registry or manager; PROJECT
+  CONTEXT names the repo's own): put the call in one small package-private method that returns the
+  interface, if there is one, and call that method instead of the static everywhere in the class.
+  Make it `protected` only when a subclass in another package overrides it.
+- **Visibility:** `private` stays the default. Do not widen a member in case a test may need it.
+  Never make anything `public`, or add a mutable static field, only for tests.
+- **Reflection:** never use it to reach non-public members of Servoy code (`setAccessible`, or
+  `getDeclared*` + `invoke`/`get`/`newInstance`); add a proper API instead. Allowed: `Proxy`,
+  annotations read at runtime, code that by its nature works by reflection (e.g. bean
+  introspection), and third-party/JDK internals with no other way in, with a comment saying why.
+  Any other case: stop and ask.
+- **Existing code:** change it only where the task needs it. Do not convert other static lookups
+  or constructors you come across; that is not part of the task.
+
 ### 4. Post-edit workflow (mandatory)
 After a logical unit of work:
 1. **Compile:** `mvn -q -pl <module> compile` (compile just the module you changed; use the
@@ -59,3 +77,5 @@ repo-root-relative paths:
 - sqwad-server/src/main/java/com/servoy/ai/sqwad/model/NewRecord.java (created)
 - ...
 ```
+
+Then list every change made only for testability (constructor, lookup method), or "none".

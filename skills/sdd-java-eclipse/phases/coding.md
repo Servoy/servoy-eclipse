@@ -45,6 +45,25 @@ For each step in the implementation plan:
    `replaceFileContent`)
 3. Follow existing code patterns, naming conventions, and framework choices
 
+**Write code that is easy to test.** This applies to new classes and to the code you add to
+existing ones. Never change production behaviour to make code testable.
+- **Services:** a class that keeps a service in a `final` field gets a package-private
+  constructor that takes it; the default constructor still creates the real one.
+- **Static lookups** (`ServoyModelManager.getServoyModelManager()`, `ServoyModelFinder.getServoyModel()`,
+  `ApplicationServerRegistry.get()`, `ResourcesPlugin.getWorkspace()`, `Activator.getDefault()`):
+  put the call in one small package-private method that returns the interface, if there is one
+  (e.g. `IDeveloperServoyModel getServoyModel()`), and call that method instead of the static
+  everywhere in the class. Make it `protected` only when a subclass in another package overrides it.
+- **Visibility:** `private` stays the default. Do not widen a member in case a test may need it.
+  Never make anything `public`, or add a mutable static field, only for tests.
+- **Reflection:** never use it to reach non-public members of Servoy code (`setAccessible`, or
+  `getDeclared*` + `invoke`/`get`/`newInstance`); add a proper API instead. Allowed: `Proxy`,
+  annotations read at runtime, code that by its nature works by reflection (e.g. bean
+  introspection), and third-party/JDK/Eclipse internals with no other way in, with a comment
+  saying why. Any other case: stop and ask.
+- **Existing code:** change it only where the task needs it. Do not convert other static lookups
+  or constructors you come across; that is not part of the task.
+
 ### 4. Post-edit workflow (mandatory for every Java file)
 
 After modifying each Java file:
@@ -82,3 +101,5 @@ repo-root-relative paths:
 - servoy_ngclient/src/com/servoy/j2db/server/ngclient/SomeFile.java (modified)
 - ...
 ```
+
+Then list every change made only for testability (constructor, lookup method), or "none".

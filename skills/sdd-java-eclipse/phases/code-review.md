@@ -88,11 +88,20 @@ For each item in the Implementation plan, verify it was actually done.
 - Eclipse/OSGi: new public-API packages exported in MANIFEST.MF; new deps declared in
   `Require-Bundle`; no use of another bundle's internal packages without good reason
 - No access-bypassing reflection (`setAccessible`, or `getDeclared*` + `invoke`/`newInstance`/`get`)
-  on Servoy's own code in production code — use or add a proper API. In tests it is the last
-  resort and must carry its justification (see the test-review checklist). Reflection that
-  bypasses nothing (`Proxy`, annotations read at runtime), production code that itself works by
-  reflection, and third-party/JDK/Eclipse-platform internals with no other way in (with a comment
-  saying why), are fine
+  on Servoy's own code in production code — use or add a proper API: **Blocking**. In tests it is
+  the last resort and must carry its justification (see the test-review checklist). Reflection that
+  bypasses nothing (`Proxy`, annotations read at runtime), production code that by its nature works
+  by reflection, and third-party/JDK/Eclipse-platform internals with no other way in are fine; a
+  missing comment saying why is Non-blocking
+- Testable code (the rules in the coding phase), for new classes and new code only:
+  - a service kept in a `final` field without a package-private constructor that takes it;
+    a static lookup (`ServoyModelManager`, `ServoyModelFinder`, `ApplicationServerRegistry`,
+    `ResourcesPlugin`, `Activator.getDefault()`) called inline instead of through one small
+    package-private (or `protected`, when overridden from another package) method: **Non-blocking**
+  - a member made `public`, or a mutable static field added, only for tests: **Blocking**
+  - a change made for testability that changes production behaviour: **Blocking**
+  - existing code changed for testability outside what the task needs: **Non-blocking**,
+    ask to revert it
 
 ### 7. Output
 

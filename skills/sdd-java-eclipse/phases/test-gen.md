@@ -271,7 +271,8 @@ production code uses it:
   2. a NEW `protected` or package-private method that wraps a static call (for example
      `Activator.getDefault()`), so the test can override it; the existing code calls that method
      instead of the static call;
-  3. a `private` member made package-private.
+  3. a `private` member made package-private, only when the test cannot reach the code through
+     the public method (`private` stays the default).
   Not allowed: making anything `public` only for a test; changing the signature of an existing
   method; changing the logic of an existing method, other than replacing a static call by the method
   of point 2. Name every such change in your Output. Anything else: **stop and ask**.

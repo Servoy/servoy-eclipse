@@ -120,7 +120,9 @@ it:
 - [ ] **Production changes for testability** (check the production diff): each one is one of the
       closed list: (1) a NEW package-private constructor or factory taking the collaborators;
       (2) a NEW `protected` / package-private method wrapping a static call, which the existing code
-      now calls instead; (3) a `private` member made package-private. Anything else made for a test
+      now calls instead; (3) a `private` member made package-private, only when the test cannot
+      reach the code through the public method (otherwise **Non-blocking**: keep it private and
+      test through that method). Anything else made for a test
       (something made `public`, a changed signature, other changed logic) is **Blocking**.
 - [ ] **No reflection in integration tests.** An integration test uses the public API only; any
       reflection or package-private access in the integration project is **Blocking**.

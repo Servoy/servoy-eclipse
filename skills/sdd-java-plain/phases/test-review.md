@@ -122,7 +122,9 @@ it:
 - [ ] Production changes made for testability (check the production diff) are one of the closed
       list: (1) a NEW package-private constructor or factory taking the collaborators; (2) a NEW
       `protected` / package-private method wrapping a static call, which the existing code now
-      calls; (3) a `private` member made package-private (visibility only, with a comment on why).
+      calls; (3) a `private` member made package-private (visibility only, with a comment on why),
+      only when the test cannot reach the code through the public method (otherwise
+      **non-blocking**: keep it private and test through that method).
       Anything else made for a test (something made `public`, a changed signature, other changed
       logic) is **blocking**. A `Serializable` class without a declared `serialVersionUID` keeps
       its member private (the computed id includes the non-private members).
