@@ -39,6 +39,7 @@ import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.ILaunch;
 import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.ILaunchManager;
@@ -50,6 +51,7 @@ import org.eclipse.dltk.testing.model.ITestElement;
 import org.eclipse.dltk.testing.model.ITestElementContainer;
 import org.eclipse.dltk.testing.model.ITestRunSession;
 import org.eclipse.swt.widgets.Display;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,6 +99,29 @@ public class SolutionTestsFolderJSUnitFlowTest extends ServoyRunnerTestBase {
 
 	@BeforeAll
 	public static void deleteProjectsBeforeClass() throws Exception {
+		deleteProjects(TEST_SOLUTION, SERVOY_RESOURCES);
+		waitForWorkspaceBuildJobs();
+	}
+
+	/**
+	 * Terminates the JSUnit launch and the JavaScript debug launch it started, waits
+	 * until no job runs any more (the DLTK "Resume operation" job of the debug launch
+	 * keeps running otherwise) and removes the solution, so the next test class
+	 * starts with an idle job manager.
+	 */
+	@AfterAll
+	public static void terminateLaunchesAfterClass() throws Exception {
+		ILaunchManager manager = DebugPlugin.getDefault().getLaunchManager();
+		for (ILaunch launch : manager.getLaunches()) {
+			if (launch.canTerminate())
+				launch.terminate();
+			manager.removeLaunch(launch);
+		}
+		pumpEventsUntil(WAIT_MS, () -> assertTrue(Job.getJobManager().isIdle(), () -> "jobs still running: "
+				+ Arrays.stream(Job.getJobManager().find(null)).filter(j -> j.getState() == Job.RUNNING)
+						.map(Job::getName).toList()));
+		// deactivate the solution before it is deleted
+		ensureSolutionReadyAndOptionallyActive(null, true);
 		deleteProjects(TEST_SOLUTION, SERVOY_RESOURCES);
 		waitForWorkspaceBuildJobs();
 	}
