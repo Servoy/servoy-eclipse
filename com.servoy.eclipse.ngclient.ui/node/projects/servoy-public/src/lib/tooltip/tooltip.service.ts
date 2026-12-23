@@ -1,5 +1,6 @@
 
 import { inject, Injectable, DOCUMENT, Signal, signal, WritableSignal } from '@angular/core';
+import DOMPurify from 'dompurify';
 import { Subject } from 'rxjs';
 import { WindowRefService } from '../services/windowref.service';
 
@@ -42,7 +43,8 @@ export class TooltipService {
         }
 
         const tDiv = this.getTooltipDiv();
-        tDiv.innerHTML = message;
+        // tooltip text can contain user controlled html, so sanitize it: scripts, event handlers and javascript: urls are removed, styling (style attributes, classes) is kept
+        tDiv.innerHTML = DOMPurify.sanitize(message ?? '');
         tDiv.style.zIndex = '99999';
         tDiv.style.width = '';
         tDiv.style.overflow = 'hidden';
