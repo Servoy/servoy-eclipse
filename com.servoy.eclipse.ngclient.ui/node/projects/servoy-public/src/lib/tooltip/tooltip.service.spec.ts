@@ -100,4 +100,42 @@ describe('TooltipService', () => {
         expect(div2).toBe(div1);
         expect(div2!.innerHTML).toBe('second');
     });
+
+    describe('html sanitizing', () => {
+        const show = (message: string): HTMLElement => {
+            service.showTooltip(makeMouseEvent(), message, 1000, 1000);
+            return document.getElementById('mktipmsg') as HTMLElement;
+        };
+
+        it('should remove script tags', () => {
+            const tip = show('<b>hi</b><script>window.tooltipXss = true;</script>');
+            expect(tip.querySelector('script')).toBeNull();
+            expect(tip.querySelector('b')!.textContent).toBe('hi');
+        });
+
+        it('should remove event handler attributes', () => {
+            const tip = show('<img src="x" onerror="window.tooltipXss = true"><span onmouseover="window.tooltipXss = true">a</span>');
+            expect(tip.querySelector('img')!.hasAttribute('onerror')).toBe(false);
+            expect(tip.querySelector('span')!.hasAttribute('onmouseover')).toBe(false);
+        });
+
+        it('should remove javascript: urls', () => {
+            const tip = show('<a href="javascript:window.tooltipXss = true">link</a>');
+            const href = tip.querySelector('a')!.getAttribute('href');
+            expect(href === null || !href.toLowerCase().startsWith('javascript:')).toBe(true);
+        });
+
+        it('should keep styling', () => {
+            const tip = show('<div class="my-class" style="color: red; font-weight: bold">styled</div>');
+            const div = tip.querySelector('div')!;
+            expect(div.className).toBe('my-class');
+            expect(div.style.color).toBe('red');
+            expect(div.style.fontWeight).toBe('bold');
+        });
+
+        it('should handle undefined message', () => {
+            const tip = show(undefined as unknown as string);
+            expect(tip.innerHTML).toBe('');
+        });
+    });
 });

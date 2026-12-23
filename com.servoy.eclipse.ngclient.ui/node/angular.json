@@ -182,6 +182,7 @@
             "outputPath": "dist-public/",
             "allowedNonPeerDependencies": [
               "bignumber.js",
+              "dompurify",
               "luxon",
               "numbro"
             ]
