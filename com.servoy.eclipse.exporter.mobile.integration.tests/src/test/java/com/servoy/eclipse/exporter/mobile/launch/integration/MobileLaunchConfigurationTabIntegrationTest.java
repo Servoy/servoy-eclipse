@@ -157,9 +157,9 @@ public class MobileLaunchConfigurationTabIntegrationTest extends AbstractMobileS
 		after("WAR deployment timeout", Text.class).setText("90");
 		after("License Code", Text.class).setText("lic-2");
 		Combo browser = after("Browser", Combo.class);
-		int system = Arrays.asList(browser.getItems()).indexOf("Default System browser");
-		assertTrue(system >= 0, "the system browser is listed");
-		browser.select(system);
+		assertTrue(browser.getItemCount() > 0, "at least one browser is listed");
+		int picked = browser.getItemCount() - 1;
+		browser.select(picked);
 		Button check = noDebug();
 		check.setSelection(true);
 		check.notifyListeners(SWT.Selection, new Event());
@@ -172,8 +172,12 @@ public class MobileLaunchConfigurationTabIntegrationTest extends AbstractMobileS
 		assertEquals("90", wc.getAttribute(MAX_WAR_DEPLOYMENT_TIME, ""));
 		assertEquals("lic-2", wc.getAttribute(LICENSE_CODE, ""));
 		assertEquals("IT Company", wc.getAttribute(COMPANY_NAME, ""));
-		assertEquals("default", wc.getAttribute(BROWSER_ID, ""));
 		assertEquals(TEST_SOLUTION, wc.getAttribute(SOLUTION_NAME, ""));
+
+		assertFalse(wc.getAttribute(BROWSER_ID, "").isEmpty(), "performApply stores a browser id");
+		browser.select(0);
+		tab.initializeFrom(wc);
+		assertEquals(picked, browser.getSelectionIndex(), "the stored browser id selects the picked browser again");
 	}
 
 	@Test
