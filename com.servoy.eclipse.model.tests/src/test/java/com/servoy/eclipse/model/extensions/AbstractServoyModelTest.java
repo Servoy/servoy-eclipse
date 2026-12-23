@@ -37,6 +37,10 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IWorkspace;
@@ -50,6 +54,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -86,6 +91,7 @@ import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 class AbstractServoyModelTest
 {
 	private TestServoyModel model;
+	private IWorkspace workspace;
 	private IWorkspaceRoot root;
 	private MockedStatic<ResourcesPlugin> resources;
 	private IApplicationServerSingleton server;
@@ -97,7 +103,7 @@ class AbstractServoyModelTest
 	{
 		installed = ModelTestAccess.installMockServoyModel();
 		server = ModelTestAccess.installMockApplicationServer();
-		IWorkspace workspace = mock(IWorkspace.class);
+		workspace = mock(IWorkspace.class);
 		root = mock(IWorkspaceRoot.class);
 		when(workspace.getRoot()).thenReturn(root);
 		resources = Mockito.mockStatic(ResourcesPlugin.class);
@@ -233,6 +239,64 @@ class AbstractServoyModelTest
 
 		assertSame(replaced, model.getActiveProject());
 		assertEquals(1, model.updateRequests);
+	}
+
+	@Test
+	@Timeout(value = 30, unit = TimeUnit.SECONDS)
+	@DisplayName("two threads that find the project cache empty at the same time get the same servoy project instance, read once from the project")
+	void concurrentCacheRebuildGivesOneInstance() throws Exception
+	{
+		IProject main = project("main", true, ServoyProject.NATURE_ID);
+		AtomicInteger natureCalls = new AtomicInteger();
+		CountDownLatch firstInGetNature = new CountDownLatch(1);
+		CountDownLatch releaseFirst = new CountDownLatch(1);
+		// like IProject.getNature after a project was recreated: every call that races creates its own nature instance
+		when(main.getNature(ServoyProject.NATURE_ID)).thenAnswer(invocation -> {
+			ServoyProject instance = mock(ServoyProject.class);
+			if (natureCalls.incrementAndGet() == 1)
+			{
+				firstInGetNature.countDown();
+				assertTrue(releaseFirst.await(20, TimeUnit.SECONDS), "the first reader was not released");
+			}
+			return instance;
+		});
+		workspaceHas(main);
+
+		FutureTask<ServoyProject> first = new FutureTask<>(() -> readProjectInOwnThread("main"));
+		FutureTask<ServoyProject> second = new FutureTask<>(() -> readProjectInOwnThread("main"));
+		Thread firstThread = new Thread(first, "cache-reader-1");
+		Thread secondThread = new Thread(second, "cache-reader-2");
+		firstThread.start();
+		assertTrue(firstInGetNature.await(20, TimeUnit.SECONDS), "the first reader did not reach getNature");
+		secondThread.start();
+
+		// release the first reader once the second one is either waiting for the rebuild (fixed) or rebuilding itself (race)
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+		while (natureCalls.get() < 2 && secondThread.getState() != Thread.State.BLOCKED && secondThread.getState() != Thread.State.WAITING &&
+			secondThread.getState() != Thread.State.TERMINATED)
+		{
+			assertTrue(System.nanoTime() < deadline, "the second reader neither waited nor read the project");
+			Thread.onSpinWait();
+		}
+		releaseFirst.countDown();
+
+		ServoyProject fromFirst = first.get(20, TimeUnit.SECONDS);
+		ServoyProject fromSecond = second.get(20, TimeUnit.SECONDS);
+
+		assertNotNull(fromFirst);
+		assertSame(fromFirst, fromSecond);
+		assertSame(fromFirst, model.getServoyProject("main"));
+		assertEquals(1, natureCalls.get());
+	}
+
+	/** static mocks are per thread: a reader thread needs its own ResourcesPlugin mock that answers the test workspace */
+	private ServoyProject readProjectInOwnThread(String name)
+	{
+		try (MockedStatic<ResourcesPlugin> threadResources = Mockito.mockStatic(ResourcesPlugin.class))
+		{
+			threadResources.when(ResourcesPlugin::getWorkspace).thenReturn(workspace);
+			return model.getServoyProject(name);
+		}
 	}
 
 	@Test

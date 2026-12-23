@@ -832,8 +832,12 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 		}
 	}
 
-	public void setActiveProject(final ServoyProject project, final boolean buildProject)
+	public void setActiveProject(final ServoyProject requestedProject, final boolean buildProject)
 	{
+		// activate the instance the project cache holds for this project (if any), so that the active project is the same instance as getServoyProject(name)
+		ServoyProject cached = requestedProject != null ? getServoyProject(requestedProject.getProject().getName()) : null;
+		final ServoyProject project = cached != null ? cached : requestedProject;
+
 		// listeners must run in GUI thread to prevent 'Invalid thread access' exceptions;
 		// the rest should run in a progress dialog that blocks the workbench but does not make the GUI
 		// unresponsive (because lengthy operations such as reading column info / accessing DB server can happen)

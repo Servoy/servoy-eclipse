@@ -79,6 +79,11 @@ public abstract class AbstractServoyModel implements IServoyModel
 
 	protected DataModelManager dataModelManager;
 	private volatile Map<String, ServoyProject> servoyProjectCache;
+	/**
+	 * Serializes the rebuild of {@link #servoyProjectCache}, so that threads that find it empty at the same time all get the same {@link ServoyProject}
+	 * instances. A dedicated lock instead of this model: subclasses synchronize on the model, and the rebuild calls IProject.getNature(...).
+	 */
+	private final Object projectCacheLock = new Object();
 
 	private volatile FlattenedSolution flattenedSolution;
 	private IActiveSolutionHandler activeSolutionHandler;
@@ -431,29 +436,37 @@ public abstract class AbstractServoyModel implements IServoyModel
 		Map<String, ServoyProject> servoyProjects = servoyProjectCache;
 		if (servoyProjects == null)
 		{
-			servoyProjects = new HashMap<String, ServoyProject>();
-			for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects())
+			synchronized (projectCacheLock)
 			{
-				try
+				// another thread may have rebuilt the cache while this one waited for the lock
+				servoyProjects = servoyProjectCache;
+				if (servoyProjects == null)
 				{
-					if (project.isOpen() && (project.hasNature(ServoyProject.NATURE_ID) || project.hasNature(ServoyDeveloperProject.NATURE_ID)))
+					servoyProjects = new HashMap<String, ServoyProject>();
+					for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects())
 					{
-						ServoyProject sp = (ServoyProject)project
-							.getNature(project.hasNature(ServoyProject.NATURE_ID) ? ServoyProject.NATURE_ID : ServoyDeveloperProject.NATURE_ID);
-						if (activeProject != null && activeProject.getProject().equals(project))
+						try
 						{
-							// in case active project was replaced/overwritten we must update the reference as well (so we don't have trouble when comparing IProject or ServoyProject instances...)
-							setActiveProjectReferenceInternal(sp);
+							if (project.isOpen() && (project.hasNature(ServoyProject.NATURE_ID) || project.hasNature(ServoyDeveloperProject.NATURE_ID)))
+							{
+								ServoyProject sp = (ServoyProject)project
+									.getNature(project.hasNature(ServoyProject.NATURE_ID) ? ServoyProject.NATURE_ID : ServoyDeveloperProject.NATURE_ID);
+								if (activeProject != null && activeProject.getProject().equals(project))
+								{
+									// in case active project was replaced/overwritten we must update the reference as well (so we don't have trouble when comparing IProject or ServoyProject instances...)
+									setActiveProjectReferenceInternal(sp);
+								}
+								servoyProjects.put(project.getName(), sp);
+							}
 						}
-						servoyProjects.put(project.getName(), sp);
+						catch (CoreException e)
+						{
+							ServoyLog.logError(e);
+						}
 					}
-				}
-				catch (CoreException e)
-				{
-					ServoyLog.logError(e);
+					servoyProjectCache = servoyProjects;
 				}
 			}
-			servoyProjectCache = servoyProjects;
 		}
 		return servoyProjects;
 	}
