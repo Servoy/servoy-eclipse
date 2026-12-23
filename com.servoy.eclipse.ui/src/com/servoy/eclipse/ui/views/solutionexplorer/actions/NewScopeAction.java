@@ -19,6 +19,7 @@ package com.servoy.eclipse.ui.views.solutionexplorer.actions;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -47,7 +48,9 @@ import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.eclipse.ui.util.EditorUtil;
 import com.servoy.eclipse.ui.views.solutionexplorer.SolutionExplorerView;
 import com.servoy.j2db.persistence.ScriptVariable;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.docvalidator.IdentDocumentValidator;
 
 /**
@@ -58,6 +61,7 @@ import com.servoy.j2db.util.docvalidator.IdentDocumentValidator;
 public class NewScopeAction extends Action implements ISelectionChangedListener
 {
 	private final SolutionExplorerView viewer;
+	private final boolean testScope;
 
 	/**
 	 * Creates a new "create new variable" action for the given solution view.
@@ -66,9 +70,18 @@ public class NewScopeAction extends Action implements ISelectionChangedListener
 	 */
 	public NewScopeAction(SolutionExplorerView sev)
 	{
-		viewer = sev;
+		this(sev, false);
+	}
 
-		setText("Create new scope");
+	/**
+	 * @param testScope if true, creates a test scope (a scope file in the 'tests' folder of the solution).
+	 */
+	public NewScopeAction(SolutionExplorerView sev, boolean testScope)
+	{
+		viewer = sev;
+		this.testScope = testScope;
+
+		setText(testScope ? "Create test scope" : "Create new scope");
 		setToolTipText(getText());
 		setImageDescriptor(Activator.loadImageDescriptorFromBundle("new_scope.png"));
 	}
@@ -80,7 +93,8 @@ public class NewScopeAction extends Action implements ISelectionChangedListener
 		if (state)
 		{
 			UserNodeType type = ((SimpleUserNode)sel.getFirstElement()).getType();
-			state = type == UserNodeType.SCOPES_ITEM || type == UserNodeType.SCOPES_ITEM_CALCULATION_MODE;
+			state = testScope ? (type == UserNodeType.TESTS || type == UserNodeType.TEST_SCOPES)
+				: (type == UserNodeType.SCOPES_ITEM || type == UserNodeType.SCOPES_ITEM_CALCULATION_MODE);
 		}
 		setEnabled(state);
 	}
@@ -97,11 +111,16 @@ public class NewScopeAction extends Action implements ISelectionChangedListener
 				return;
 			}
 
-			createScope("", viewer.getViewSite().getShell(), (ServoyProject)project.getRealObject(), true);
+			createScope("", viewer.getViewSite().getShell(), (ServoyProject)project.getRealObject(), true, testScope);
 		}
 	}
 
 	public static void createScope(String initialValue, Shell shell, ServoyProject servoyProject, boolean openEditor)
+	{
+		createScope(initialValue, shell, servoyProject, openEditor, false);
+	}
+
+	public static void createScope(String initialValue, Shell shell, ServoyProject servoyProject, boolean openEditor, boolean testScope)
 	{
 		String scopeName = askScopeName(shell, initialValue, servoyProject);
 		if (scopeName == null)
@@ -110,15 +129,32 @@ public class NewScopeAction extends Action implements ISelectionChangedListener
 		}
 
 		WorkspaceFileAccess wsfa = new WorkspaceFileAccess(servoyProject.getProject().getWorkspace());
-		String scriptPath = SolutionSerializer.getRelativePath(servoyProject.getSolution(), false) + scopeName +
-			SolutionSerializer.JS_FILE_EXTENSION;
+		String scriptPath = SolutionSerializer.getScopeScriptPath(servoyProject.getSolution(), scopeName, testScope);
 		if (!wsfa.exists(scriptPath))
 		{
 			// file doesn't exist, create the file and its parent directories
 			try
 			{
 				wsfa.setContents(scriptPath, new byte[0]);
-				if (openEditor) EditorUtil.openScriptEditor(servoyProject.getSolution(), scopeName, true);
+				if (openEditor)
+				{
+					if (testScope)
+					{
+						// make sure the scope is known as a test scope (normally done by the resource change handling) before opening it
+						Solution solution = servoyProject.getSolution();
+						String[] testScopes = solution.getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+						if (!PersistHelper.isTestScope(solution, scopeName))
+						{
+							List<String> names = new ArrayList<>(testScopes == null ? Collections.emptyList() : Arrays.asList(testScopes));
+							names.add(scopeName);
+							String[] newNames = names.toArray(new String[0]);
+							solution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, newNames);
+							Solution editingSolution = servoyProject.getEditingSolution();
+							if (editingSolution != null) editingSolution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, newNames);
+						}
+					}
+					EditorUtil.openScriptEditor(servoyProject.getSolution(), scopeName, true);
+				}
 			}
 			catch (IOException e)
 			{

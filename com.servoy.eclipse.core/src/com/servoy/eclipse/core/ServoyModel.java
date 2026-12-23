@@ -2291,7 +2291,7 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 	 * Refresh the runtime property Solution.SCOPE_NAMES in solutions.
 	 * This will include empty scopes (that have to method or variable yet)
 	 */
-	private void refreshGlobalScopes(boolean fireChange)
+	void refreshGlobalScopes(boolean fireChange)
 	{
 		boolean realSolutionScopnamesChanged = false;
 		List<ServoyProject> servoyProjects = new ArrayList(Arrays.asList(getModulesOfActiveProject()));
@@ -2304,10 +2304,14 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 			List<String> globalScopenames = project.getGlobalScopenames();
 			String[] scopeNames = globalScopenames.toArray(new String[globalScopenames.size()]);
 
+			List<String> testScopenames = project.getTestScopeNames();
+			String[] testScopeNames = testScopenames.toArray(new String[testScopenames.size()]);
+
 			Solution solution = project.getEditingSolution();
 			if (solution != null)
 			{
 				solution.setRuntimeProperty(Solution.SCOPE_NAMES, scopeNames);
+				solution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, testScopeNames);
 			}
 
 			solution = project.getSolution();
@@ -2315,9 +2319,11 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 			{
 				if (fireChange && !realSolutionScopnamesChanged)
 				{
-					realSolutionScopnamesChanged = !Utils.equalObjects(solution.getRuntimeProperty(Solution.SCOPE_NAMES), scopeNames);
+					realSolutionScopnamesChanged = !Utils.equalObjects(solution.getRuntimeProperty(Solution.SCOPE_NAMES), scopeNames) ||
+						!Utils.equalObjects(solution.getRuntimeProperty(Solution.TEST_SCOPE_NAMES), testScopeNames);
 				}
 				solution.setRuntimeProperty(Solution.SCOPE_NAMES, scopeNames);
+				solution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, testScopeNames);
 			}
 		}
 
@@ -2785,8 +2791,10 @@ public class ServoyModel extends AbstractServoyModel implements IDeveloperServoy
 				// must be a form ".sec" file; find the form for it...
 				File projectFolder = project.getLocation().toFile();
 				File formsContainer = file.getParentFile();
+				File formsParent = formsContainer != null ? formsContainer.getParentFile() : null;
 				if (formsContainer != null && formsContainer.getName().equals(SolutionSerializer.FORMS_DIR) &&
-					projectFolder.equals(formsContainer.getParentFile()))
+					(projectFolder.equals(formsParent) ||
+						(formsParent != null && formsParent.getName().equals(SolutionSerializer.TESTS_DIR) && projectFolder.equals(formsParent.getParentFile()))))
 				{
 					String formName = file.getName().substring(0, file.getName().length() - DataModelManager.SECURITY_FILE_EXTENSION_WITH_DOT.length());
 					Form f = solution.getForm(formName);

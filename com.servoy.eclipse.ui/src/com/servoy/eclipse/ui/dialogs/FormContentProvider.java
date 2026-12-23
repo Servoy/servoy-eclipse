@@ -44,6 +44,7 @@ import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.PersistEncapsulation;
 import com.servoy.j2db.server.ngclient.property.types.FormComponentPropertyType;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Content provider class for forms.
@@ -184,7 +185,7 @@ public class FormContentProvider implements ITreeContentProvider
 								Form obj = forms.next();
 								if ((options.showInMenu == null || options.showInMenu.booleanValue() == obj.getShowInMenu()) &&
 									(options.showTemplates == obj.isFormComponent().booleanValue()) && childForm != obj &&
-									!PersistEncapsulation.isModuleScope(obj, flattenedSolution.getSolution()))
+									PersistHelper.isVisibleFromContext(childForm, obj) && !PersistEncapsulation.isModuleScope(obj, flattenedSolution.getSolution()))
 								{
 									// skip if form component list and isAbsoluteCSSPositionMix
 									if ((options.showTemplates == obj.isFormComponent().booleanValue()) && childForm != null &&
@@ -215,7 +216,7 @@ public class FormContentProvider implements ITreeContentProvider
 								if (((childForm.getUseCssPosition() == possibleParentForm.getUseCssPosition() &&
 									childForm.isResponsiveLayout() == possibleParentForm.isResponsiveLayout()) ||
 									(!possibleParentForm.getParts().hasNext()) && !possibleParentForm.isResponsiveLayout()) &&
-									!PersistEncapsulation.isModuleScope(possibleParentForm, flattenedSolution.getSolution()))
+									PersistHelper.isVisibleFromContext(childForm, possibleParentForm) && !PersistEncapsulation.isModuleScope(possibleParentForm, flattenedSolution.getSolution()))
 								{
 									// do not add the form if it is already a sub-form, to prevent cycles
 									if (!flattenedSolution.getFormHierarchy(possibleParentForm).contains(childForm))

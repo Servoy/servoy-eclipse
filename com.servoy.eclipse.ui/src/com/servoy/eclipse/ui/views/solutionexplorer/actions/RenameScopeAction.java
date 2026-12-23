@@ -35,6 +35,7 @@ import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.eclipse.ui.views.solutionexplorer.SolutionExplorerView;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Action to create a new global scope.
@@ -89,8 +90,9 @@ public class RenameScopeAction extends Action implements ISelectionChangedListen
 			Solution solution = (((ServoyProject)project.getRealObject()).getSolution());
 
 			WorkspaceFileAccess wsfa = new WorkspaceFileAccess(((IProjectNature)project.getRealObject()).getProject().getWorkspace());
-			String oldScriptPath = SolutionSerializer.getRelativePath(solution, false) + oldname + SolutionSerializer.JS_FILE_EXTENSION;
-			String newScriptPath = SolutionSerializer.getRelativePath(solution, false) + scopeName + SolutionSerializer.JS_FILE_EXTENSION;
+			String oldScriptPath = SolutionSerializer.getScopeScriptPath(solution, oldname);
+			// a renamed test scope stays a test scope
+			String newScriptPath = SolutionSerializer.getScopeScriptPath(solution, scopeName, PersistHelper.isTestScope(solution, oldname));
 			// if the file isn't there, create it here so that the formatter sees the js file.
 			if (!wsfa.exists(newScriptPath))
 			{

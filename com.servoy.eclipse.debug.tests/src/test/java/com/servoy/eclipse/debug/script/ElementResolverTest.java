@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -629,5 +630,99 @@ class ElementResolverTest
 		assertNull(ElementResolver.getForm(fx.context));
 		doReturn(null).when(fx.modelElement).getResource();
 		assertNull(ElementResolver.getProjectName(fx.context));
+	}
+
+	/**
+	 * SVY-21490: a file in the tests folder of the solution gets the context of its production counterpart: tests/&lt;scope&gt;.js the
+	 * one of a scope file, tests/forms/&lt;form&gt;.js the one of a form file.
+	 */
+	@Nested
+	class TestsFolder
+	{
+		@Test
+		@DisplayName("tests/<scope>.js is a scope file: no form only names, the globals prefix and the global relations")
+		void testScopeFileListsScopeGlobals() throws Exception
+		{
+			fx.file("tests/utils.js");
+			doReturn(List.of(relation("glob_rel")).iterator()).when(fx.flattenedSolution).getRelations(null, true, false);
+
+			Set<String> names = resolver.listGlobals(fx.context, null);
+
+			assertAll(() -> assertTrue(names.containsAll(Set.of("globals", "glob_rel", "scopes")), names.toString()),
+				() -> assertFalse(names.contains("controller"), names.toString()), () -> assertFalse(names.contains("foundset")),
+				() -> assertFalse(names.contains("elements")));
+		}
+
+		@Test
+		@DisplayName("tests/<scope>.js gets the same names as the production <scope>.js")
+		void testScopeFileListsTheSameAsProductionScopeFile() throws Exception
+		{
+			doAnswer(invocation -> List.of(relation("glob_rel")).iterator()).when(fx.flattenedSolution).getRelations(null, true, false);
+			fx.file("utils.js");
+			Set<String> production = resolver.listGlobals(fx.context, null);
+			fx.file("tests/utils.js");
+			Set<String> test = resolver.listGlobals(fx.context, null);
+
+			assertEquals(production, test);
+		}
+
+		@Test
+		@DisplayName("tests/forms/<form>.js is a form file: form names, the super form, the data providers and relations of its table")
+		void testFormFileListsFormGlobals() throws Exception
+		{
+			fx.file("tests/forms/f1.js");
+			Form form = form("f1");
+			doReturn("base").when(form).getExtendsID();
+			ITable table = table();
+			doReturn(Map.of("orderid", mock(IDataProvider.class))).when(fx.flattenedSolution).getAllDataProvidersForTable(table);
+			doReturn(List.of(relation("orders_to_lines")).iterator()).when(fx.flattenedSolution).getRelations(table, true, false);
+
+			Set<String> names = resolver.listGlobals(fx.context, null);
+
+			assertTrue(names.containsAll(Set.of("controller", "foundset", "elements", "globals", "_super", "orderid", "orders_to_lines")),
+				names.toString());
+		}
+
+		@Test
+		@DisplayName("a deeper folder below tests is neither a scope nor a form file")
+		void nestedTestsFolderIsNoScopeOrFormFile() throws Exception
+		{
+			fx.file("tests/other/f1.js");
+			Form form = form("f1");
+			doReturn("base").when(form).getExtendsID();
+
+			Set<String> names = resolver.listGlobals(fx.context, null);
+
+			assertAll(() -> assertFalse(names.contains("_super"), names.toString()), () -> assertFalse(names.contains("globals"), names.toString()),
+				() -> assertNull(ElementResolver.getForm(fx.context)));
+		}
+
+		@Test
+		@DisplayName("in tests/<scope>.js a name resolves to the member of the scope type Scope<solution/scope>")
+		void testScopeFileResolvesScopeMembers()
+		{
+			fx.file("tests/utils.js");
+			Type scope = type("Scope<sol/utils>");
+			Property counter = property("counter");
+			scope.getMembers().add(counter);
+			doReturn(scope).when(fx.context).getType("Scope<sol/utils>");
+
+			assertEquals(Set.of(counter), resolver.resolveElements(fx.context, "counter"));
+		}
+
+		@Test
+		@DisplayName("in tests/forms/<form>.js a name resolves to the member of RuntimeForm<form>, and the form is the context form")
+		void testFormFileResolvesFormMembers()
+		{
+			fx.file("tests/forms/f1.js");
+			Form form = form("f1");
+			Type runtimeForm = type("RuntimeForm<f1>");
+			Property shown = property("shown");
+			runtimeForm.getMembers().add(shown);
+			doReturn(runtimeForm).when(fx.context).getType("RuntimeForm<f1>");
+
+			assertAll(() -> assertEquals(Set.of(shown), resolver.resolveElements(fx.context, "shown")),
+				() -> assertSame(form, ElementResolver.getForm(fx.context)));
+		}
 	}
 }

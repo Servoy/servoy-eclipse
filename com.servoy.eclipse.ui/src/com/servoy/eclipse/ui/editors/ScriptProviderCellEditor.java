@@ -60,6 +60,7 @@ import com.servoy.j2db.persistence.IScriptProvider;
 import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.ScriptCalculation;
 import com.servoy.j2db.persistence.ScriptMethod;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * A cell editor that manages a script field (calculation & global methods only)
@@ -194,7 +195,10 @@ public class ScriptProviderCellEditor extends DialogCellEditor
 					Iterator<ScriptMethod> scriptMethodsIte = ModelUtils.getEditingFlattenedSolution(persistContext.getContext()).getScriptMethods(true);
 					while (scriptMethodsIte.hasNext())
 					{
-						children.add(MethodWithArguments.create(scriptMethodsIte.next(), null));
+						ScriptMethod scriptMethod = scriptMethodsIte.next();
+						// methods of test scopes are only offered in a test context
+						if (!PersistHelper.isVisibleFromContext(persistContext.getContext(), scriptMethod)) continue;
+						children.add(MethodWithArguments.create(scriptMethod, null));
 					}
 				}
 

@@ -85,6 +85,7 @@ import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.server.ngclient.property.types.MenuPropertyType;
 import com.servoy.j2db.util.IDelegate;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.SortedList;
 import com.servoy.j2db.util.Utils;
 
@@ -409,6 +410,11 @@ public class DataProviderTreeViewer extends FilteredTreeViewer
 					SortedList<ScopeWithContext> scopesList = new SortedList<ScopeWithContext>(ScopeWithContext.SCOPE_COMPARATOR);
 					for (Pair<String, IRootObject> sc : scopes)
 					{
+						if (sc.getRight() instanceof Solution scopeSolution &&
+							!PersistHelper.isScopeVisibleFromContext(persistContext.getContext(), scopeSolution, sc.getLeft()))
+						{
+							continue; // test scopes are only offered in a test context
+						}
 						scopesList.add(new ScopeWithContext(sc.getLeft(), sc.getRight()));
 					}
 					children = new ArrayList<Object>();

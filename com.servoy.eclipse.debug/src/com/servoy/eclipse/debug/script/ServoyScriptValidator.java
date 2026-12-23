@@ -40,12 +40,17 @@ import org.eclipse.dltk.javascript.validation.IMemberValidationEvent;
 import org.eclipse.dltk.javascript.validation.IValidatorExtension2;
 
 import com.servoy.eclipse.core.ServoyModelManager;
+import com.servoy.eclipse.model.builder.MarkerMessages;
 import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.ui.search.ScriptVariableSearch;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.ScriptVariable;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
+import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * @author jcompagner
@@ -203,6 +208,8 @@ public class ServoyScriptValidator implements IValidatorExtension2
 			name = member.getName();
 			method = member instanceof IRMethod;
 		}
+		IValidationStatus testStatus = validateTestReference(reference);
+		if (testStatus != null) return testStatus;
 		if (visibility == null && reference != null)
 		{
 			String refName = reference.getName();
@@ -234,6 +241,56 @@ public class ServoyScriptValidator implements IValidatorExtension2
 			return generateValidationStatusForCurrentSolutionType(name, method);
 		}
 		return null;
+	}
+
+	/**
+	 * Production (non test) files may not reference test scopes (<code>scopes.testScope</code>) or test forms (<code>forms.testForm</code>).
+	 * Test files may reference anything.
+	 */
+	private IValidationStatus validateTestReference(IValueReference reference)
+	{
+		if (reference == null || reference.getParent() == null) return null;
+		IValueReference parentReference = reference.getParent();
+		// only the top-level 'scopes'/'forms' globals count, not a local variable or argument (or a nested property) with that name
+		if (parentReference.getParent() != null || parentReference.getKind() == ReferenceKind.LOCAL || parentReference.getKind() == ReferenceKind.ARGUMENT)
+		{
+			return null;
+		}
+		String parentName = parentReference.getName();
+		boolean isScopes = "scopes".equals(parentName);
+		if (!isScopes && !"forms".equals(parentName)) return null;
+		IResource resource = (IResource)context.getAdapter(IResource.class);
+		if (resource == null && context.getSourceModule() != null) resource = context.getSourceModule().getResource();
+		if (resource == null || resource.getProjectRelativePath().segmentCount() < 1 ||
+			SolutionSerializer.TESTS_DIR.equals(resource.getProjectRelativePath().segment(0)))
+		{
+			return null;
+		}
+		FlattenedSolution fs = getFlattenedSolution(context);
+		if (fs == null) return null;
+		String name = reference.getName();
+		boolean isTest = false;
+		if (isScopes)
+		{
+			for (Pair<String, IRootObject> scope : fs.getScopes())
+			{
+				if (scope.getLeft().equals(name) && scope.getRight() instanceof Solution solution && PersistHelper.isTestScope(solution, name))
+				{
+					isTest = true;
+					break;
+				}
+			}
+		}
+		else
+		{
+			isTest = PersistHelper.isTestPersist(fs.getForm(name));
+		}
+		if (!isTest) return null;
+		String referencing = SolutionSerializer.getFormNameFromFile(resource);
+		if (referencing == null) referencing = SolutionSerializer.getScopeNameFromFile(resource);
+		if (referencing == null) referencing = resource.getName();
+		return new ValidationStatus(JavaScriptProblems.DEPRECATED_PROPERTY,
+			MarkerMessages.TestContentReferencedFromProduction.fill(name, referencing).getText());
 	}
 
 	/**

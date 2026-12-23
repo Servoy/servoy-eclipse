@@ -16,6 +16,7 @@
  */
 package com.servoy.eclipse.ui.editors;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -149,7 +150,12 @@ public class AddMethodButtonsComposite extends Composite
 			{
 				if (selectedScope == null)
 				{
-					Collection<String> scopes = ModelUtils.getEditingFlattenedSolution(persistContext.getContext()).getScopeNames();
+					Collection<String> scopes = new ArrayList<String>(
+						ModelUtils.getEditingFlattenedSolution(persistContext.getContext()).getScopeNames());
+					Solution contextSolution = persistContext.getContext() instanceof Solution solutionContext ? solutionContext
+						: (Solution)persistContext.getContext().getAncestor(IRepository.SOLUTIONS);
+					// test scopes are only offered in a test context
+					scopes.removeIf(scopeName -> !PersistHelper.isScopeVisibleFromContext(persistContext.getContext(), contextSolution, scopeName));
 					if (scopes.size() > 1)
 					{
 						org.eclipse.jface.dialogs.MessageDialog.openInformation(getShell(), "Please select a scope",

@@ -128,6 +128,7 @@ import com.servoy.j2db.persistence.Template;
 import com.servoy.j2db.persistence.ValidatorSearchContext;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.ServoyJSONObject;
 import com.servoy.j2db.util.Utils;
 import com.servoy.j2db.util.docvalidator.IdentDocumentValidator;
@@ -154,6 +155,8 @@ public class NewFormWizard extends Wizard implements INewWizard
 	private IDefaultSettings defaultSettings;
 	private Form form;
 	private boolean openDesigner = true;
+	// true when the new form is a test form (created from the Tests nodes or as a sub form of a test form): it is saved under tests/forms
+	private boolean testForm = false;
 
 	public NewFormWizard()
 	{
@@ -205,9 +208,15 @@ public class NewFormWizard extends Wizard implements INewWizard
 			else if (selected instanceof SimpleUserNode)
 			{
 				SimpleUserNode node = ((SimpleUserNode)selected);
+				if (node.getType() == UserNodeType.TESTS || node.getType() == UserNodeType.TEST_FORMS)
+				{
+					testForm = true;
+				}
 				if (node.getRealObject() instanceof Form)
 				{
 					selectedForm = (Form)node.getRealObject();
+					// a sub form of a test form is a test form, a production form must not extend a test form
+					if (PersistHelper.isTestForm(selectedForm)) testForm = true;
 				}
 				else if (node.getRealObject() instanceof IDataSourceWrapper)
 				{
@@ -365,6 +374,7 @@ public class NewFormWizard extends Wizard implements INewWizard
 					: servoyModel.getNameValidator();
 				form = servoyProject.getEditingSolution().createNewForm(validator, null, newFormWizardPage.getFormName(), dataSource,
 					true, null);
+				if (testForm && form != null) form.setRuntimeProperty(Form.TEST_FORM, Boolean.TRUE);
 			}
 			catch (CoreException e)
 			{
@@ -458,10 +468,11 @@ public class NewFormWizard extends Wizard implements INewWizard
 
 			// save
 			servoyProject.saveEditingSolutionNodes(new IPersist[] { form }, true);
-			String parentWorkingSet = newFormWizardPage.getWorkingSet();
-			if (superForm != null || parentWorkingSet != null)
+			// test forms are not put in working sets
+			String parentWorkingSet = testForm ? null : newFormWizardPage.getWorkingSet();
+			if ((superForm != null && !testForm) || parentWorkingSet != null)
 			{
-				if (parentWorkingSet == null && superForm != null &&
+				if (parentWorkingSet == null && superForm != null && !testForm &&
 					ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() != null)
 				{
 					parentWorkingSet = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject().getContainingWorkingSet(

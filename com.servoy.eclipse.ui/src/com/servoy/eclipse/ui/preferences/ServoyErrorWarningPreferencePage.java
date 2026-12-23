@@ -508,6 +508,10 @@ public class ServoyErrorWarningPreferencePage extends WorkspaceOrProjectPreferen
 				Messages.ErrorWarningPreferencePage_formEditableComboboxCustomValuelist, false));
 			associatedProblemMarkers.add(
 				new ErrorWarningPreferenceItem(ServoyBuilder.FORM_EXTENDS_CYCLE, Messages.ErrorWarningPreferencePage_formExtendsCycle, true));
+			associatedProblemMarkers.add(new ErrorWarningPreferenceItem(ServoyBuilder.TEST_CONTENT_REFERENCED_FROM_PRODUCTION,
+				Messages.ErrorWarningPreferencePage_testContentReferencedFromProduction, false));
+			associatedProblemMarkers.add(new ErrorWarningPreferenceItem(ServoyBuilder.TEST_CONTENT_EXTENDED_BY_PRODUCTION,
+				Messages.ErrorWarningPreferencePage_testContentExtendedByProduction, true));
 			associatedProblemMarkers.add(new ErrorWarningPreferenceItem(ServoyBuilder.FORM_EXTENDS_FORM_ELEMENT_NOT_FOUND,
 				Messages.ErrorWarningPreferencePage_formExtendsFormElementNotFound, false));
 			associatedProblemMarkers.add(

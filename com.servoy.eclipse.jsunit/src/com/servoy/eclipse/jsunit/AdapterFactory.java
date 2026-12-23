@@ -59,6 +59,12 @@ public class AdapterFactory implements IAdapterFactory
 				case SOLUTION :
 					retVal = new TestTarget(((ServoyProject)node.getRealObject()).getSolution());
 					break;
+				case TESTS :
+				case TEST_SCOPES :
+				case TEST_FORMS :
+					// same mapping as the solution node (of the module) the Tests node belongs to
+					retVal = new TestTarget((Solution)node.getRealObject());
+					break;
 				case FORM :
 					retVal = new TestTarget((Form)node.getRealObject());
 					break;
@@ -99,6 +105,14 @@ public class AdapterFactory implements IAdapterFactory
 					{
 						ServoyProject sp = (ServoyProject)node.getRealObject();
 						if (sp != null && ServoyModelManager.getServoyModelManager().getServoyModel().isSolutionActive(sp.getProject().getName()))
+						{
+							retVal = new NodeSolutionUnitTestTarget(node);
+						}
+					}
+					else if (type == UserNodeType.TESTS || type == UserNodeType.TEST_SCOPES || type == UserNodeType.TEST_FORMS)
+					{
+						if (node.getRealObject() instanceof Solution testSolution &&
+							ServoyModelManager.getServoyModelManager().getServoyModel().isSolutionActive(testSolution.getName()))
 						{
 							retVal = new NodeSolutionUnitTestTarget(node);
 						}

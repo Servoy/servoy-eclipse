@@ -66,11 +66,13 @@ import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.ISupportChilds;
 import com.servoy.j2db.persistence.LayoutContainer;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.server.ngclient.template.FormTemplateGenerator;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.SecuritySupport;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.SortedProperties;
@@ -381,6 +383,7 @@ public abstract class AbstractWarExportModel implements IWarExportModel
 		while (forms.hasNext())
 		{
 			Form form = forms.next();
+			if (PersistHelper.isTestForm(form)) continue; // test content is not exported
 			findUsedComponents(form);
 			extractUsedComponentsAndServices(SolutionSerializer.getRelativePath(form, false) + form.getName() + SolutionSerializer.JS_FILE_EXTENSION);
 			if (form.getNavigatorID() == Form.NAVIGATOR_DEFAULT)
@@ -392,6 +395,7 @@ public abstract class AbstractWarExportModel implements IWarExportModel
 
 		for (Pair<String, IRootObject> scope : solution.getAllScopes())
 		{
+			if (scope.getRight() instanceof Solution scopeSolution && PersistHelper.isTestScope(scopeSolution, scope.getLeft())) continue; // test content is not exported
 			extractUsedComponentsAndServices(
 				SolutionSerializer.getRelativePath(scope.getRight(), false) + scope.getLeft() + SolutionSerializer.JS_FILE_EXTENSION);
 		}

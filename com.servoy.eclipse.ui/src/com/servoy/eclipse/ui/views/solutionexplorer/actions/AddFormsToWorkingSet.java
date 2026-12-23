@@ -168,6 +168,8 @@ public class AddFormsToWorkingSet extends Action implements ISelectionChangedLis
 		for (SimpleUserNode node : viewer.getSelectedTreeNodes())
 		{
 			if (!(node.getRealObject() instanceof Form)) return null;
+			// test forms are not put in working sets
+			if (com.servoy.j2db.util.PersistHelper.isTestForm((Form)node.getRealObject())) return null;
 			ServoyProject activeProject = ((ServoyProject)node.getAncestorOfType(ServoyProject.class).getRealObject());
 			if (solutionName == null) solutionName = activeProject.getProject().getName();
 			if (!Utils.equalObjects(solutionName, activeProject.getProject().getName())) return null;

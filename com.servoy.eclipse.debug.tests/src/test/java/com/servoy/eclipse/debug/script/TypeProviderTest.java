@@ -230,6 +230,32 @@ class TypeProviderTest
 	}
 
 	@Test
+	@DisplayName("SVY-21490: in tests/<scope>.js the constructors of that scope itself are not listed, those of other scopes are")
+	void notTheCurrentTestScope()
+	{
+		fx.file("tests/mytests.js");
+		globalMethods = List.of(method("PersonOwn", "mytests", true, false), method("PersonOther", "utils", true, false));
+
+		Set<String> names = provider.listTypes(fx.context, TypeMode.JSDOC, "Per");
+
+		assertAll(() -> assertTrue(names.contains("scopes.utils.PersonOther"), names.toString()),
+			() -> assertFalse(names.contains("scopes.mytests.PersonOwn"), names.toString()));
+	}
+
+	@Test
+	@DisplayName("SVY-21490: in tests/forms/<form>.js the constructors of that form itself are not listed")
+	void notTheCurrentTestForm()
+	{
+		fx.file("tests/forms/f2.js");
+		forms = List.of(form("f2", method("PersonForm", null, true, false)), form("f3", method("PersonOther", null, true, false)));
+
+		Set<String> names = provider.listTypes(fx.context, TypeMode.JSDOC, "Per");
+
+		assertAll(() -> assertTrue(names.contains("forms.f3.PersonOther"), names.toString()),
+			() -> assertFalse(names.contains("forms.f2.PersonForm"), names.toString()));
+	}
+
+	@Test
 	@DisplayName("prefixes of the record, foundset and query types add those types, continuation and RuntimeForm")
 	void builtinPrefixes()
 	{

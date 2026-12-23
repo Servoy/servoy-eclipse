@@ -49,6 +49,7 @@ import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.WebComponent;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.util.DataSourceUtils;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.Utils;
 
@@ -263,6 +264,11 @@ public class PersistCloner
 				{
 					clone = (AbstractBase)((AbstractBase)persist).cloneObj(destinationEditingSolution, true, nameValidator, true, false //
 						, false /* elements of original form should remain override, not a flattened element */);
+				}
+				if (clone instanceof Form && persist instanceof Form && PersistHelper.isTestForm((Form)persist))
+				{
+					// a duplicate/paste of a test form stays a test form (saved under tests/forms)
+					clone.setRuntimeProperty(Form.TEST_FORM, Boolean.TRUE);
 				}
 				if (clone instanceof ISupportUpdateableName)
 				{

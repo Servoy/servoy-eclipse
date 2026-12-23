@@ -218,14 +218,14 @@ public class MethodDialog extends TreeSelectDialog
 
 			if (SCOPE_METHODS == parentElement)
 			{
-				Solution solution = (Solution)context.getAncestor(IRepository.SOLUTIONS);
+				Solution solution = context instanceof Solution contextSolution ? contextSolution : (Solution)context.getAncestor(IRepository.SOLUTIONS);
 				Collection<Pair<String, IRootObject>> scopes = ModelUtils.getEditingFlattenedSolution(solution).getScopes();
 				Iterator<Pair<String, IRootObject>> it = scopes.iterator();
 				SortedList<ScopeWithContext> scopesList = new SortedList<ScopeWithContext>(ScopeWithContext.SCOPE_COMPARATOR);
 				while (it.hasNext())
 				{
 					Pair<String, IRootObject> sc = it.next();
-					if (sc.getRight().getName().equals(solution.getName()))
+					if (sc.getRight().getName().equals(solution.getName()) && isScopeVisible(context, sc))
 					{
 						scopesList.add(new ScopeWithContext(sc.getLeft(), sc.getRight()));
 					}
@@ -251,6 +251,8 @@ public class MethodDialog extends TreeSelectDialog
 					if (forms.size() >= 2)
 					{
 						forms.remove(0);
+						// test forms are only offered in a test context
+						forms.removeIf(f -> f instanceof Form testForm && !PersistHelper.isVisibleFromContext(context, testForm));
 						nodes = forms;
 					}
 				}
@@ -284,7 +286,7 @@ public class MethodDialog extends TreeSelectDialog
 				while (it.hasNext())
 				{
 					Pair<String, IRootObject> sc = it.next();
-					if (solution.getName().equals(sc.getRight().getName()))
+					if (solution.getName().equals(sc.getRight().getName()) && isScopeVisible(context, sc))
 					{
 						scopesArray.add(new ScopeWithContext(sc.getLeft(), sc.getRight()));
 					}
@@ -321,6 +323,11 @@ public class MethodDialog extends TreeSelectDialog
 				}
 			}
 			return lst.toArray();
+		}
+
+		private static boolean isScopeVisible(IPersist context, Pair<String, IRootObject> scope)
+		{
+			return !(scope.getRight() instanceof Solution scopeSolution) || PersistHelper.isScopeVisibleFromContext(context, scopeSolution, scope.getLeft());
 		}
 
 		private List<ScriptMethod> getFormScriptMethods(Object parentElement)

@@ -43,6 +43,7 @@ import com.servoy.j2db.persistence.ScriptMethod;
 import com.servoy.j2db.persistence.ScriptVariable;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Serialises JSUnit line-coverage data to a JSON file after a test run.
@@ -221,6 +222,8 @@ public class JSUnitCoverageWriter
 			{
 				String scopeName = scopeEntry.getKey();
 				if (EXCLUDED_SOURCES.contains(scopeName)) continue;
+				// coverage is about production files: skip test scopes and test forms (live repository only, no marker means production)
+				if (isForm ? isTestForm(flattenedSolution, scopeName) : isTestScope(flattenedSolution, scopeName)) continue;
 				String formSolution = isForm ? resolveFormSolution(flattenedSolution, scopeName, activeSolutionName) : null;
 
 				// declaring solution -> function name -> line -> hits, and -> function name -> reachable lines
@@ -270,6 +273,26 @@ public class JSUnitCoverageWriter
 				}
 			}
 		}
+	}
+
+	private static boolean isTestForm(FlattenedSolution flattenedSolution, String formName)
+	{
+		return flattenedSolution != null && PersistHelper.isTestPersist(flattenedSolution.getForm(formName));
+	}
+
+	private static boolean isTestScope(FlattenedSolution flattenedSolution, String scopeName)
+	{
+		Collection<Pair<String, IRootObject>> scopes = flattenedSolution != null ? flattenedSolution.getScopes() : null;
+		if (scopes == null) return false;
+		for (Pair<String, IRootObject> scope : scopes)
+		{
+			if (scope != null && scopeName.equals(scope.getLeft()) && scope.getRight() instanceof Solution solution &&
+				PersistHelper.isTestScope(solution, scopeName))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

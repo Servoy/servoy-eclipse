@@ -33,6 +33,7 @@ import com.servoy.eclipse.model.util.WorkspaceFileAccess;
 import com.servoy.eclipse.ui.Activator;
 import com.servoy.eclipse.ui.views.solutionexplorer.actions.NewScopeAction;
 import com.servoy.j2db.persistence.Solution;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * @author jcompagner
@@ -80,8 +81,9 @@ public class RenameScopeNameQuickFix implements IMarkerResolution2
 		Solution solution = project.getSolution();
 
 		WorkspaceFileAccess wsfa = new WorkspaceFileAccess(project.getProject().getWorkspace());
-		String oldScriptPath = SolutionSerializer.getRelativePath(solution, false) + oldname + SolutionSerializer.JS_FILE_EXTENSION;
-		String newScriptPath = SolutionSerializer.getRelativePath(solution, false) + scopeName + SolutionSerializer.JS_FILE_EXTENSION;
+		String oldScriptPath = SolutionSerializer.getScopeScriptPath(solution, oldname);
+		// a renamed test scope stays a test scope
+		String newScriptPath = SolutionSerializer.getScopeScriptPath(solution, scopeName, PersistHelper.isTestScope(solution, oldname));
 		// if the file isn't there, create it here so that the formatter sees the js file.
 		if (!wsfa.exists(newScriptPath))
 		{

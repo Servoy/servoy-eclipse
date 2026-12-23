@@ -18,11 +18,14 @@ package com.servoy.eclipse.debug.script;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
+
+import java.util.List;
 
 import org.eclipse.core.resources.IResource;
 import org.eclipse.dltk.compiler.problem.IValidationStatus;
@@ -58,8 +61,11 @@ import org.mockito.MockedConstruction;
 import com.servoy.eclipse.debug.tests.utils.ScriptContextFixture;
 import com.servoy.eclipse.ui.search.ScriptVariableSearch;
 import com.servoy.j2db.persistence.Form;
+import com.servoy.j2db.persistence.IRootObject;
 import com.servoy.j2db.persistence.ScriptVariable;
+import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.persistence.SolutionMetaData;
+import com.servoy.j2db.util.Pair;
 
 @SuppressWarnings("restriction")
 class ServoyScriptValidatorTest
@@ -355,6 +361,121 @@ class ServoyScriptValidatorTest
 
 			assertAll(() -> assertEquals(UnusedVariableValidation.FALSE, viaAdapter),
 				() -> assertNull(validator.canValidateUnusedVariable(null, mock(IValueReference.class))));
+		}
+	}
+
+	/**
+	 * SVY-21490: a production (non test) script file that references a test scope (scopes.&lt;testscope&gt;) or a test form
+	 * (forms.&lt;testform&gt;) gets a warning; a file in the tests folder may reference anything.
+	 */
+	@Nested
+	class TestContentReferences
+	{
+		private Solution testScopeSolution;
+
+		@BeforeEach
+		void markTestContent()
+		{
+			testScopeSolution = mock(Solution.class);
+			doReturn(new String[] { "mytests" }).when(testScopeSolution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+			doReturn(List.of(new Pair<String, IRootObject>("mytests", testScopeSolution), new Pair<String, IRootObject>("utils", testScopeSolution)))
+				.when(fx.flattenedSolution)
+				.getScopes();
+			Form testForm = mock(Form.class);
+			doReturn(Boolean.TRUE).when(testForm).getRuntimeProperty(Form.TEST_FORM);
+			doReturn(testForm).when(fx.flattenedSolution).getForm("tf");
+			doReturn(mock(Form.class)).when(fx.flattenedSolution).getForm("pf");
+		}
+
+		private IValueReference reference(String name, IValueReference parent)
+		{
+			IValueReference reference = mock(IValueReference.class);
+			doReturn(name).when(reference).getName();
+			doReturn(parent).when(reference).getParent();
+			return reference;
+		}
+
+		/** the validation of <code>parentName.name</code>, where the parent is a top level name of the given kind */
+		private IValidationStatus validate(String parentName, ReferenceKind parentKind, String name)
+		{
+			IValueReference parent = reference(parentName, null);
+			doReturn(parentKind).when(parent).getKind();
+			IMemberValidationEvent event = mock(IMemberValidationEvent.class);
+			doReturn(reference(name, parent)).when(event).getReference();
+			return validator.validateAccessibility(event);
+		}
+
+		private void assertTestReference(String testContent, String referencing, IValidationStatus status)
+		{
+			ValidationStatus validation = assertInstanceOf(ValidationStatus.class, status);
+			assertAll(() -> assertSame(JavaScriptProblems.DEPRECATED_PROPERTY, validation.identifier()),
+				() -> assertEquals("Production content \"" + referencing + "\" references test content \"" + testContent + "\", which is not part of exports.",
+					validation.message()));
+		}
+
+		@Test
+		@DisplayName("scopes.<testscope> in a production scope file is reported, naming the test scope and the referencing scope")
+		void testScopeFromProductionScope()
+		{
+			sourceFile("globals.js");
+			assertTestReference("mytests", "globals", validate("scopes", ReferenceKind.GLOBAL, "mytests"));
+		}
+
+		@Test
+		@DisplayName("forms.<testform> in a production form file is reported, naming the test form and the referencing form")
+		void testFormFromProductionForm()
+		{
+			sourceFile("forms/f1.js");
+			assertTestReference("tf", "f1", validate("forms", ReferenceKind.GLOBAL, "tf"));
+		}
+
+		@Test
+		@DisplayName("a file in the tests folder may reference test scopes and test forms")
+		void testFilesMayReferenceTestContent()
+		{
+			sourceFile("tests/other.js");
+			IValidationStatus fromTestScope = validate("scopes", ReferenceKind.GLOBAL, "mytests");
+			sourceFile("tests/forms/t2.js");
+			IValidationStatus fromTestForm = validate("forms", ReferenceKind.GLOBAL, "tf");
+
+			assertAll(() -> assertNull(fromTestScope), () -> assertNull(fromTestForm));
+		}
+
+		@Test
+		@DisplayName("production scopes and forms are not reported")
+		void productionContentIsNotReported()
+		{
+			sourceFile("globals.js");
+			doReturn(null).when(testScopeSolution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+			IValidationStatus unmarkedScope = validate("scopes", ReferenceKind.GLOBAL, "mytests");
+			doReturn(new String[] { "mytests" }).when(testScopeSolution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+
+			assertAll(() -> assertNull(validate("scopes", ReferenceKind.GLOBAL, "utils")), () -> assertNull(validate("forms", ReferenceKind.GLOBAL, "pf")),
+				() -> assertNull(unmarkedScope, "without the runtime marker a scope is production content"));
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = { "LOCAL", "ARGUMENT" })
+		@DisplayName("a local variable or argument named scopes or forms is not the scopes/forms global")
+		void localVariableNamedScopesOrForms(String kind)
+		{
+			sourceFile("globals.js");
+			ReferenceKind referenceKind = ReferenceKind.valueOf(kind);
+			assertAll(() -> assertNull(validate("scopes", referenceKind, "mytests")), () -> assertNull(validate("forms", referenceKind, "tf")));
+		}
+
+		@Test
+		@DisplayName("a nested property scopes.x (x.scopes.mytests) or a top level name is not a test reference")
+		void nestedOrTopLevelReference()
+		{
+			sourceFile("globals.js");
+			IValueReference nestedParent = reference("scopes", reference("x", null));
+			IMemberValidationEvent nested = mock(IMemberValidationEvent.class);
+			doReturn(reference("mytests", nestedParent)).when(nested).getReference();
+			IMemberValidationEvent topLevel = mock(IMemberValidationEvent.class);
+			doReturn(reference("mytests", null)).when(topLevel).getReference();
+
+			assertAll(() -> assertNull(validator.validateAccessibility(nested)), () -> assertNull(validator.validateAccessibility(topLevel)));
 		}
 	}
 }

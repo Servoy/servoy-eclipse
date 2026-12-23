@@ -48,6 +48,7 @@ import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ValidatorSearchContext;
 import com.servoy.j2db.persistence.WebComponent;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Action that will try to paste the contents of the clipboard in the solution explorer. The location of the objects being pasted and the behavior depends on
@@ -151,18 +152,25 @@ public class PasteAction extends Action implements ISelectionChangedListener
 		return pasteNode;
 	}
 
-	private boolean isValidFormsPaste(SimpleUserNode pasteNode, Object[] allPersistDragData)
+	boolean isValidFormsPaste(SimpleUserNode pasteNode, Object[] allPersistDragData)
 	{
 		boolean itIs = true;
 		// see if it's about forms
-		if (pasteNode.getType() == UserNodeType.FORMS || pasteNode.getType() == UserNodeType.FORM)
+		if (pasteNode.getType() == UserNodeType.FORMS || pasteNode.getType() == UserNodeType.FORM || pasteNode.getType() == UserNodeType.TEST_FORMS)
 		{
+			// test forms are only pasted onto test forms nodes (or a test form), production forms only onto production ones
+			boolean testTarget = pasteNode.getType() == UserNodeType.TEST_FORMS ||
+				(pasteNode.getRealObject() instanceof Form targetForm && PersistHelper.isTestForm(targetForm));
 			for (int i = allPersistDragData.length - 1; (i >= 0 && itIs); i--)
 			{
 				if (allPersistDragData[i] instanceof PersistDragData)
 				{
 					PersistDragData persistDragData = (PersistDragData)allPersistDragData[i];
 					if (persistDragData.type != IRepository.FORMS)
+					{
+						itIs = false;
+					}
+					else if (isTestFormData(persistDragData) != testTarget)
 					{
 						itIs = false;
 					}
@@ -180,6 +188,12 @@ public class PasteAction extends Action implements ISelectionChangedListener
 		return itIs;
 	}
 
+	private boolean isTestFormData(PersistDragData data)
+	{
+		ServoyProject sp = ServoyModelManager.getServoyModelManager().getServoyModel().getServoyProject(data.solutionName);
+		return sp != null && sp.getEditingPersist(data.uuid) instanceof Form sourceForm && PersistHelper.isTestForm(sourceForm);
+	}
+
 	@Override
 	public void run()
 	{
@@ -191,7 +205,7 @@ public class PasteAction extends Action implements ISelectionChangedListener
 				SimpleUserNode pasteNode = getPasteNode(s);
 				if (pasteNode != null)
 				{
-					if (pasteNode.getType() == UserNodeType.FORMS || pasteNode.getType() == UserNodeType.FORM)
+					if (pasteNode.getType() == UserNodeType.FORMS || pasteNode.getType() == UserNodeType.FORM || pasteNode.getType() == UserNodeType.TEST_FORMS)
 					{
 						Clipboard clipboard = new Clipboard(display);
 						pasteForms(pasteNode, clipboard.getContents(FormElementTransfer.getInstance()));

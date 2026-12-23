@@ -32,6 +32,7 @@ import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.SortedList;
 import com.servoy.j2db.util.StringComparator;
 
@@ -186,6 +187,7 @@ public class NamedFoundSetPropertyController extends EditableComboboxPropertyCon
 		while (it.hasNext())
 		{
 			Form f = it.next();
+			if (!PersistHelper.isVisibleFromContext(form, f)) continue;
 			if (f.getNamedFoundSet() != null && f.getNamedFoundSet().startsWith(Form.NAMED_FOUNDSET_SEPARATE_PREFIX))
 			{
 				String name = f.getNamedFoundSet().substring(Form.NAMED_FOUNDSET_SEPARATE_PREFIX_LENGTH);

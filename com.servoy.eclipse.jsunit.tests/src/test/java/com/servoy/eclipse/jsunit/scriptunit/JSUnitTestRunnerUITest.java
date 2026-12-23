@@ -84,6 +84,7 @@ import com.servoy.eclipse.jsunit.launch.ITestLaunchConfigurationProvider;
 import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.nature.ServoyProject;
+import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.model.test.TestTarget;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
@@ -252,6 +253,79 @@ class JSUnitTestRunnerUITest {
 		void systemInitFailedTestIsNotResolved() {
 			assertNull(ui.resolveElement(testCase("testSystemInitFailed", formSuite)));
 			dltk.verify(() -> DLTKUIPlugin.getEditorInputModelElement(any()), never());
+		}
+	}
+
+	/**
+	 * SVY-21490: a failure of a test form or a test scope opens its file in the
+	 * tests folder; production forms and scopes, and unknown ones, keep the old
+	 * path.
+	 */
+	@Nested
+	class TestsFolder {
+		private ITestSuiteElement testScopeSuite;
+		private ITestCaseElement testScopeTest;
+
+		@BeforeEach
+		void setUp() {
+			testScopeSuite = suite("mytests", scopesSuite);
+			testScopeTest = testCase("testC", testScopeSuite);
+			doReturn(new String[] { "mytests" }).when(solution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+		}
+
+		private Form testForm(String name) {
+			Form form = mock(Form.class);
+			doReturn(name).when(form).getName();
+			doReturn(Boolean.TRUE).when(form).getRuntimeProperty(Form.TEST_FORM);
+			doReturn(form).when(flattenedSolution).getForm(name);
+			return form;
+		}
+
+		@Test
+		void testFormSuiteAndTestOpenTheFileInTestsForms() throws Exception {
+			Form form = testForm("f1");
+			try (MockedStatic<SolutionSerializer> serializer = mockStatic(SolutionSerializer.class)) {
+				serializer.when(() -> SolutionSerializer.getScriptPath(form, false))
+						.thenReturn("sol/tests/forms/f1.js");
+				fileAt("sol/tests/forms/f1.js");
+				IMethod method = mock(IMethod.class);
+				when(sourceModule.getMethod("testB")).thenReturn(method);
+
+				assertSame(sourceModule, ui.resolveElement(formSuite).getElement());
+				assertSame(method, ui.resolveElement(formTest).getElement());
+			}
+			verify(workspace.getRoot(), org.mockito.Mockito.times(2)).getFile(new Path("sol/tests/forms/f1.js"));
+			verify(workspace.getRoot(), never()).getFile(new Path("sol/forms/f1.js"));
+		}
+
+		@Test
+		void testScopeSuiteAndTestOpenTheFileInTests() throws Exception {
+			fileAt("sol/tests/mytests.js");
+			IMethod method = mock(IMethod.class);
+			when(sourceModule.getMethod("testC")).thenReturn(method);
+
+			assertSame(sourceModule, ui.resolveElement(testScopeSuite).getElement());
+			assertSame(method, ui.resolveElement(testScopeTest).getElement());
+			verify(workspace.getRoot(), org.mockito.Mockito.times(2)).getFile(new Path("sol/tests/mytests.js"));
+			verify(workspace.getRoot(), never()).getFile(new Path("sol/mytests.js"));
+		}
+
+		@Test
+		void productionAndUnknownFormsAndScopesKeepTheOldPath() throws Exception {
+			Form production = mock(Form.class);
+			doReturn(production).when(flattenedSolution).getForm("f1");
+			fileAt("sol/forms/f1.js");
+			fileAt("sol/globals.js");
+			ITestSuiteElement unknownForm = suite("Form 'gone' tests", solutionSuite);
+			fileAt("sol/forms/gone.js");
+
+			ui.resolveElement(formSuite);
+			ui.resolveElement(globalsSuite);
+			ui.resolveElement(unknownForm);
+
+			verify(workspace.getRoot()).getFile(new Path("sol/forms/f1.js"));
+			verify(workspace.getRoot()).getFile(new Path("sol/globals.js"));
+			verify(workspace.getRoot()).getFile(new Path("sol/forms/gone.js"));
 		}
 	}
 

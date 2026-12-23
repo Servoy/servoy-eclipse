@@ -20,6 +20,7 @@ import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.eclipse.ui.views.solutionexplorer.SolutionExplorerView;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 
 public class MoveScopeAction extends Action implements ISelectionChangedListener
 {
@@ -43,7 +44,8 @@ public class MoveScopeAction extends Action implements ISelectionChangedListener
 	{
 		boolean haveModules = false;
 		IStructuredSelection sel = (IStructuredSelection)event.getSelection();
-		if (sel.size() == 1 && ((SimpleUserNode)sel.getFirstElement()).getType() == UserNodeType.GLOBALS_ITEM)
+		if (sel.size() == 1 && ((SimpleUserNode)sel.getFirstElement()).getType() == UserNodeType.GLOBALS_ITEM &&
+			!isTestScopeNode((SimpleUserNode)sel.getFirstElement())) // move is not offered for test content
 		{
 			SimpleUserNode project = ((SimpleUserNode)sel.getFirstElement()).getAncestorOfType(IProjectNature.class);
 			List<String> modules = NewScopeAction.getModules((ServoyProject)project.getRealObject());
@@ -53,6 +55,12 @@ public class MoveScopeAction extends Action implements ISelectionChangedListener
 		setEnabled(haveModules);
 	}
 
+
+	private static boolean isTestScopeNode(SimpleUserNode node)
+	{
+		return node.getRealObject() instanceof Pair< ? , ? > pair && pair.getLeft() instanceof Solution solution && pair.getRight() instanceof String scopeName &&
+			PersistHelper.isTestScope(solution, scopeName);
+	}
 
 	@Override
 	public void run()

@@ -106,8 +106,7 @@ public class DeleteScopeAction extends Action implements ISelectionChangedListen
 	public static void deleteScript(ServoyProject project, String scopeName)
 	{
 		WorkspaceFileAccess wsfa = new WorkspaceFileAccess(project.getProject().getWorkspace());
-		String scriptPath = SolutionSerializer.getRelativePath(((project.getSolution())), false) + scopeName +
-			SolutionSerializer.JS_FILE_EXTENSION;
+		String scriptPath = SolutionSerializer.getScopeScriptPath(project.getSolution(), scopeName);
 		try
 		{
 			wsfa.delete(scriptPath);

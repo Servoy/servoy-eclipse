@@ -231,6 +231,7 @@ public class ServoyFormBuilder
 							if (element_uuid != null)
 							{
 								IPersist foundPersist = fs.searchPersist(element_uuid);
+								ServoyBuilderUtils.checkTestReference(markerResource, foundPersist, o);
 
 								if (foundPersist instanceof Form)
 								{
@@ -306,6 +307,7 @@ public class ServoyFormBuilder
 								Object propertyValue = formComponentEl.getPropertyValue(pd.getName());
 								Form frm = FormComponentPropertyType.INSTANCE.getForm(propertyValue, fs);
 								if (frm == null) continue;
+								ServoyBuilderUtils.checkTestReference(markerResource, frm, o);
 								BuilderDependencies.getInstance().addDependency(form, frm);
 								if (pd.getConfig() instanceof ComponentTypeConfig)
 								{
@@ -629,6 +631,7 @@ public class ServoyFormBuilder
 						Form superForm = formFlattenedSolution.getForm(form.getExtendsID());
 						if (superForm != null)
 						{
+							ServoyBuilderUtils.checkTestReference(markerResource, superForm, form, ServoyBuilder.TEST_CONTENT_EXTENDED_BY_PRODUCTION);
 							if (form.getDataSource() != null && superForm.getDataSource() != null &&
 								!form.getDataSource().equals(superForm.getDataSource()))
 							{
@@ -800,6 +803,7 @@ public class ServoyFormBuilder
 						{
 							scriptMethod = formFlattenedSolution.getScriptMethod(scope.getLeft(), scope.getRight());
 						}
+						ServoyBuilderUtils.checkTestReference(markerResource, scriptMethod, form);
 						if (scriptMethod == null)
 						{
 							if (table != null)
@@ -1006,6 +1010,7 @@ public class ServoyFormBuilder
 							if (!relation.isGlobal() && relation.getForeignDataSource() != null)
 							{
 								Form form = tabFlattenedSolution.getForm(tab.getContainsFormID());
+								ServoyBuilderUtils.checkTestReference(markerResource, form, tab);
 								if (form != null && !relation.getForeignDataSource().equals(form.getDataSource()))
 								{
 									ServoyMarker mk = MarkerMessages.FormRelatedTabDifferentTable.fill(form.getName(), relation.getName());
@@ -1469,6 +1474,7 @@ public class ServoyFormBuilder
 					if (uuid != null)
 					{
 						ScriptMethod scriptMethod = flattenedSolution.getScriptMethod(uuid.toString());
+						ServoyBuilderUtils.checkTestReference(markerResource, scriptMethod, o);
 						if (scriptMethod == null)
 						{
 							ServoyMarker mk = MarkerMessages.PropertyOnElementInFormTargetNotFound.fill(handler, ((WebComponent)o).getName(),
@@ -1617,6 +1623,7 @@ public class ServoyFormBuilder
 							{
 								scriptMethod = flattenedSolution.getScriptMethod((String)value);
 							}
+							ServoyBuilderUtils.checkTestReference(markerResource, scriptMethod, wc);
 							if (scriptMethod == null)
 							{
 								ServoyMarker mk = MarkerMessages.PropertyOnElementInFormTargetNotFound.fill(pd.getName(), wc.getName(),
@@ -1653,6 +1660,7 @@ public class ServoyFormBuilder
 							Form frm = flattenedSolution.getForm(value.toString());
 							if (frm != null)
 							{
+								ServoyBuilderUtils.checkTestReference(markerResource, frm, wc);
 								BuilderDependencies.getInstance().addDependency(form, frm);
 							}
 							else
@@ -2536,6 +2544,7 @@ public class ServoyFormBuilder
 				markerResource.deleteMarkers(ServoyBuilder.HIDDEN_TABLE_STILL_IN_USE, true, IResource.DEPTH_INFINITE);
 				markerResource.deleteMarkers(ServoyBuilder.INVALID_SORT_OPTION, true, IResource.DEPTH_INFINITE);
 				markerResource.deleteMarkers(ServoyBuilder.FORM_DUPLICATE_PART_MARKER_TYPE, true, IResource.DEPTH_INFINITE);
+				markerResource.deleteMarkers(ServoyBuilder.TEST_CONTENT_REFERENCED_FROM_PRODUCTION_MARKER_TYPE, true, IResource.DEPTH_INFINITE);
 				markerResource.deleteMarkers(ServoyBuilder.UNRESOLVED_RELATION_UUID, true, IResource.DEPTH_INFINITE);
 				markerResource.deleteMarkers(ServoyBuilder.PORTAL_DIFFERENT_RELATION_NAME_MARKER_TYPE, true, IResource.DEPTH_INFINITE);
 				markerResource.deleteMarkers(ServoyBuilder.LABEL_FOR_ELEMENT_NOT_FOUND_MARKER_TYPE, true, IResource.DEPTH_INFINITE);

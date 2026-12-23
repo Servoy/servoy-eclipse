@@ -517,7 +517,7 @@ public class TypeCreator extends TypeCache
 		addType("JSBaseSQLFoundSet", IJSBaseSQLFoundSet.class);
 		addType("JSBaseRecord", IJSBaseRecord.class);
 		addType("JSBaseFoundSet", IJSBaseFoundSet.class);
-//		addAnonymousClassType(EventType.class);
+		//		addAnonymousClassType(EventType.class);
 
 		addScopeType(Record.JS_RECORD, new RecordCreator());
 		addScopeType(FoundSet.JS_FOUNDSET, new FoundSetCreator());
@@ -823,11 +823,11 @@ public class TypeCreator extends TypeCache
 			{
 				return getTypeRef(context, ITypeNames.STRING);
 			}
-// not sure why this is done but this will not work for real java enums coming from Packages.xxxx
-//			if (type.isEnum())
-//			{
-//				return getTypeRef(context, "enum<" + type.getSimpleName() + '>');
-//			}
+			// not sure why this is done but this will not work for real java enums coming from Packages.xxxx
+			//			if (type.isEnum())
+			//			{
+			//				return getTypeRef(context, "enum<" + type.getSimpleName() + '>');
+			//			}
 
 			return getTypeRef(context, "Packages." + type.getName());
 		}
@@ -936,43 +936,43 @@ public class TypeCreator extends TypeCache
 			}
 		}
 		// removed this for now, beans should be done on demand when they are really used on the forms
-//		IBeanClassProvider beanManager = (IBeanClassProvider)application.getBeanManager();
-//		Class< ? >[] allBeanClasses = beanManager.getAllBeanClasses();
-//		for (Class< ? > beanClass : allBeanClasses)
-//		{
-//			if (IServoyBeanFactory.class.isAssignableFrom(beanClass))
-//			{
-//				try
-//				{
-//					IServoyBeanFactory beanFactory = (IServoyBeanFactory)beanClass.newInstance();
-//					Class< ? > realBeanClass = null;
-//					if (IServoyBeanFactory2.class.isAssignableFrom(beanClass))
-//					{
-//						realBeanClass = ((IServoyBeanFactory2)beanFactory).getDocsClass();
-//					}
-//					else
-//					{
-//						ServoyLog.logWarning("Found bean class: " + beanClass + ", that implements IServoyBeanFactory and not IServoyBeanFactory2", null);
-//						Object beanInstance = beanFactory.getBeanInstance(application.getApplicationType(), (IClientPluginAccess)application.getPluginAccess(),
-//							new Object[] { "developer", "developer", null });
-//						realBeanClass = beanInstance.getClass();
-//					}
-//					addType(beanClass.getSimpleName(), realBeanClass);
-//				}
-//				catch (Exception e)
-//				{
-//					ServoyLog.logError("error creating bean for in the js type provider", e);
-//				}
-//				catch (NoClassDefFoundError e)
-//				{
-//					ServoyLog.logError("error creating bean for in the js type provider", e);
-//				}
-//			}
-//			else
-//			{
-//				addType(beanClass.getSimpleName(), beanClass);
-//			}
-//		}
+		//		IBeanClassProvider beanManager = (IBeanClassProvider)application.getBeanManager();
+		//		Class< ? >[] allBeanClasses = beanManager.getAllBeanClasses();
+		//		for (Class< ? > beanClass : allBeanClasses)
+		//		{
+		//			if (IServoyBeanFactory.class.isAssignableFrom(beanClass))
+		//			{
+		//				try
+		//				{
+		//					IServoyBeanFactory beanFactory = (IServoyBeanFactory)beanClass.newInstance();
+		//					Class< ? > realBeanClass = null;
+		//					if (IServoyBeanFactory2.class.isAssignableFrom(beanClass))
+		//					{
+		//						realBeanClass = ((IServoyBeanFactory2)beanFactory).getDocsClass();
+		//					}
+		//					else
+		//					{
+		//						ServoyLog.logWarning("Found bean class: " + beanClass + ", that implements IServoyBeanFactory and not IServoyBeanFactory2", null);
+		//						Object beanInstance = beanFactory.getBeanInstance(application.getApplicationType(), (IClientPluginAccess)application.getPluginAccess(),
+		//							new Object[] { "developer", "developer", null });
+		//						realBeanClass = beanInstance.getClass();
+		//					}
+		//					addType(beanClass.getSimpleName(), realBeanClass);
+		//				}
+		//				catch (Exception e)
+		//				{
+		//					ServoyLog.logError("error creating bean for in the js type provider", e);
+		//				}
+		//				catch (NoClassDefFoundError e)
+		//				{
+		//					ServoyLog.logError("error creating bean for in the js type provider", e);
+		//				}
+		//			}
+		//			else
+		//			{
+		//				addType(beanClass.getSimpleName(), beanClass);
+		//			}
+		//		}
 
 		IServoyModel servoyModel = ServoyModelFinder.getServoyModel();
 		synchronized (this)
@@ -2561,9 +2561,9 @@ public class TypeCreator extends TypeCache
 		relationCache.clear();
 	}
 
-//	final Set<String> staticTypes = Collections.synchronizedSet(new TreeSet<String>());
-//	final Set<String> javaTypes = Collections.synchronizedSet(new TreeSet<String>());
-//	final ConcurrentHashMap<String, Set<String>> dynamicTypes = new ConcurrentHashMap<String, Set<String>>();
+	//	final Set<String> staticTypes = Collections.synchronizedSet(new TreeSet<String>());
+	//	final Set<String> javaTypes = Collections.synchronizedSet(new TreeSet<String>());
+	//	final ConcurrentHashMap<String, Set<String>> dynamicTypes = new ConcurrentHashMap<String, Set<String>>();
 
 	@Override
 	protected Type addType(String bucket, Type type)
@@ -2572,14 +2572,14 @@ public class TypeCreator extends TypeCache
 		{
 			buckets.put(bucket, bucket);
 			type.setMetaType(ServoyDynamicMetaType.META_TYPE);
-//			Set<String> set = dynamicTypes.get(bucket);
-//			if (set == null)
-//			{
-//				set = Collections.synchronizedSet(new TreeSet<String>());
-//				Set<String> realValue = dynamicTypes.putIfAbsent(bucket, set);
-//				if (realValue != null) set = realValue;
-//			}
-//			set.add(type.getName());
+			//			Set<String> set = dynamicTypes.get(bucket);
+			//			if (set == null)
+			//			{
+			//				set = Collections.synchronizedSet(new TreeSet<String>());
+			//				Set<String> realValue = dynamicTypes.putIfAbsent(bucket, set);
+			//				if (realValue != null) set = realValue;
+			//			}
+			//			set.add(type.getName());
 		}
 		else if (type.getMetaType() == null || type.getMetaType() == DefaultMetaType.DEFAULT)
 		{
@@ -2592,12 +2592,12 @@ public class TypeCreator extends TypeCache
 			{
 				type.setMetaType(staticMetaType);
 			}
-//			staticTypes.add(type.getName());
+			//			staticTypes.add(type.getName());
 		}
-//		else
-//		{
-//			javaTypes.add(type.getName());
-//		}
+		//		else
+		//		{
+		//			javaTypes.add(type.getName());
+		//		}
 
 		ClientSupport clientType = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveSolutionClientType();
 		if (clientType == ClientSupport.mc && type.getMetaType() != null && type.getMetaType() == javaMetaType)
@@ -2618,47 +2618,47 @@ public class TypeCreator extends TypeCache
 		return super.addType(bucket, type);
 	}
 
-//	private void log()
-//	{
-//		StringBuilder sb = new StringBuilder();
-//		sb.append("\njava types: ");
-//		sb.append(javaTypes.size());
-//		sb.append("\n\n");
-//		for (String type : javaTypes)
-//		{
-//			sb.append(type);
-//			sb.append("\n");
-//		}
-//		sb.append("\nstatic types: ");
-//		sb.append(staticTypes.size());
-//		sb.append("\n\n");
-//		for (String type : staticTypes)
-//		{
-//			sb.append(type);
-//			sb.append("\n");
-//		}
-//		sb.append("dynamic types: ");
-//		sb.append(dynamicTypes.size());
-//		sb.append("\n");
-//		int size = 0;
-//		for (Entry<String, Set<String>> entry : dynamicTypes.entrySet())
-//		{
-//			sb.append("\nbucket: ");
-//			sb.append(entry.getKey());
-//			sb.append(": ");
-//			sb.append(entry.getValue().size());
-//			sb.append("\n");
-//			size += entry.getValue().size();
-//			for (String type : entry.getValue())
-//			{
-//				sb.append(type);
-//				sb.append("\n");
-//			}
-//		}
-//		sb.append("\nTotal Dynamic Size: ");
-//		sb.append(size);
-//		Debug.error(sb.toString());
-//	}
+	//	private void log()
+	//	{
+	//		StringBuilder sb = new StringBuilder();
+	//		sb.append("\njava types: ");
+	//		sb.append(javaTypes.size());
+	//		sb.append("\n\n");
+	//		for (String type : javaTypes)
+	//		{
+	//			sb.append(type);
+	//			sb.append("\n");
+	//		}
+	//		sb.append("\nstatic types: ");
+	//		sb.append(staticTypes.size());
+	//		sb.append("\n\n");
+	//		for (String type : staticTypes)
+	//		{
+	//			sb.append(type);
+	//			sb.append("\n");
+	//		}
+	//		sb.append("dynamic types: ");
+	//		sb.append(dynamicTypes.size());
+	//		sb.append("\n");
+	//		int size = 0;
+	//		for (Entry<String, Set<String>> entry : dynamicTypes.entrySet())
+	//		{
+	//			sb.append("\nbucket: ");
+	//			sb.append(entry.getKey());
+	//			sb.append(": ");
+	//			sb.append(entry.getValue().size());
+	//			sb.append("\n");
+	//			size += entry.getValue().size();
+	//			for (String type : entry.getValue())
+	//			{
+	//				sb.append(type);
+	//				sb.append("\n");
+	//			}
+	//		}
+	//		sb.append("\nTotal Dynamic Size: ");
+	//		sb.append(size);
+	//		Debug.error(sb.toString());
+	//	}
 
 	public Property createProperty(String context, String name, boolean readonly, String typeName, String description, ImageDescriptor image)
 	{
@@ -3034,12 +3034,13 @@ public class TypeCreator extends TypeCache
 
 				for (Pair<String, IRootObject> scope : fs.getScopes())
 				{
-					IFile resource = ResourcesPlugin.getWorkspace().getRoot().getFile(
-						Path.fromPortableString(scope.getRight().getName() + '/' + scope.getLeft() + ".js"));
+					IFile resource = ResourcesPlugin.getWorkspace().getRoot().getFile(Path.fromPortableString(
+						scope.getRight() instanceof Solution solution ? SolutionSerializer.getScopeScriptPath(solution, scope.getLeft())
+							: scope.getRight().getName() + '/' + scope.getLeft() + ".js"));
 					Property scopeProperty = createProperty(scope.getLeft(), true,
 						getTypeRef(context, "Scope<" + scope.getRight().getRootObject().getName() + '/' + scope.getLeft() + '>'),
 						"Global scope " + scope.getLeft() + " defined in solution " + scope.getRight().getRootObject().getName(), SCOPES, resource);
-//					scopeProperty.setAttribute(LAZY_VALUECOLLECTION, persist); // currently not needed, solution name from config is used
+					//					scopeProperty.setAttribute(LAZY_VALUECOLLECTION, persist); // currently not needed, solution name from config is used
 					members.add(scopeProperty);
 				}
 			}
@@ -3987,7 +3988,7 @@ public class TypeCreator extends TypeCache
 			type.setName(fullTypeName);
 			type.setKind(TypeKind.JAVA);
 			type.setDescription(cstt.getDescription());
-//			type.setAttribute(IMAGE_DESCRIPTOR, imageDescriptor);
+			//			type.setAttribute(IMAGE_DESCRIPTOR, imageDescriptor);
 			type.setSuperType(getType(context, superTypeName));
 			return addType(context, type);
 		}
@@ -5272,7 +5273,7 @@ public class TypeCreator extends TypeCache
 						}
 						else if (formElement.getParent() instanceof Form && !((Form)formElement.getParent()).isResponsiveLayout())
 						{
-//							wcTypeNames.put(elementType.getName() + _ABS_POSTFIX, spec);
+							//							wcTypeNames.put(elementType.getName() + _ABS_POSTFIX, spec);
 							typeName = RUNTIME_WEB_COMPONENT + '<' + spec.getName() + _ABS_POSTFIX + '>';
 						}
 						else
@@ -6004,7 +6005,7 @@ public class TypeCreator extends TypeCache
 		else
 		{
 			sb.append("<br/>From: ");
-//			sb.append(relation.getPrimaryDataSource());
+			//			sb.append(relation.getPrimaryDataSource());
 			sb.append(relation.getPrimaryServerName() + " -> " + relation.getPrimaryTableName());
 			sb.append("<br/>To: ");
 			sb.append(relation.getForeignServerName() + " -> " + relation.getForeignTableName());

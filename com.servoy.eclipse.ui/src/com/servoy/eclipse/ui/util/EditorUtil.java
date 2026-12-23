@@ -157,7 +157,7 @@ public class EditorUtil
 		String scriptPath;
 		if (persist instanceof Solution && scopeName != null)
 		{
-			scriptPath = SolutionSerializer.getRelativePath(persist, false) + scopeName + SolutionSerializer.JS_FILE_EXTENSION;
+			scriptPath = SolutionSerializer.getScopeScriptPath((Solution)persist, scopeName);
 		}
 		else
 		{

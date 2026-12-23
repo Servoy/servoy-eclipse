@@ -206,7 +206,11 @@ public class ValueCollectionProvider implements IMemberEvaluator
 						if (project != null)
 						{
 							String fileName = scopeName + SolutionSerializer.JS_FILE_EXTENSION;
-							IFile file = project.getProject().getFile(fileName);
+							// a test scope lives in the tests folder
+							Solution solution = project.getSolution();
+							IFile file = solution != null
+								? project.getProject().getWorkspace().getRoot().getFile(Path.fromPortableString(SolutionSerializer.getScopeScriptPath(solution, scopeName)))
+								: project.getProject().getFile(fileName);
 							IValueCollection globalsValueCollection = null;
 							if (file.exists()) globalsValueCollection = ValueCollectionProvider.getValueCollection(file);
 
@@ -353,7 +357,7 @@ public class ValueCollectionProvider implements IMemberEvaluator
 				if (fs != null)
 				{
 					IPath path = resource.getProjectRelativePath();
-					if (path.segmentCount() == 1)
+					if (SolutionSerializer.getScopeNameFromFile(resource) != null)
 					{
 						if (path.segment(0).equals(SolutionSerializer.GLOBALS_FILE))
 						{

@@ -111,6 +111,9 @@ public final class DltkTypeInfoFixture
 			else
 			{
 				builtin = new URL(location, BUILTIN_MODEL);
+				// org.eclipse.dltk.javascript.core open as a workspace project: its classes are in bin/, its resources in the project root
+				URL inProjectRoot = new URL(location, "../" + BUILTIN_MODEL);
+				if (!exists(builtin) && exists(inProjectRoot)) builtin = inProjectRoot;
 			}
 			try (InputStream in = builtin.openStream())
 			{
@@ -120,6 +123,18 @@ public final class DltkTypeInfoFixture
 		catch (IOException | RuntimeException e)
 		{
 			throw new IllegalStateException(BUILTIN_MODEL + " of " + DLTK_JS_CORE + " is not next to " + TypeInfoModelLoader.class.getName(), e);
+		}
+	}
+
+	private static boolean exists(URL url)
+	{
+		try (InputStream in = url.openStream())
+		{
+			return true;
+		}
+		catch (IOException e)
+		{
+			return false;
 		}
 	}
 

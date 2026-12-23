@@ -300,6 +300,9 @@ public class MarkerMessages
 		ServoyBuilder.PROJECT_FORM_MARKER_TYPE);
 	public static ServoyMarker FormRowBGCalcTargetNotFound = new ServoyMarker(
 		"rowBGColorCalculation of form \"{0}\" is linked to an entity that does not exist.", ServoyBuilder.PROJECT_FORM_MARKER_TYPE);
+	public static ServoyMarker TestContentReferencedFromProduction = new ServoyMarker(
+		"Production content \"{1}\" references test content \"{0}\", which is not part of exports.",
+		ServoyBuilder.TEST_CONTENT_REFERENCED_FROM_PRODUCTION_MARKER_TYPE);
 	public static ServoyMarker FormDuplicatePart = new ServoyMarker("Form \"{0}\" has multiple parts of type: \"{1}\".",
 		ServoyBuilder.FORM_DUPLICATE_PART_MARKER_TYPE);
 	public static ServoyMarker FormCssPositionNoBodyPart = new ServoyMarker(

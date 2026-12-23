@@ -3364,6 +3364,13 @@ public class SolutionExplorerView extends ViewPart
 		newActionInTreePrimary.registerAction(UserNodeType.SCOPES_ITEM, newScope);
 		newActionInTreePrimary.registerAction(UserNodeType.SCOPES_ITEM_CALCULATION_MODE, newScope);
 		newActionInTreePrimary.registerAction(UserNodeType.GLOBALS_ITEM, newMethod);
+		// test content (the 'tests' folder of a solution)
+		IAction newTestScope = new NewScopeAction(this, true);
+		IAction newTestForm = new OpenNewFormWizardAction(true, true, true);
+		newActionInTreePrimary.registerAction(UserNodeType.TESTS, newTestScope);
+		newActionInTreeSecondary.registerAction(UserNodeType.TESTS, newTestForm);
+		newActionInTreePrimary.registerAction(UserNodeType.TEST_SCOPES, newTestScope);
+		newActionInTreePrimary.registerAction(UserNodeType.TEST_FORMS, newTestForm);
 		newActionInTreePrimary.registerAction(UserNodeType.GLOBAL_VARIABLES, newVariable);
 		newActionInTreePrimary.registerAction(UserNodeType.FORM_VARIABLES, newVariable);
 		newActionInTreePrimary.registerAction(UserNodeType.VALUELISTS, newValueList);
@@ -3463,6 +3470,8 @@ public class SolutionExplorerView extends ViewPart
 		newActionInListPrimary.registerAction(UserNodeType.GLOBALRELATIONS, newRelation);
 		newActionInListPrimary.registerAction(UserNodeType.RELATIONS, newRelation);
 		newActionInListPrimary.registerAction(UserNodeType.FORMS, newForm);
+		newActionInListPrimary.registerAction(UserNodeType.TEST_FORMS, newTestForm);
+		newActionInListPrimary.registerAction(UserNodeType.TEST_SCOPES, newTestScope);
 		newActionInListPrimary.registerAction(UserNodeType.SCOPES_ITEM, newScope);
 		newActionInListPrimary.registerAction(UserNodeType.SCOPES_ITEM_CALCULATION_MODE, newScope);
 		newActionInListPrimary.registerAction(UserNodeType.MODULES, newModule);

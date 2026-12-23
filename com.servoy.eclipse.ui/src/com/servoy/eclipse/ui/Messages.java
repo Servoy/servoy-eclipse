@@ -144,6 +144,8 @@ public class Messages extends NLS
 	public static String TreeStrings_SpecialOperators;
 	public static String TreeStrings_Number;
 	public static String TreeStrings_Forms;
+
+	public static String TreeStrings_Tests;
 	public static String TreeStrings_FormComponents;
 	public static String TreeStrings_FromProject;
 	public static String TreeStrings_Scopes;
@@ -259,6 +261,10 @@ public class Messages extends NLS
 	public static String ErrorWarningPreferencePage_cssPositionMismatch;
 	public static String ErrorWarningPreferencePage_formEditableComboboxCustomValuelist;
 	public static String ErrorWarningPreferencePage_formExtendsCycle;
+
+	public static String ErrorWarningPreferencePage_testContentReferencedFromProduction;
+
+	public static String ErrorWarningPreferencePage_testContentExtendedByProduction;
 	public static String ErrorWarningPreferencePage_formFileNameInconsistent;
 	public static String ErrorWarningPreferencePage_formFormatInvalid;
 	public static String ErrorWarningPreferencePage_formIncompatibleElementType;

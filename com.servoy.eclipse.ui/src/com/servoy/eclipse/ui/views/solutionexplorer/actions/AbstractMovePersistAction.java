@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.SelectionChangedEvent;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.widgets.Shell;
@@ -30,11 +31,13 @@ import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.core.util.OptionDialog;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.ui.Activator;
+import com.servoy.eclipse.ui.node.SimpleUserNode;
 import com.servoy.eclipse.ui.node.UserNodeType;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IValidateName;
 import com.servoy.j2db.persistence.RepositoryException;
 import com.servoy.j2db.persistence.ValidatorSearchContext;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Super class for move persist actions.
@@ -62,6 +65,16 @@ public abstract class AbstractMovePersistAction extends AbstractPersistSelection
 		ServoyProject[] activeModules = ServoyModelManager.getServoyModelManager().getServoyModel().getModulesOfActiveProject();
 		//excluding the active project, so we get the exact number of modules
 		if ((activeModules.length - 1) <= 0) setEnabled(false);
+
+		// move is not offered for test content
+		for (Object selected : ((IStructuredSelection)event.getSelection()).toList())
+		{
+			if (selected instanceof SimpleUserNode node && node.getRealObject() instanceof IPersist persist && PersistHelper.isTestPersist(persist))
+			{
+				setEnabled(false);
+				break;
+			}
+		}
 	}
 
 	@Override

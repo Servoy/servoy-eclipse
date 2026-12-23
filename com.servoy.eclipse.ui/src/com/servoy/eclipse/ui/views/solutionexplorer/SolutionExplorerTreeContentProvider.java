@@ -192,6 +192,7 @@ import com.servoy.j2db.util.DataSourceUtils;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.HtmlUtils;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.ServoyException;
 import com.servoy.j2db.util.SortedList;
 import com.servoy.j2db.util.StringComparator;
@@ -1008,6 +1009,10 @@ public class SolutionExplorerTreeContentProvider
 					{
 						addFormsNodeChildren(un, false);
 					}
+					else if (type == UserNodeType.TEST_FORMS)
+					{
+						addFormsNodeChildren(un, false);
+					}
 					else if (type == UserNodeType.COMPONENT_FORMS || (type == UserNodeType.GRAYED_OUT && un.getRealType() == UserNodeType.COMPONENT_FORMS))
 					{
 						addFormsNodeChildren(un, true);
@@ -1786,11 +1791,24 @@ public class SolutionExplorerTreeContentProvider
 				}
 				else if (un.getType() == UserNodeType.FORMS || (un.getType() == UserNodeType.GRAYED_OUT && un.getRealType() == UserNodeType.FORMS))
 				{
-					if (((Solution)un.getRealObject()).getAllNormalForms(false).hasNext()) return true;
+					Iterator<Form> prodFormIt = ((Solution)un.getRealObject()).getAllNormalForms(false);
+					while (prodFormIt.hasNext())
+					{
+						if (!PersistHelper.isTestForm(prodFormIt.next())) return true;
+					}
 					if (ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() != null &&
 						ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject().hasServoyWorkingSets(
 							new String[] { ((Solution)un.getRealObject()).getName() }))
 						return true;
+					return false;
+				}
+				else if (un.getType() == UserNodeType.TEST_FORMS)
+				{
+					Iterator<Form> testFormIt = ((Solution)un.getRealObject()).getAllNormalForms(false);
+					while (testFormIt.hasNext())
+					{
+						if (PersistHelper.isTestForm(testFormIt.next())) return true;
+					}
 					return false;
 				}
 				else if (un.getType() == UserNodeType.COMPONENT_FORMS ||
@@ -2718,6 +2736,20 @@ public class SolutionExplorerTreeContentProvider
 				uiActivator.loadImageFromBundle("forms.png"));
 			forms.parent = projectNode;
 
+			// the "Tests" node is always shown (it is the place of the create test scope/form actions)
+			PlatformSimpleUserNode testsNode = new PlatformSimpleUserNode(Messages.TreeStrings_Tests, UserNodeType.TESTS, "",
+				"Test scopes and test forms of this solution (the 'tests' folder). They are never exported.", solution,
+				uiActivator.loadImageFromBundle("jsunit.png"));
+			testsNode.parent = projectNode;
+			PlatformSimpleUserNode testScopesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Scopes, UserNodeType.TEST_SCOPES, "", toolTip, solution,
+				uiActivator.loadImageFromBundle("scopes.png"));
+			testScopesNode.parent = testsNode;
+			addScopesNodeChildren(testScopesNode);
+			PlatformSimpleUserNode testFormsNode = new PlatformSimpleUserNode(Messages.TreeStrings_Forms, UserNodeType.TEST_FORMS, "", formToolTip, solution,
+				uiActivator.loadImageFromBundle("forms.png"));
+			testFormsNode.parent = testsNode;
+			testsNode.children = new PlatformSimpleUserNode[] { testScopesNode, testFormsNode };
+
 			if (!(servoyProject instanceof ServoyDeveloperProject))
 			{
 				String formComponentToolTip = "This node contains all the form components created in the active solution, which appear as a list when expanding the Form Components node.";
@@ -2810,13 +2842,13 @@ public class SolutionExplorerTreeContentProvider
 
 					dataProvidersNode.parent = projectNode;
 					allRelations.parent = projectNode;
-					projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, dataProvidersNode, forms, formReferences, allRelations, valuelists, menus, media, solutionDataSources, solutionWebPackages };
+					projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, dataProvidersNode, forms, formReferences, allRelations, valuelists, menus, media, solutionDataSources, solutionWebPackages, testsNode };
 					forms.hide();
 					formReferences.hide();
 				}
 				else
 				{
-					projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, forms, formReferences, allRelations, valuelists, menus, media, solutionDataSources, solutionWebPackages };
+					projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, forms, formReferences, allRelations, valuelists, menus, media, solutionDataSources, solutionWebPackages, testsNode };
 					// solution's allRelations not allowed in login solutions
 					if (activeSolutionNode != null &&
 						((ServoyProject)activeSolutionNode.getRealObject()).getSolution().getSolutionType() == SolutionMetaData.LOGIN_SOLUTION &&
@@ -2828,7 +2860,7 @@ public class SolutionExplorerTreeContentProvider
 			}
 			else
 			{
-				projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, forms };
+				projectNode.children = new PlatformSimpleUserNode[] { scopesFolder, forms, testsNode };
 			}
 		}
 	}
@@ -2862,8 +2894,10 @@ public class SolutionExplorerTreeContentProvider
 		List<PlatformSimpleUserNode> nodes = new ArrayList<PlatformSimpleUserNode>(scopeNames == null ? 1 : (scopeNames.length + 1));
 		if (scopeNames != null) // when refreshScopes has not been called yet
 		{
+			boolean testScopes = parent.getType() == UserNodeType.TEST_SCOPES;
 			for (String scopeName : scopeNames)
 			{
+				if (PersistHelper.isTestScope(solution, scopeName) != testScopes) continue;
 				Pair<Solution, String> solutionAndScope = new Pair<Solution, String>(solution, scopeName);
 				PlatformSimpleUserNode globalsFolder = new PlatformSimpleUserNode(scopeName, UserNodeType.GLOBALS_ITEM, solutionAndScope,
 					uiActivator.loadImageFromBundle("globals.png"));
@@ -2909,7 +2943,7 @@ public class SolutionExplorerTreeContentProvider
 				{
 					boolean isFormComponentWSParent = workingSetNode.parent.getType() == UserNodeType.COMPONENT_FORMS;
 					Form form = workingSetNode.getSolution().getForm(formName);
-					if (form != null && (form.isFormComponent().booleanValue() == isFormComponentWSParent))
+					if (form != null && !PersistHelper.isTestForm(form) && (form.isFormComponent().booleanValue() == isFormComponentWSParent))
 					{
 						addFormNode(form, nodes, workingSetNode);
 					}
@@ -2935,7 +2969,8 @@ public class SolutionExplorerTreeContentProvider
 	{
 		Solution solution = (Solution)formsNode.getRealObject();
 		List<PlatformSimpleUserNode> nodes = new ArrayList<PlatformSimpleUserNode>();
-		if (ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() != null)
+		boolean testForms = formsNode.getType() == UserNodeType.TEST_FORMS;
+		if (!testForms && ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() != null)
 		{
 			List<String> workingSets = ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject().getServoyWorkingSets(
 				new String[] { solution.getName() });
@@ -2962,7 +2997,8 @@ public class SolutionExplorerTreeContentProvider
 		while (it.hasNext())
 		{
 			Form f = it.next();
-			if (ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() == null ||
+			if (PersistHelper.isTestForm(f) != testForms) continue;
+			if (testForms || ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject() == null ||
 				!ServoyModelManager.getServoyModelManager().getServoyModel().getActiveResourcesProject().isContainedInWorkingSets(f.getName(),
 					new String[] { solution.getName() }))
 			{
@@ -3578,6 +3614,7 @@ public class SolutionExplorerTreeContentProvider
 							boolean formAsComponent = ((Form)persist).isFormComponent().booleanValue();
 
 							if (formAsComponent) node = findChildNode(node, Messages.TreeStrings_FormComponents);
+							else if (PersistHelper.isTestForm((Form)persist)) node = findTestFormsNode(node);
 							else node = findChildNode(node, Messages.TreeStrings_Forms);
 
 							if (node != null)
@@ -3644,6 +3681,12 @@ public class SolutionExplorerTreeContentProvider
 						else if (persist instanceof Solution)
 						{
 							PlatformSimpleUserNode solutionChildNode = findChildNode(node, Messages.TreeStrings_Forms);
+							if (solutionChildNode != null)
+							{
+								addFormsNodeChildren(solutionChildNode, false);
+								view.refreshTreeNodeFromModel(solutionChildNode);
+							}
+							solutionChildNode = findTestFormsNode(node);
 							if (solutionChildNode != null)
 							{
 								addFormsNodeChildren(solutionChildNode, false);
@@ -3716,7 +3759,7 @@ public class SolutionExplorerTreeContentProvider
 			if (node != null)
 			{
 				// find the elements node and refresh it
-				node = findChildNode(node, Messages.TreeStrings_Forms);
+				node = PersistHelper.isTestForm(form) ? findTestFormsNode(node) : findChildNode(node, Messages.TreeStrings_Forms);
 				if (node != null)
 				{
 					node = findChildNode(node, form.getName());
@@ -3745,6 +3788,12 @@ public class SolutionExplorerTreeContentProvider
 				}
 			}
 		}
+	}
+
+	private PlatformSimpleUserNode findTestFormsNode(PlatformSimpleUserNode solutionNode)
+	{
+		PlatformSimpleUserNode testsNode = findChildNode(solutionNode, Messages.TreeStrings_Tests);
+		return testsNode == null ? null : findChildNode(testsNode, Messages.TreeStrings_Forms);
 	}
 
 	public <T extends SimpleUserNode> T findChildNode(SimpleUserNode node, String name)
@@ -4092,7 +4141,11 @@ public class SolutionExplorerTreeContentProvider
 			un = getSolutionNode(currentActiveEditorPersist.getRootObject().getName());
 			if (un != null)
 			{
-				if (!((Form)currentActiveEditorPersist).isFormComponent().booleanValue())
+				if (PersistHelper.isTestForm((Form)currentActiveEditorPersist))
+				{
+					un = findTestFormsNode((PlatformSimpleUserNode)un);
+				}
+				else if (!((Form)currentActiveEditorPersist).isFormComponent().booleanValue())
 				{
 					un = findChildNode(un, Messages.TreeStrings_Forms);
 				}

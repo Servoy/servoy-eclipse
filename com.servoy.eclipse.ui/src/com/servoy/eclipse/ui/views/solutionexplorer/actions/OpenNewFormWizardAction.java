@@ -38,6 +38,7 @@ public class OpenNewFormWizardAction extends OpenWizardAction implements ISelect
 {
 	private Form newForm;
 	private boolean openDesigner = true;
+	private final boolean testForm;
 
 	public OpenNewFormWizardAction()
 	{
@@ -46,8 +47,18 @@ public class OpenNewFormWizardAction extends OpenWizardAction implements ISelect
 
 	public OpenNewFormWizardAction(boolean openDesigner, boolean saveDirtyEditors)
 	{
-		super(NewFormWizard.class, Activator.loadImageDescriptorFromBundle("new_form_wizard.png"), "Create new form", saveDirtyEditors);
+		this(openDesigner, saveDirtyEditors, false);
+	}
+
+	/**
+	 * @param testForm if true, the action creates a test form (saved under the 'tests/forms' folder of the solution) and is enabled on the TESTS and TEST_FORMS nodes.
+	 */
+	public OpenNewFormWizardAction(boolean openDesigner, boolean saveDirtyEditors, boolean testForm)
+	{
+		super(NewFormWizard.class, Activator.loadImageDescriptorFromBundle("new_form_wizard.png"), testForm ? "Create test form" : "Create new form",
+			saveDirtyEditors);
 		this.openDesigner = openDesigner;
+		this.testForm = testForm;
 	}
 
 	public void selectionChanged(SelectionChangedEvent event)
@@ -58,7 +69,8 @@ public class OpenNewFormWizardAction extends OpenWizardAction implements ISelect
 		{
 			SimpleUserNode node = (SimpleUserNode)sel.getFirstElement();
 			UserNodeType type = node.getType();
-			state = (type == UserNodeType.FORMS || type == UserNodeType.TABLE || type == UserNodeType.INMEMORY_DATASOURCE || type == UserNodeType.VIEW ||
+			if (testForm) state = type == UserNodeType.TESTS || type == UserNodeType.TEST_FORMS;
+			else state = (type == UserNodeType.FORMS || type == UserNodeType.TABLE || type == UserNodeType.INMEMORY_DATASOURCE || type == UserNodeType.VIEW ||
 				type == UserNodeType.SOLUTION || type == UserNodeType.WORKING_SET);
 			// a new form can only be created on a partition that is not hidden in developer
 			if (type == UserNodeType.PARTITION) state = (node.getAppearenceFlags() & SimpleUserNode.TEXT_GRAYED_OUT) == 0;

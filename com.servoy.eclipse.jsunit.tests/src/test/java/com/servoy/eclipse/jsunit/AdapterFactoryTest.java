@@ -93,6 +93,38 @@ class AdapterFactoryTest {
 	}
 
 	@Test
+	void testsNodesOfTheActiveSolutionTestThatSolution() {
+		doReturn(Boolean.TRUE).when(active.developerModel).isSolutionActive("sol");
+
+		for (UserNodeType type : new UserNodeType[] { UserNodeType.TESTS, UserNodeType.TEST_SCOPES,
+				UserNodeType.TEST_FORMS }) {
+			TestTarget target = targetOf(node(type, "Tests", active.solution));
+			assertSame(active.solution, target.getModuleToTest(), type.name());
+			assertNull(target.getFormToTest(), type.name());
+			assertNull(target.getGlobalScopeToTest(), type.name());
+		}
+	}
+
+	@Test
+	void testsNodesOfAModuleTestThatModuleWhenItIsActive() {
+		doReturn(Boolean.TRUE).when(active.developerModel).isSolutionActive("mod");
+
+		assertSame(active.module, targetOf(node(UserNodeType.TESTS, "Tests", active.module)).getModuleToTest());
+	}
+
+	@Test
+	void testsNodesOfASolutionThatIsNotActiveAreNotAdapted() {
+		doReturn(Boolean.FALSE).when(active.developerModel).isSolutionActive("sol");
+
+		for (UserNodeType type : new UserNodeType[] { UserNodeType.TESTS, UserNodeType.TEST_SCOPES,
+				UserNodeType.TEST_FORMS }) {
+			assertNull(factory.getAdapter(node(type, "Tests", active.solution), SolutionUnitTestTarget.class),
+					type.name());
+		}
+		assertNull(factory.getAdapter(node(UserNodeType.TESTS, "Tests", null), SolutionUnitTestTarget.class));
+	}
+
+	@Test
 	void formNodeTestsTheForm() {
 		Form form = mock(Form.class);
 		assertSame(form, targetOf(node(UserNodeType.FORM, "f1", form)).getFormToTest());

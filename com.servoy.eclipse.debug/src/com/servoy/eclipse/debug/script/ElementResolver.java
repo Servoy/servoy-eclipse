@@ -100,7 +100,7 @@ public class ElementResolver implements IElementResolver
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_I18N, new SimpleNameTypeNameCreator("JSI18N"));
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_HISTORY, new SimpleNameTypeNameCreator("HistoryProvider"));
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_MENUS, new SimpleNameTypeNameCreator("MenuManager"));
-//		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_EVENTTYPES, new SimpleNameTypeNameCreator("EventType"));
+		//		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_EVENTTYPES, new SimpleNameTypeNameCreator("EventType"));
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_UTILS, new SimpleNameTypeNameCreator("JSUtils"));
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_CLIENTUTILS, new SimpleNameTypeNameCreator("JSClientUtils"));
 		typeNameCreators.put(IExecutingEnviroment.TOPLEVEL_JSUNIT, new SimpleNameTypeNameCreator("JSUnit"));
@@ -170,9 +170,9 @@ public class ElementResolver implements IElementResolver
 			}
 
 			IPath path = resource.getProjectRelativePath();
-			if (path.segmentCount() == 1)
+			if (SolutionSerializer.getScopeNameFromFile(resource) != null)
 			{
-				// globals.js (or other scope)
+				// globals.js (or other scope, also in the tests folder)
 				// global, remove the form only things.
 				typeNames.removeAll(formOnlyNames);
 				// only add the globals. prefix when it is a scope but no the globals itself.
@@ -191,9 +191,9 @@ public class ElementResolver implements IElementResolver
 				}
 			}
 
-			else if (path.segmentCount() == 2 && path.segment(0).equals(SolutionSerializer.FORMS_DIR))
+			else if (SolutionSerializer.getFormNameFromFile(resource) != null)
 			{
-				// forms/formname.js
+				// forms/formname.js (or tests/forms/formname.js)
 				Form form = getForm(context);
 				if (form != null)
 				{
@@ -455,16 +455,16 @@ public class ElementResolver implements IElementResolver
 		if (ctxResource != null && ctxResource.exists() && fs != null && fs.getSolution() != null)
 		{
 			IPath path = ctxResource.getProjectRelativePath();
-			if (path.segmentCount() == 1)
+			String ctxScopeName = SolutionSerializer.getScopeNameFromFile(ctxResource);
+			if (ctxScopeName != null)
 			{
-				// globals.js (or other scope)
-				Type type = context.getType("Scope<" + fs.getSolution().getName() + "/" +
-					path.segment(0).substring(0, path.segment(0).length() - SolutionSerializer.JS_FILE_EXTENSION.length()) + '>');
+				// globals.js (or other scope, also in the tests folder)
+				Type type = context.getType("Scope<" + fs.getSolution().getName() + "/" + ctxScopeName + '>');
 				members.addAll(TypeCreator.getMembers(name, type));
 			}
-			else if (path.segmentCount() == 2 && path.segment(0).equals(SolutionSerializer.FORMS_DIR))
+			else if (SolutionSerializer.getFormNameFromFile(ctxResource) != null)
 			{
-				// forms/formname.js
+				// forms/formname.js (or tests/forms/formname.js)
 				Form form = getForm(context);
 				if (form != null)
 				{
@@ -593,7 +593,7 @@ public class ElementResolver implements IElementResolver
 					}
 					catch (RepositoryException e)
 					{
-//						ServoyLog.logInfo("Type creator - cannot read relation; problem markers probably already exist for this it: " + e.getMessage());
+						//						ServoyLog.logInfo("Type creator - cannot read relation; problem markers probably already exist for this it: " + e.getMessage());
 						description = "Relation with errors (check for problem markers):" + e.getMessage();
 					}
 				}

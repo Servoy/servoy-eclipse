@@ -333,6 +333,8 @@ public class SolutionDeserializer
 				changedFilesCopy.addAll(changedFiles);
 			}
 			Map<IPersist, JSONObject> persist_json_map = new HashMap<IPersist, JSONObject>();
+			// the test scopes must be known while reading, the paths of the scope's methods depend on it (refreshed later by the model, same values, clashes with a root <name>.js excluded in both)
+			markTestScopes(solutionDir, solution);
 			readObjectFilesFromSolutionDir(solutionDir, solutionDir, solution, persist_json_map, changedFilesCopy, strayCats, readAll, useFilesForDirtyMark,
 				shouldReset, testExisting, doCleanup, scriptMethodSameName);
 			readMediasFromSolutionDir(solutionDir, solution, persist_json_map, changedFilesCopy, strayCats, readAll, useFilesForDirtyMark, shouldReset,
@@ -435,7 +437,7 @@ public class SolutionDeserializer
 							else if (file.endsWith(SolutionSerializer.JS_FILE_EXTENSION))
 							{
 								List<JSONObject> scriptObjects = parseJSFile(f, changed, doCleanup);
-								if (dir.equals(solutionDir))
+								if (dir.equals(solutionDir) || (dir.getName().equals(SolutionSerializer.TESTS_DIR) && solutionDir.equals(dir.getParentFile())))
 								{
 									// the scope name for global methods/variables is based on the filename
 									String scopeName = file.substring(0, file.length() - SolutionSerializer.JS_FILE_EXTENSION.length());
@@ -651,6 +653,38 @@ public class SolutionDeserializer
 		}
 	}
 
+	private static void markTestScopes(File solutionDir, Solution solution)
+	{
+		File testsDir = new File(solutionDir, SolutionSerializer.TESTS_DIR);
+		String[] testFiles = testsDir.isDirectory() ? testsDir.list() : null;
+		if (testFiles == null && solution.getRuntimeProperty(Solution.TEST_SCOPE_NAMES) == null) return;
+		List<String> names = new ArrayList<>();
+		if (testFiles != null)
+		{
+			for (String testFile : testFiles)
+			{
+				if (testFile.endsWith(SolutionSerializer.JS_FILE_EXTENSION) && new File(testsDir, testFile).isFile())
+				{
+					names.add(testFile.substring(0, testFile.length() - SolutionSerializer.JS_FILE_EXTENSION.length()));
+				}
+			}
+		}
+		// same exclusion as ServoyProject.getTestScopeNames(): a name that also exists as a root <name>.js is not a test scope
+		SolutionSerializer.removeClashingTestScopes(names, fileName -> new File(solutionDir, fileName).exists());
+		solution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, names.toArray(new String[0]));
+	}
+
+	/**
+	 * @return true if the file is directly inside the tests/forms folder of a solution.
+	 */
+	private static boolean isInTestsFormsDir(File file)
+	{
+		File formsDir = file.getParentFile();
+		if (formsDir == null || !SolutionSerializer.FORMS_DIR.equals(formsDir.getName())) return false;
+		File testsDir = formsDir.getParentFile();
+		return testsDir != null && SolutionSerializer.TESTS_DIR.equals(testsDir.getName());
+	}
+
 	public static Pair<File, ISupportChilds> getJSONFileFromJS(File jsFile, String jsFileName, ISupportChilds parent) throws RepositoryException
 	{
 		File jsonFile = null;
@@ -705,7 +739,12 @@ public class SolutionDeserializer
 				// main solution directory
 				return SolutionSerializer.FORMS_DIR.equals(subdir.getName()) || SolutionSerializer.RELATIONS_DIR.equals(subdir.getName()) ||
 					SolutionSerializer.VALUELISTS_DIR.equals(subdir.getName()) || SolutionSerializer.DATASOURCES_DIR_NAME.equals(subdir.getName()) ||
-					SolutionSerializer.MENUS_DIR.equals(subdir.getName());
+					SolutionSerializer.MENUS_DIR.equals(subdir.getName()) || SolutionSerializer.TESTS_DIR.equals(subdir.getName());
+			}
+			if (solutionDir.equals(parentDir.getParentFile()) && SolutionSerializer.TESTS_DIR.equals(parentDir.getName()))
+			{
+				// only the forms folder is read inside the tests folder (tests/forms)
+				return SolutionSerializer.FORMS_DIR.equals(subdir.getName());
 			}
 			if (parentDir.getParentFile().equals(solutionDir) && SolutionSerializer.DATASOURCES_DIR_NAME.equals(parentDir.getName()))
 			{
@@ -1948,6 +1987,11 @@ public class SolutionDeserializer
 					}
 				}
 			}
+		}
+
+		if (retval instanceof Form testForm && file != null && isInTestsFormsDir(file))
+		{
+			testForm.setRuntimeProperty(Form.TEST_FORM, Boolean.TRUE);
 		}
 
 		solutionUUIDs.add(retval.getUUID());

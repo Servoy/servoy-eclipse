@@ -611,4 +611,76 @@ class ValueCollectionProviderTest
 			() -> assertSame(target, ValueCollectionProvider.getTableNodeModulesValueCollection(fx.flattenedSolution, "db", "orders", true, target)));
 		factory.verify(() -> ValueCollectionFactory.createValueCollection(any(IFile.class), anyBoolean(), anyBoolean(), any(IPreStart.class)), times(0));
 	}
+
+	/**
+	 * SVY-21490: a test scope lives in tests/&lt;scope&gt;.js; a test form file tests/forms/&lt;form&gt;.js gets the context of a form file.
+	 */
+	@Nested
+	class TestsFolder
+	{
+		/** the project of solution "sol", which resolves its scope files through the workspace root, with "mytests" as its test scope */
+		private void solutionProjectWithTestScope()
+		{
+			ServoyProject project = module("sol", fx.solution);
+			doReturn(fx.solution).when(project).getSolution();
+			IWorkspaceRoot root = mock(IWorkspaceRoot.class);
+			doAnswer(invocation -> workspaceFile(((IPath)invocation.getArgument(0)).toPortableString())).when(root).getFile(any(IPath.class));
+			IWorkspace workspace = mock(IWorkspace.class);
+			doReturn(root).when(workspace).getRoot();
+			org.eclipse.core.resources.IProject eclipseProject = project.getProject();
+			doReturn(workspace).when(eclipseProject).getWorkspace();
+			doReturn(new String[] { "mytests" }).when(fx.solution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+		}
+
+		@Test
+		@DisplayName("Scope<sol/scope> of a scope listed in TEST_SCOPE_NAMES is the file tests/<scope>.js")
+		void testScopeResolvesToTestsFile()
+		{
+			solutionProjectWithTestScope();
+			script("sol/tests/mytests.js", "testOne");
+			script("sol/mytests.js", "notThisOne");
+
+			IValueCollection result = provider.valueOf(fx.context, member("Scope<sol/mytests>"));
+
+			assertAll(() -> assertTrue(result.hasChild("testOne")), () -> assertFalse(result.hasChild("notThisOne")));
+		}
+
+		@Test
+		@DisplayName("a production scope (not in TEST_SCOPE_NAMES) is the root file <scope>.js, also when tests/<scope>.js exists")
+		void productionScopeResolvesToRootFile()
+		{
+			solutionProjectWithTestScope();
+			script("sol/utils.js", "production");
+			script("sol/tests/utils.js", "test");
+
+			IValueCollection result = provider.valueOf(fx.context, member("Scope<sol/utils>"));
+
+			assertAll(() -> assertTrue(result.hasChild("production")), () -> assertFalse(result.hasChild("test")));
+		}
+
+		@Test
+		@DisplayName("a test scope whose tests/<scope>.js does not exist gives nothing")
+		void missingTestScopeFile()
+		{
+			solutionProjectWithTestScope();
+
+			assertNull(provider.valueOf(fx.context, member("Scope<sol/mytests>")));
+		}
+
+		@Test
+		@DisplayName("tests/forms/<form>.js has the runtime form of that form as this, like forms/<form>.js")
+		void testFormFile()
+		{
+			fx.file("tests/forms/f1.js");
+			Form form = mock(Form.class);
+			doReturn(form).when(fx.flattenedSolution).getForm("f1");
+			IRTypeDeclaration declaration = mock(IRTypeDeclaration.class);
+			doReturn("RuntimeForm<f1>").when(declaration).getName();
+			doReturn(declaration).when(fx.context).convert(any(Type.class));
+
+			IValueCollection result = provider.getTopValueCollection(fx.context);
+
+			assertEquals("RuntimeForm<f1>", result.getThis().getDeclaredType().getName());
+		}
+	}
 }

@@ -63,12 +63,14 @@ import com.servoy.eclipse.core.ServoyModel;
 import com.servoy.eclipse.core.ServoyModelManager;
 import com.servoy.eclipse.jsunit.actions.OpenEditorAtLineAction;
 import com.servoy.eclipse.jsunit.launch.ITestLaunchConfigurationProvider;
+import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.model.test.TestTarget;
 import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.Solution;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 
 /**
  * Handles callbacks from scriptUnit view  (ex dobleclick on stac trace to go to that file in createOpenEditorAction(line) )
@@ -243,13 +245,19 @@ public class JSUnitTestRunnerUI extends AbstractTestRunnerUI implements ITestEle
 		{
 			solution = JSUnitUIUtils.getSolutionOfForm(element);
 			String formName = element.getSuiteTypeName().replaceAll(FORM_TEST_ELEMENT_PATTERN, "$1");
-			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(solution + "/forms/" + formName + ".js"));
+			FlattenedSolution flattened = ServoyModelManager.getServoyModelManager().getServoyModel().getFlattenedSolution();
+			Form form = flattened != null ? flattened.getForm(formName) : null;
+			String scriptPath = form != null && PersistHelper.isTestForm(form) ? SolutionSerializer.getScriptPath(form, false)
+				: solution + "/forms/" + formName + ".js";
+			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(scriptPath));
 		}
 		//only if it is a scope suite
 		else if (JSUnitUIUtils.isScopeSuite(element))
 		{
 			solution = JSUnitUIUtils.getSolutionOfScope(element);
-			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(solution + "/" + suiteName + ".js"));
+			Solution sol = TestTarget.findSolution(solution);
+			String scriptPath = sol != null ? SolutionSerializer.getScopeScriptPath(sol, suiteName) : solution + "/" + suiteName + ".js";
+			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(scriptPath));
 		}
 		if (scriptFile != null)
 		{
@@ -274,13 +282,19 @@ public class JSUnitTestRunnerUI extends AbstractTestRunnerUI implements ITestEle
 			//->parent->parent->getSuiteTypeName()
 			solution = JSUnitUIUtils.getSolutionOfFormTest(element);
 			formOrScope = formOrScope.replaceAll(FORM_TEST_ELEMENT_PATTERN, "$1");
-			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(solution + "/forms/" + formOrScope + ".js"));
+			FlattenedSolution flattened = ServoyModelManager.getServoyModelManager().getServoyModel().getFlattenedSolution();
+			Form form = flattened != null ? flattened.getForm(formOrScope) : null;
+			String scriptPath = form != null && PersistHelper.isTestForm(form) ? SolutionSerializer.getScriptPath(form, false)
+				: solution + "/forms/" + formOrScope + ".js";
+			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(scriptPath));
 		}
 		else
 		{ // scope test
 			//->parent->parent->parent->getSuiteTypeName()
 			solution = JSUnitUIUtils.getSolutionOfScopeTest(element);
-			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(solution + "/" + formOrScope + ".js"));
+			Solution sol = TestTarget.findSolution(solution);
+			String scriptPath = sol != null ? SolutionSerializer.getScopeScriptPath(sol, formOrScope) : solution + "/" + formOrScope + ".js";
+			scriptFile = ServoyModel.getWorkspace().getRoot().getFile(new Path(scriptPath));
 		}
 
 		IMethod methodModel = DLTKUIPlugin.getEditorInputModelElement(new org.eclipse.ui.part.FileEditorInput(scriptFile)).getMethod(testMethod);

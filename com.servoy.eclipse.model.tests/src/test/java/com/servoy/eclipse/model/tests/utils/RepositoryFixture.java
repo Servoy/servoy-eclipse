@@ -100,6 +100,12 @@ public final class RepositoryFixture implements AutoCloseable
 		return workspace;
 	}
 
+	/** The instance preferences of this fixture, to set builder severities (ServoyBuilder.getSeverity). */
+	public SeverityPreferences preferences()
+	{
+		return preferences;
+	}
+
 	/** A new, empty solution with a change handler (needed by the create-new methods). */
 	public Solution newSolution(String name) throws RepositoryException
 	{

@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.eclipse.core.resources.IResource;
-import org.eclipse.core.runtime.IPath;
 import org.eclipse.dltk.javascript.typeinfo.ITypeInfoContext;
 import org.eclipse.dltk.javascript.typeinfo.ITypeProvider;
 import org.eclipse.dltk.javascript.typeinfo.TypeMode;
@@ -35,6 +34,7 @@ import org.sablo.specification.WebObjectSpecification;
 import org.sablo.specification.WebServiceSpecProvider;
 import org.sablo.specification.property.ICustomType;
 
+import com.servoy.eclipse.model.repository.SolutionSerializer;
 import com.servoy.eclipse.ui.util.ElementUtil;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.dataprocessing.FoundSet;
@@ -168,11 +168,7 @@ public class TypeProvider implements ITypeProvider
 						IResource resource = context.getModelElement().getResource();
 						if (resource != null)
 						{
-							IPath path = resource.getProjectRelativePath();
-							if (path.segmentCount() == 1 && path.lastSegment().endsWith(".js"))
-							{
-								currentScope = path.lastSegment().substring(0, path.lastSegment().length() - 3);
-							}
+							currentScope = SolutionSerializer.getScopeNameFromFile(resource);
 						}
 					}
 					Iterator<ScriptMethod> scriptMethods = flattenedSolution.getScriptMethods(false);
@@ -297,7 +293,7 @@ public class TypeProvider implements ITypeProvider
 		{
 			names.add(Record.JS_RECORD);
 			names.add(FoundSet.JS_FOUNDSET);
-//			names.add("Form");
+			//			names.add("Form");
 			names.add("RuntimeForm");
 			names.add("Continuation");
 			if (mode == TypeMode.JSDOC)

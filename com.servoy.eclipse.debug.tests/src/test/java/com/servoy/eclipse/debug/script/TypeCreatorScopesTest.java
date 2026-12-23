@@ -37,6 +37,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IWorkspaceRoot;
+import org.eclipse.core.runtime.Path;
 import org.eclipse.dltk.javascript.typeinfo.model.Member;
 import org.eclipse.dltk.javascript.typeinfo.model.Type;
 import org.junit.jupiter.api.AfterEach;
@@ -495,5 +498,33 @@ class TypeCreatorScopesTest
 		doReturn(new com.servoy.eclipse.model.nature.ServoyProject[] { tc.fx.servoyProject }).when(tc.fx.developerModel).getModulesOfActiveProject();
 		doReturn(List.of(column("key", IColumnTypeConstants.TEXT))).when(memTable).getColumns();
 		assertEquals("String", typeName(member(tc.type("Dataproviders<mem:cache>"), "key")));
+	}
+
+	/**
+	 * SVY-21490: the resource of a scope property (used for F3 navigation) is the scope file, tests/&lt;scope&gt;.js for a test scope.
+	 */
+	@Nested
+	class ScopeResources
+	{
+		@Test
+		@DisplayName("a test scope's resource is <solution>/tests/<scope>.js, a production scope's resource <solution>/<scope>.js")
+		void scopeResourcePaths()
+		{
+			IWorkspaceRoot root = tc.workspace();
+			IFile testFile = mock(IFile.class);
+			IFile productionFile = mock(IFile.class);
+			doReturn(testFile).when(root).getFile(Path.fromPortableString("sol/tests/mytests.js"));
+			doReturn(productionFile).when(root).getFile(Path.fromPortableString("sol/utils.js"));
+			doReturn(tc.fx.solution).when(tc.fx.solution).getRootObject();
+			doReturn(new String[] { "mytests" }).when(tc.fx.solution).getRuntimeProperty(Solution.TEST_SCOPE_NAMES);
+			doReturn(List.of(new Pair<String, IRootObject>("mytests", tc.fx.solution), new Pair<String, IRootObject>("utils", tc.fx.solution)))
+				.when(tc.fx.flattenedSolution)
+				.getScopes();
+
+			Type scopes = tc.type("Scopes<sol>");
+
+			assertAll(() -> assertSame(testFile, member(scopes, "mytests").getAttribute(TypeCreator.RESOURCE)),
+				() -> assertSame(productionFile, member(scopes, "utils").getAttribute(TypeCreator.RESOURCE)));
+		}
 	}
 }

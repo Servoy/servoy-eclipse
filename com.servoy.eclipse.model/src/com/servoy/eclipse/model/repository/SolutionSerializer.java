@@ -32,13 +32,16 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.GZIPOutputStream;
 
 import org.eclipse.core.resources.IFile;
@@ -114,6 +117,8 @@ public class SolutionSerializer
 	public static final int VERSION_38 = 38;
 
 	public static final String FORMS_DIR = "forms";
+	/** Folder of the solution that holds the test scopes (tests/&lt;scope&gt;.js) and the test forms (tests/forms/). */
+	public static final String TESTS_DIR = "tests";
 	public static final String WORKINGSETS_DIR = "workingsets";
 	public static final String VALUELISTS_DIR = "valuelists";
 	public static final String MENUS_DIR = "menus";
@@ -934,8 +939,8 @@ public class SolutionSerializer
 				{
 					AbstractScriptProvider abstractScriptProvider = (AbstractScriptProvider)persist;
 					String source = abstractScriptProvider.getDeclaration();
-//					source = Utils.stringReplaceRecursive(source, "/**/", "");//make sure empty comment is not in the source, which will interfere with next line
-//					source = Utils.stringReplaceRecursive(source, SV_COMMENT, "/*");//make sure "/**" is not found in the source ever
+					//					source = Utils.stringReplaceRecursive(source, "/**/", "");//make sure empty comment is not in the source, which will interfere with next line
+					//					source = Utils.stringReplaceRecursive(source, SV_COMMENT, "/*");//make sure "/**" is not found in the source ever
 					if (source != null && source.trim().length() > 0)
 					{
 						sb.append(source);
@@ -966,11 +971,11 @@ public class SolutionSerializer
 					sb.append(sv.getKeyword() != null ? sv.getKeyword() : VAR_KEYWORD);
 					sb.append(' ');
 					sb.append(sv.getName());
-//					if (jsType != null)
-//					{
-//						sb.append(':');
-//						sb.append(jsType);
-//					}
+					//					if (jsType != null)
+					//					{
+					//						sb.append(':');
+					//						sb.append(jsType);
+					//					}
 					int type = Column.mapToDefaultType(sv.getVariableType());
 					String val = sv.getDefaultValue();
 					if (type == IColumnTypes.TEXT)
@@ -1093,62 +1098,62 @@ public class SolutionSerializer
 	 */
 	private static boolean generateParams(StringBuilder sb, AbstractScriptProvider abstractScriptProvider)
 	{
-	    if (abstractScriptProvider == null) return false;
+		if (abstractScriptProvider == null) return false;
 
-	    ScriptMethod parentMethod = abstractScriptProvider instanceof ScriptMethod
-	        ? PersistHelper.getOverridenMethod((ScriptMethod)abstractScriptProvider)
-	        : null;
-	    MethodArgument[] parentMethodArguments = null;
+		ScriptMethod parentMethod = abstractScriptProvider instanceof ScriptMethod
+			? PersistHelper.getOverridenMethod((ScriptMethod)abstractScriptProvider)
+			: null;
+		MethodArgument[] parentMethodArguments = null;
 
-	    if (parentMethod != null)
-	    {
-	        parentMethodArguments = parentMethod.getRuntimeProperty(IScriptProvider.METHOD_ARGUMENTS);
-	    }
+		if (parentMethod != null)
+		{
+			parentMethodArguments = parentMethod.getRuntimeProperty(IScriptProvider.METHOD_ARGUMENTS);
+		}
 
-	    MethodArgument[] arguments = abstractScriptProvider.getRuntimeProperty(IScriptProvider.METHOD_ARGUMENTS);
-	    if (arguments != null && arguments.length > 0)
-	    {
-	        sb.append(" * TODO generated, please specify type and doc for the params\n");
+		MethodArgument[] arguments = abstractScriptProvider.getRuntimeProperty(IScriptProvider.METHOD_ARGUMENTS);
+		if (arguments != null && arguments.length > 0)
+		{
+			sb.append(" * TODO generated, please specify type and doc for the params\n");
 
-	        for (int i = 0; i < arguments.length; i++)
-	        {
-	            MethodArgument methodArgument = arguments[i];
-	            sb.append(" * @param ");
+			for (int i = 0; i < arguments.length; i++)
+			{
+				MethodArgument methodArgument = arguments[i];
+				sb.append(" * @param ");
 
-	            String typeToUse = null;
+				String typeToUse = null;
 
-	            // Use child's type if valid
-	            if (methodArgument.getType() != null && !methodArgument.getType().toString().endsWith("Any"))
-	            {
-	                typeToUse = methodArgument.getType().toString();
-	            }
-	            // Otherwise inherit from parent (position-based)
-	            else if (parentMethodArguments != null &&
-	                     parentMethodArguments.length == arguments.length &&
-	                     parentMethodArguments[i].getType() != null &&
-	                     !parentMethodArguments[i].getType().toString().endsWith("Any"))
-	            {
-	                typeToUse = parentMethodArguments[i].getType().toString();
-	            }
+				// Use child's type if valid
+				if (methodArgument.getType() != null && !methodArgument.getType().toString().endsWith("Any"))
+				{
+					typeToUse = methodArgument.getType().toString();
+				}
+				// Otherwise inherit from parent (position-based)
+				else if (parentMethodArguments != null &&
+					parentMethodArguments.length == arguments.length &&
+					parentMethodArguments[i].getType() != null &&
+					!parentMethodArguments[i].getType().toString().endsWith("Any"))
+				{
+					typeToUse = parentMethodArguments[i].getType().toString();
+				}
 
-	            // Write type if available
-	            if (typeToUse != null)
-	            {
-	                sb.append("{").append(typeToUse).append("} ");
-	            }
+				// Write type if available
+				if (typeToUse != null)
+				{
+					sb.append("{").append(typeToUse).append("} ");
+				}
 
-	            sb.append(methodArgument.getName());
+				sb.append(methodArgument.getName());
 
-	            if (methodArgument.getDescription() != null)
-	            {
-	                sb.append(methodArgument.getDescription());
-	            }
+				if (methodArgument.getDescription() != null)
+				{
+					sb.append(methodArgument.getDescription());
+				}
 
-	            sb.append("\n");
-	        }
-	        return true;
-	    }
-	    return false;
+				sb.append("\n");
+			}
+			return true;
+		}
+		return false;
 	}
 
 	/**
@@ -1468,6 +1473,10 @@ public class SolutionSerializer
 		{
 			name = ((TableNode)persist.getParent()).getTableName();
 		}
+		else if (persist instanceof IScriptElement && persist.getParent() instanceof Solution && PersistHelper.isTestPersist(persist))
+		{
+			name = TESTS_DIR;
+		}
 		else if (persist instanceof Media)
 		{
 			name = MEDIAS_DIR;
@@ -1486,7 +1495,7 @@ public class SolutionSerializer
 		}
 		else if (persist instanceof Form)
 		{
-			name = FORMS_DIR;
+			name = PersistHelper.isTestForm((Form)persist) ? (TESTS_DIR + '/' + FORMS_DIR) : FORMS_DIR;
 		}
 		else if (persist instanceof Solution)
 		{
@@ -1557,6 +1566,10 @@ public class SolutionSerializer
 
 		if (parent instanceof Solution || parent instanceof Form || parent instanceof TableNode)
 		{
+			if (parent instanceof Solution && persist instanceof ISupportScope && persist != parent && PersistHelper.isTestPersist(persist))
+			{
+				return getRelativePath(parent, useOldName) + TESTS_DIR + '/' + getScriptName(persist, useOldName);
+			}
 			return getRelativePath(parent, useOldName) + getScriptName(persist, useOldName);
 		}
 
@@ -1579,6 +1592,25 @@ public class SolutionSerializer
 
 		String path = getScriptPath(persist, useOldName);
 		return path == null ? null : new String[] { path };
+	}
+
+	/**
+	 * @return the workspace relative path of the .js file of the given scope (under the 'tests' folder for test scopes).
+	 */
+	public static String getScopeScriptPath(Solution solution, String scopeName)
+	{
+		return getScopeScriptPath(solution, scopeName, PersistHelper.isTestScope(solution, scopeName));
+	}
+
+	/**
+	 * Same as {@link #getScopeScriptPath(Solution, String)}, for callers that know whether the scope is a test scope before it is listed
+	 * as one in the solution (for example when creating or renaming a scope).
+	 *
+	 * @return the workspace relative path of the .js file of the given scope, under the 'tests' folder when testScope is true.
+	 */
+	public static String getScopeScriptPath(Solution solution, String scopeName, boolean testScope)
+	{
+		return getRelativePath(solution, false) + (testScope ? TESTS_DIR + '/' : "") + scopeName + JS_FILE_EXTENSION;
 	}
 
 
@@ -1663,9 +1695,12 @@ public class SolutionSerializer
 		if (resource != null)
 		{
 			IPath path = resource.getProjectRelativePath();
-			if (path.segmentCount() == 2 && path.segment(0).equals(SolutionSerializer.FORMS_DIR))
+			boolean inForms = path.segmentCount() == 2 && path.segment(0).equals(SolutionSerializer.FORMS_DIR);
+			boolean inTestForms = path.segmentCount() == 3 && path.segment(0).equals(SolutionSerializer.TESTS_DIR) &&
+				path.segment(1).equals(SolutionSerializer.FORMS_DIR);
+			if (inForms || inTestForms)
 			{
-				String formFile = path.segment(1);
+				String formFile = path.lastSegment();
 				if (formFile.endsWith(SolutionSerializer.JS_FILE_EXTENSION))
 				{
 					return formFile.substring(0, formFile.length() - SolutionSerializer.JS_FILE_EXTENSION.length());
@@ -1673,6 +1708,27 @@ public class SolutionSerializer
 				if (formFile.endsWith(SolutionSerializer.FORM_FILE_EXTENSION))
 				{
 					return formFile.substring(0, formFile.length() - SolutionSerializer.FORM_FILE_EXTENSION.length());
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Returns the scope name for a scope file: a <code>.js</code> file in the solution root or in the <code>tests</code> folder of the solution.
+	 * Returns null for any other resource.
+	 */
+	public static String getScopeNameFromFile(IResource resource)
+	{
+		if (resource != null)
+		{
+			IPath path = resource.getProjectRelativePath();
+			if (path.segmentCount() == 1 || (path.segmentCount() == 2 && path.segment(0).equals(SolutionSerializer.TESTS_DIR)))
+			{
+				String fileName = path.lastSegment();
+				if (fileName.endsWith(SolutionSerializer.JS_FILE_EXTENSION))
+				{
+					return fileName.substring(0, fileName.length() - SolutionSerializer.JS_FILE_EXTENSION.length());
 				}
 			}
 		}
@@ -1790,13 +1846,14 @@ public class SolutionSerializer
 		FileOutputStream fis = new FileOutputStream(file);
 		BufferedOutputStream bis = new BufferedOutputStream(fis);
 		GZIPOutputStream zip = new GZIPOutputStream(bis);
-		ObjectOutputStream ois = new ObjectOutputStream(zip);
+		RuntimeSolutionOutputStream ois = new RuntimeSolutionOutputStream(zip);
 		if (properties != null)
 		{
 			//write props into stream
 			ois.writeObject(properties);
 		}
 
+		// test content (test scopes and test forms) is never part of the runtime solution: it is skipped while writing, the live solutions are never modified
 		List<Pair<Media, byte[]>> changedMedias = makeMediaPermanent(solution);
 
 		ConcurrentMap<String, IServer> serverProxies = solution.getServerProxies();
@@ -1805,6 +1862,7 @@ public class SolutionSerializer
 		solution.setRepository(null);//clear
 
 		//write solution into stream
+		ois.filterTestChildrenOf(solution);
 		ois.writeObject(solution);
 
 		// restore stuff that was removed only for serialize
@@ -1831,6 +1889,10 @@ public class SolutionSerializer
 				element.setRepository(null);//clear
 			}
 			//write modules into stream
+			for (Solution mod : mods)
+			{
+				ois.filterTestChildrenOf(mod);
+			}
 			ois.writeObject(mods);
 
 			// restore repositories and server proxies
@@ -1845,6 +1907,68 @@ public class SolutionSerializer
 			}
 		}
 		ois.close();
+	}
+
+	/**
+	 * Removes from the given test scope names the ones that clash with a production scope: a name that also exists as a root <name>.js is not a test
+	 * scope (the clash is reported by the builder), so nothing of it is treated as test content.
+	 *
+	 * @param rootJsExists tells if a root file with the given name (<name>.js) exists in the solution
+	 */
+	public static void removeClashingTestScopes(List<String> testScopeNames, java.util.function.Predicate<String> rootJsExists)
+	{
+		testScopeNames.removeIf(name -> rootJsExists.test(name + JS_FILE_EXTENSION));
+	}
+
+	/**
+	 * Object stream that writes a live solution without its test persists, without modifying the solution: every list of persists that is written
+	 * (the child list of the solution, and its lists of registered new and removed objects) is replaced by a list without the test persists of the
+	 * registered solutions. The solution itself and its production children are written as they are, so the parent of those children is the written
+	 * solution.
+	 */
+	private static final class RuntimeSolutionOutputStream extends ObjectOutputStream
+	{
+		private final Set<Solution> solutions = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		RuntimeSolutionOutputStream(java.io.OutputStream out) throws IOException
+		{
+			super(out);
+			enableReplaceObject(true);
+		}
+
+		/**
+		 * Makes the stream leave out the test persists of the given live solution. Only direct children of a solution can be test content (test forms,
+		 * test scope methods and variables), a test form brings its own children.
+		 */
+		void filterTestChildrenOf(Solution live)
+		{
+			solutions.add(live);
+		}
+
+		@Override
+		protected Object replaceObject(Object obj) throws IOException
+		{
+			// exact classes: AbstractBase keeps its children in a CopyOnWriteArrayList, AbstractRootObject its new and removed objects in an ArrayList
+			if (obj != null && (obj.getClass() == CopyOnWriteArrayList.class || obj.getClass() == ArrayList.class))
+			{
+				List< ? > list = (List< ? >)obj;
+				if (list.stream().anyMatch(this::isFilteredTestPersist))
+				{
+					List<Object> filtered = obj instanceof CopyOnWriteArrayList ? new CopyOnWriteArrayList<>() : new ArrayList<>();
+					for (Object element : list)
+					{
+						if (!isFilteredTestPersist(element)) filtered.add(element);
+					}
+					return filtered;
+				}
+			}
+			return obj;
+		}
+
+		private boolean isFilteredTestPersist(Object element)
+		{
+			return element instanceof IPersist persist && solutions.contains(persist.getRootObject()) && PersistHelper.isTestPersist(persist);
+		}
 	}
 
 	/**

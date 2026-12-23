@@ -627,7 +627,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			{
 				lm = getJSMethods(JSForm.class, "controller.", null, UserNodeType.FORM_CONTROLLER_FUNCTION_ITEM, null, null);
 			}
-			else if (type == UserNodeType.FORMS)
+			else if (type == UserNodeType.FORMS || type == UserNodeType.TEST_FORMS)
 			{
 				lm = TreeBuilder.docToNodes(Forms.class, this, UserNodeType.ARRAY, "forms.", null);
 			}

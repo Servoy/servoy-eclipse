@@ -42,6 +42,7 @@ import com.servoy.j2db.persistence.ITable;
 import com.servoy.j2db.persistence.PersistEncapsulation;
 import com.servoy.j2db.persistence.Relation;
 import com.servoy.j2db.persistence.RepositoryException;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.Utils;
 
 /**
@@ -136,7 +137,7 @@ public class RelatedFormsContentProvider extends CachingContentProvider implemen
 			while (forms.hasNext())
 			{
 				Form form = forms.next();
-				if (form == rootForm || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution())) continue; //is rootForm accessible via self ref relation
+				if (form == rootForm || !PersistHelper.isVisibleFromContext(rootForm, form) || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution())) continue; //is rootForm accessible via self ref relation
 
 				if (form.getDataSource() == null) continue;
 				List<Form> formsByTable = formsCache.get(form.getDataSource());
@@ -223,7 +224,7 @@ public class RelatedFormsContentProvider extends CachingContentProvider implemen
 				while (forms.hasNext())
 				{
 					Form form = forms.next();
-					if (form == rootForm || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution()))
+					if (form == rootForm || !PersistHelper.isVisibleFromContext(rootForm, form) || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution()))
 						continue; //is rootForm accessible via self ref relation
 					if ((this.onlyFormComponents && !form.isFormComponent().booleanValue()) ||
 						(!this.onlyFormComponents && form.isFormComponent().booleanValue()))
@@ -256,7 +257,7 @@ public class RelatedFormsContentProvider extends CachingContentProvider implemen
 				while (forms.hasNext())
 				{
 					Form form = forms.next();
-					if (form == rootForm || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution()))
+					if (form == rootForm || !PersistHelper.isVisibleFromContext(rootForm, form) || PersistEncapsulation.isModuleScope(form, flattenedSolution.getSolution()))
 						continue; //is rootForm accessible via self ref relation
 					if ((this.onlyFormComponents && !form.isFormComponent().booleanValue()) ||
 						(!this.onlyFormComponents && form.isFormComponent().booleanValue()))

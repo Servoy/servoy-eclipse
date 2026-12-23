@@ -62,6 +62,7 @@ import com.servoy.j2db.persistence.StaticContentSpecLoader;
 import com.servoy.j2db.persistence.TableNode;
 import com.servoy.j2db.persistence.ValueList;
 import com.servoy.j2db.util.Pair;
+import com.servoy.j2db.util.PersistHelper;
 import com.servoy.j2db.util.UUID;
 import com.servoy.j2db.util.keyword.Ident;
 
@@ -706,6 +707,48 @@ public class ServoyBuilderUtils
 			checked.put(form, canBeInstantiated);
 		}
 		return canBeInstantiated.booleanValue();
+	}
+
+	/**
+	 * Adds the {@link ServoyBuilder#TEST_CONTENT_REFERENCED_FROM_PRODUCTION} marker when production content references test content: the referenced
+	 * persist is test content ({@link PersistHelper#isTestPersist(IPersist)}) and the referencing persist is not. Test content may reference anything.
+	 *
+	 * @param resource the resource to put the marker on
+	 * @param referencedPersist the persist that was found by the reference (method, form, ...), may be null
+	 * @param referencingPersist the persist that holds the reference (form, element, solution, ...)
+	 * @return true if a test reference from production content was found
+	 */
+	public static boolean checkTestReference(IResource resource, IPersist referencedPersist, IPersist referencingPersist)
+	{
+		return checkTestReference(resource, referencedPersist, referencingPersist, ServoyBuilder.TEST_CONTENT_REFERENCED_FROM_PRODUCTION);
+	}
+
+	/**
+	 * Same as {@link #checkTestReference(IResource, IPersist, IPersist)} but with a given severity (for example error for a production form that
+	 * extends a test form).
+	 */
+	public static boolean checkTestReference(IResource resource, IPersist referencedPersist, IPersist referencingPersist,
+		Pair<String, ProblemSeverity> severity)
+	{
+		if (resource == null || referencedPersist == null || referencingPersist == null) return false;
+		if (!PersistHelper.isTestPersist(referencedPersist) || PersistHelper.isTestPersist(referencingPersist)) return false;
+
+		String referencedName = referencedPersist instanceof ISupportName named ? named.getName() : String.valueOf(referencedPersist);
+		if (referencedPersist instanceof ScriptMethod method && method.getParent() instanceof Form form)
+		{
+			referencedName = form.getName() + '.' + referencedName;
+		}
+		else if (referencedPersist instanceof ScriptMethod method)
+		{
+			referencedName = method.getScopeName() + '.' + referencedName;
+		}
+		Form referencingForm = (Form)referencingPersist.getAncestor(IRepository.FORMS);
+		String referencingName = referencingForm != null ? referencingForm.getName()
+			: referencingPersist instanceof ISupportName named ? named.getName() : String.valueOf(referencingPersist);
+		ServoyMarker mk = MarkerMessages.TestContentReferencedFromProduction.fill(referencedName, referencingName);
+		ServoyBuilder.addMarker(resource, mk.getType(), mk.getText(), -1, severity, IMarker.PRIORITY_NORMAL, resource.getProject().getName(),
+			referencingPersist);
+		return true;
 	}
 
 	public static IResource getPersistResource(IPersist persist)

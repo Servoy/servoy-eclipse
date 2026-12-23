@@ -28,6 +28,7 @@ import java.util.Set;
 
 import org.eclipse.core.resources.ICommand;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IProjectNature;
@@ -49,6 +50,7 @@ import com.servoy.j2db.AbstractActiveSolutionHandler;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.AbstractBase;
 import com.servoy.j2db.persistence.AbstractRepository;
+import com.servoy.j2db.persistence.Form;
 import com.servoy.j2db.persistence.IDeveloperRepository;
 import com.servoy.j2db.persistence.IPersist;
 import com.servoy.j2db.persistence.IPersistVisitor;
@@ -260,6 +262,8 @@ public class ServoyProject implements IProjectNature, ErrorKeeper<File, String>,
 				if (getSolution() != null)
 				{
 					editingSolution = ((AbstractRepository)getSolution().getRepository()).createSolutionCopy(getSolution());
+					// runtime properties are not part of the copy, the test scope names must be on the editing solution as well
+					editingSolution.setRuntimeProperty(Solution.TEST_SCOPE_NAMES, getSolution().getRuntimeProperty(Solution.TEST_SCOPE_NAMES));
 					copyNodeToEditingSolution(getSolution(), true);
 				}
 			}
@@ -328,6 +332,11 @@ public class ServoyProject implements IProjectNature, ErrorKeeper<File, String>,
 					{
 						// media bytes are not in content spec
 						((Media)dest).setPermMediaData(((Media)src).getMediaData());
+					}
+					if (src instanceof Form srcForm && dest instanceof Form destForm)
+					{
+						// runtime property, is not copied by copyPersistIntoSolution
+						destForm.setRuntimeProperty(Form.TEST_FORM, srcForm.getRuntimeProperty(Form.TEST_FORM));
 					}
 					if (src instanceof IScriptElement)
 					{
@@ -661,6 +670,9 @@ public class ServoyProject implements IProjectNature, ErrorKeeper<File, String>,
 	}
 
 
+	/**
+	 * @return the names of all scopes: the root *.js files and the test scopes (tests/*.js).
+	 */
 	public List<String> getGlobalScopenames()
 	{
 		List<String> scopeNames = new ArrayList<String>();
@@ -669,21 +681,56 @@ public class ServoyProject implements IProjectNature, ErrorKeeper<File, String>,
 			try
 			{
 				// look for js files in the project directory
-				for (IResource member : getProject().members())
-				{
-					if (member instanceof IFile && member.getName().endsWith(SolutionSerializer.JS_FILE_EXTENSION))
-					{
-						String scopeName = member.getName().substring(0, member.getName().length() - SolutionSerializer.JS_FILE_EXTENSION.length());
-						if (!scopeNames.contains(scopeName)) scopeNames.add(scopeName);
-					}
-				}
+				addScopeNames(getProject().members(), scopeNames);
 			}
 			catch (CoreException e)
 			{
 				ServoyLog.logError("Could not list members for project '" + this + '\'', e);
 			}
+			for (String testScopeName : getTestScopeNames())
+			{
+				if (!scopeNames.contains(testScopeName)) scopeNames.add(testScopeName);
+			}
 		}
 		return scopeNames;
+	}
+
+	/**
+	 * @return the names of the test scopes: the *.js files in the tests folder of the solution.
+	 */
+	public List<String> getTestScopeNames()
+	{
+		List<String> scopeNames = new ArrayList<String>();
+		if (project != null)
+		{
+			try
+			{
+				IResource testsFolder = getProject().findMember(SolutionSerializer.TESTS_DIR);
+				if (testsFolder instanceof IFolder folder && folder.exists())
+				{
+					addScopeNames(folder.members(), scopeNames);
+					// a name that also exists as a root <name>.js is a clash (reported by the builder): it is not a test scope, so nothing is moved
+					SolutionSerializer.removeClashingTestScopes(scopeNames, fileName -> getProject().getFile(fileName).exists());
+				}
+			}
+			catch (CoreException e)
+			{
+				ServoyLog.logError("Could not list test scopes for project '" + this + '\'', e);
+			}
+		}
+		return scopeNames;
+	}
+
+	private static void addScopeNames(IResource[] members, List<String> scopeNames)
+	{
+		for (IResource member : members)
+		{
+			if (member instanceof IFile && member.getName().endsWith(SolutionSerializer.JS_FILE_EXTENSION))
+			{
+				String scopeName = member.getName().substring(0, member.getName().length() - SolutionSerializer.JS_FILE_EXTENSION.length());
+				if (!scopeNames.contains(scopeName)) scopeNames.add(scopeName);
+			}
+		}
 	}
 
 

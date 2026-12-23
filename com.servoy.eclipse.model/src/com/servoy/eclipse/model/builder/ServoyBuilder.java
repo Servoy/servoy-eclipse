@@ -38,6 +38,7 @@ import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
@@ -284,6 +285,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	public static final String LABEL_FOR_ELEMENT_NOT_FOUND_MARKER_TYPE = _PREFIX + ".labelForElementProblem";
 	public static final String INVALID_MOBILE_MODULE_MARKER_TYPE = _PREFIX + ".invalidMobileModuleProblem";
 	public static final String FORM_DUPLICATE_PART_MARKER_TYPE = _PREFIX + ".formDuplicatePart";
+	public static final String TEST_CONTENT_REFERENCED_FROM_PRODUCTION_MARKER_TYPE = _PREFIX + ".testContentReferencedFromProduction";
 	public static final String DEPRECATED_SCRIPT_ELEMENT_USAGE = _PREFIX + ".deprecatedScriptElementUsage";
 	public static final String METHOD_NUMBER_OF_ARGUMENTS_MISMATCH_TYPE = _PREFIX + ".methodNumberOfArgsMismatch";
 	public static final String SERVER_CLONE_CYCLE_TYPE = _PREFIX + ".serverCloneCycle";
@@ -451,6 +453,11 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 	public final static Pair<String, ProblemSeverity> FORM_EDITABLE_COMBOBOX_CUSTOM_VALUELIST = new Pair<String, ProblemSeverity>(
 		"formEditableComboboxCustomValuelist", ProblemSeverity.ERROR);
 	public final static Pair<String, ProblemSeverity> FORM_EXTENDS_CYCLE = new Pair<String, ProblemSeverity>("formExtendsCycle", ProblemSeverity.WARNING);
+	/** Same marker type as {@link #TEST_CONTENT_REFERENCED_FROM_PRODUCTION}, but with its own preference key and error as default severity: a production form that extends a test form. */
+	public final static Pair<String, ProblemSeverity> TEST_CONTENT_EXTENDED_BY_PRODUCTION = new Pair<String, ProblemSeverity>(
+		"testContentExtendedByProduction", ProblemSeverity.ERROR);
+	public final static Pair<String, ProblemSeverity> TEST_CONTENT_REFERENCED_FROM_PRODUCTION = new Pair<String, ProblemSeverity>(
+		"testContentReferencedFromProduction", ProblemSeverity.WARNING);
 	public final static Pair<String, ProblemSeverity> SUPERFORM_PROBLEM = new Pair<String, ProblemSeverity>("superformProblem", ProblemSeverity.ERROR);
 	public final static Pair<String, ProblemSeverity> FORM_FILE_NAME_INCONSISTENT = new Pair<String, ProblemSeverity>("formFileNameInconsistent",
 		ProblemSeverity.WARNING);
@@ -1167,7 +1174,9 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 		IServoyModel servoyModel = ServoyModelFinder.getServoyModel();
 		if (!servoyModel.isSolutionActive(scriptFile.getProject().getName())) return;
 
-		if (scriptFile.getParent() == scriptFile.getProject() && scriptFile.getName().endsWith(SolutionSerializer.JS_FILE_EXTENSION))
+		boolean inTestsFolder = scriptFile.getParent() instanceof IFolder folder && folder.getName().equals(SolutionSerializer.TESTS_DIR) &&
+			folder.getParent() == scriptFile.getProject();
+		if ((scriptFile.getParent() == scriptFile.getProject() || inTestsFolder) && scriptFile.getName().endsWith(SolutionSerializer.JS_FILE_EXTENSION))
 		{
 			String scopeName = scriptFile.getName().substring(0, scriptFile.getName().length() - SolutionSerializer.JS_FILE_EXTENSION.length());
 			String lowerCaseScopeName = scopeName.toLowerCase();
@@ -1177,12 +1186,37 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 			{
 				deleteMarkers(scriptFile, DUPLICATE_SCOPE_NAME_MARKER_TYPE);
 			}
+			if (scriptFile.exists())
+			{
+				// a test scope and a production scope with the same name in the same solution (tests/x.js and x.js)
+				IFile counterpart = inTestsFolder ? scriptFile.getProject().getFile(scriptFile.getName())
+					: scriptFile.getProject().getFile(SolutionSerializer.TESTS_DIR + '/' + scriptFile.getName());
+				if (counterpart.exists())
+				{
+					ServoyMarker mk = MarkerMessages.DuplicateScopeFound.fill(scopeName, scriptFile.getProject().getName());
+					addMarker(scriptFile, mk.getType(), mk.getText(), -1, IMarker.SEVERITY_ERROR, IMarker.PRIORITY_NORMAL,
+						scriptFile.getProject().getName());
+					// the counterpart gets the marker as well
+					deleteMarkers(counterpart, DUPLICATE_SCOPE_NAME_MARKER_TYPE);
+					addMarker(counterpart, mk.getType(), mk.getText(), -1, IMarker.SEVERITY_ERROR, IMarker.PRIORITY_NORMAL,
+						scriptFile.getProject().getName());
+				}
+			}
+			else
+			{
+				// this file was deleted: re-evaluate the counterpart (with the same name in the other folder), its duplicate marker may be gone
+				IFile counterpart = inTestsFolder ? scriptFile.getProject().getFile(scriptFile.getName())
+					: scriptFile.getProject().getFile(SolutionSerializer.TESTS_DIR + '/' + scriptFile.getName());
+				if (counterpart.exists()) checkDuplicateScopes(counterpart);
+			}
 			List<Pair<String, IRootObject>> scopes = servoyModel.getFlattenedSolution().getAllScopes();
 			for (Pair<String, IRootObject> scope : scopes)
 			{
 				if (scope.getLeft().toLowerCase().equals(lowerCaseScopeName) && !scope.getRight().getName().equals(scriptFile.getProject().getName()))
 				{
-					String otherFile = scope.getRight().getName() + '/' + scope.getLeft() + SolutionSerializer.JS_FILE_EXTENSION;
+					String otherFile = scope.getRight() instanceof Solution otherSolution
+						? SolutionSerializer.getScopeScriptPath(otherSolution, scope.getLeft())
+						: scope.getRight().getName() + '/' + scope.getLeft() + SolutionSerializer.JS_FILE_EXTENSION;
 					IFile file = scriptFile.getWorkspace().getRoot().getFile(Path.fromPortableString(otherFile));
 					if (scriptFile.exists() &&
 						!isParentImportHook(servoyModel.getServoyProject(scriptFile.getProject().getName()).getSolution(), (Solution)scope.getRight()))
@@ -1412,6 +1446,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 			Form firstForm = flattenedSolution.getForm(((Solution)persist).getFirstFormID());
 			if (firstForm != null)
 			{
+				ServoyBuilderUtils.checkTestReference(markerResource, firstForm, persist);
 				addDeprecatedElementWarningIfNeeded(persist, firstForm, markerResource,
 					"Solution \"" + elementName + "\" has a deprecated first form \"" + firstForm.getName() + "\".");
 			}
@@ -1491,6 +1526,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 				tabForm = flattenedSolution.getForm(tab.getContainsFormID());
 				if (tabForm != null)
 				{
+					ServoyBuilderUtils.checkTestReference(markerResource, tabForm, persist);
 					addDeprecatedElementWarningIfNeeded(persist, tabForm, markerResource,
 						"Element \"" + elementName + "\" contains a deprecated form \"" + tabForm.getName() + "\".");
 				}
@@ -1914,6 +1950,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 		deleteMarkers(project, MISSING_CONVERTER);
 		deleteMarkers(project, LABEL_FOR_ELEMENT_NOT_FOUND_MARKER_TYPE);
 		deleteMarkers(project, FORM_DUPLICATE_PART_MARKER_TYPE);
+		deleteMarkers(project, TEST_CONTENT_REFERENCED_FROM_PRODUCTION_MARKER_TYPE);
 		deleteMarkers(project, METHOD_NUMBER_OF_ARGUMENTS_MISMATCH_TYPE);
 		deleteMarkers(project, SERVER_CLONE_CYCLE_TYPE);
 		deleteMarkers(project, DEPRECATED_ELEMENT_USAGE);
@@ -3517,7 +3554,7 @@ public class ServoyBuilder extends IncrementalProjectBuilder
 				type.equals(INVALID_SORT_OPTION) || type.equals(EVENT_METHOD_MARKER_TYPE) || type.equals(PORTAL_DIFFERENT_RELATION_NAME_MARKER_TYPE) ||
 				type.equals(INVALID_EVENT_METHOD) || type.equals(MISSING_STYLE) || type.equals(INVALID_COMMAND_METHOD) || type.equals(INVALID_DATAPROVIDERID) ||
 				type.equals(OBSOLETE_ELEMENT) || type.equals(HIDDEN_TABLE_STILL_IN_USE) || type.equals(LABEL_FOR_ELEMENT_NOT_FOUND_MARKER_TYPE) ||
-				type.equals(FORM_DUPLICATE_PART_MARKER_TYPE))
+				type.equals(FORM_DUPLICATE_PART_MARKER_TYPE) || type.equals(TEST_CONTENT_REFERENCED_FROM_PRODUCTION_MARKER_TYPE))
 			{
 				marker.setAttribute("Uuid", persist.getUUID().toString());
 				marker.setAttribute("SolutionName", resource.getProject().getName());
