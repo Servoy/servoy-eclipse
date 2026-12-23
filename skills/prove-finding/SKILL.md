@@ -68,7 +68,7 @@ The caller passes everything in the prompt, there is no other state:
 - Follow the repo's test conventions from the context: put the test in the same package as the
   class under test, use mocks and seams instead of reflection, never set `final` fields by
   reflection, no `Assume`/`assumeXxx` (fail loudly instead), JUnit 6 Jupiter for Java,
-  `@DisplayName` only on test methods (never on the class). For Angular repos use the repo's
+  `@DisplayName` allowed on test classes, `@Nested` classes and test methods. For Angular repos use the repo's
   Vitest/spec conventions.
 - Prefer the `plain` runner. Use `integration` only when the claim needs the real workbench or
   database. In an Angular repo there is no integration runner: always `plain`.

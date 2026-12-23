@@ -116,8 +116,9 @@ it:
 - [ ] Always **blocking**: reflection on an accessible member, reflection to check that a member
       exists, setting a `private final` field by reflection, reflection on a `Serializable` class
       that declares a `serialVersionUID` (make the member package-private instead).
-- [ ] `java.lang.reflect.Proxy` to stub an interface: **blocking**, use a Mockito mock (with an
-      answer when the stub needs behaviour).
+- [ ] `java.lang.reflect.Proxy` to stub an interface: **blocking** when a Mockito mock (with an
+      answer when the stub needs behaviour) can do the same; acceptable only with a comment saying
+      why a mock cannot.
 - [ ] Production changes made for testability (check the production diff) are one of the closed
       list: (1) a NEW package-private constructor or factory taking the collaborators; (2) a NEW
       `protected` / package-private method wrapping a static call, which the existing code now

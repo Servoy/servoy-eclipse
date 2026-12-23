@@ -288,9 +288,16 @@ runtime, DLTK, a database, real workspace resources, or a mock you wrote and ran
 the failure). Everything else is a unit test with mocks.
 Never: reflection on a member that is already accessible (create objects with `new X()`), or to
 check that a member exists. Never set a `private final` field by reflection (it stops working on
-newer Java): use a constructor that takes the dependency, or a `protected` method the test can override. Allowed: `Proxy` test doubles, reading annotations a framework reads at
+newer Java): use a constructor that takes the dependency, or a `protected` method the test can override. Allowed: reading annotations a framework reads at
 runtime, production code that itself works by reflection; third-party/JDK/Eclipse internals with
-no other way in, with a comment saying why.
+no other way in, with a comment saying why; a test that checks the set of members itself (for
+example every public constant of a class, so that one added later is covered too), with a comment
+saying so. A class that is `Serializable` without a declared `serialVersionUID` is a case of its
+own: its computed id includes the non-private members, so making one package-private changes the
+id; keep it private and read it by reflection, with that reason in a comment.
+A dynamic proxy (`java.lang.reflect.Proxy`) is reflection as well: stub an interface with a Mockito
+mock (`mock(type, invocation -> ...)` when the stub needs behaviour). A `Proxy` only where a Mockito
+mock cannot do it, with a comment saying why.
 
 Watch out for Servoy's own types (e.g. `com.servoy.j2db.util.UUID`, not `java.util.UUID`) —
 check PROJECT CONTEXT.

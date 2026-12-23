@@ -146,8 +146,16 @@ it:
       exists, setting a `private final` field by reflection, constructor reflection on persistence objects (use `new ChangeHandler(new
       SimplePersistFactory())` set on a small `AbstractRootObject` subclass via `setChangeHandler`,
       then `getChangeHandler().createNewObject(...)`; works in plain JUnit).
-      Allowed: `Proxy`, annotations a framework reads at runtime, production code that itself works
-      by reflection; third-party/JDK/Eclipse internals with a comment saying why.
+      Allowed: annotations a framework reads at runtime, production code that itself works
+      by reflection; third-party/JDK/Eclipse internals with a comment saying why; a test that checks
+      the set of members itself (for example every public constant of a class), with a comment
+      saying so; a private member of a `Serializable` class without a declared `serialVersionUID`
+      (making it package-private would change the computed id), with that reason in a comment.
+      Reflection on a `Serializable` class that declares a `serialVersionUID` is **Blocking**
+      (make the member package-private instead).
+- [ ] `java.lang.reflect.Proxy` to stub an interface: **Blocking** when a Mockito mock (with an
+      answer when the stub needs behaviour) can do the same; acceptable only with a comment saying
+      why a mock cannot.
 - [ ] A test of a utility class's private constructor (asserting it is private, and/or invoking it
       once, also by reflection): not a finding, whoever wrote it and whenever — leave it, do not
       suggest removing it. This covers the constructor only: a test asserting that the class is

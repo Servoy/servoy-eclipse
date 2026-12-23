@@ -101,6 +101,7 @@ production code uses it:
   method the test overrides).
 - A dynamic proxy (`java.lang.reflect.Proxy`) is reflection as well: stub an interface with a
   Mockito mock, with an answer when the stub needs behaviour (`mock(type, invocation -> ...)`).
+  A `Proxy` only where a Mockito mock cannot do it, with a comment saying why.
 
 **No structural tests.** Do not test that a class, constructor, method, field or modifier exists,
 has a given signature or modifier, or that a class implements an interface or extends another

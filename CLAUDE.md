@@ -45,7 +45,7 @@ Target platform files are in `launch_targets/`. The main target (`com.servoy.ecl
 
 ## Testing
 
-- **Java plugin tests:**
+- **Java plugin tests:** JUnit 6 (Jupiter) with Mockito. A unit test sits in the `<plugin>.tests` fragment, in the package of the class under test; an integration test in `<plugin>.integration.tests`, package `<package>.integration`. See `AGENTS.md` (Testing) for the rules and how to run them.
 - **Angular (NGClient UI):** `com.servoy.eclipse.ngclient.ui/node/run_tests.bat`
 - **Angular (Designer RFB):** `com.servoy.eclipse.designer.rfb/node/` — Karma (`karma.conf.js`)
 - **Angular (WPM):** `com.servoy.eclipse.designer.wpm/node/src/test.ts`
