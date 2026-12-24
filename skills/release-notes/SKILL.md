@@ -176,13 +176,17 @@ comment"). Query them for this release:
 GET /rest/api/3/search/jql?jql=labels = release_notes AND fixVersion = "<NEW_VERSION major>"&fields=summary,security,components,status,resolution,comment
 ```
 
-- Treat every labeled case as relevant, even when it is not in the commits above (its change
-  may live in a repo outside this skill). Add it to `RELEVANT_CASES` and run the same checks as
-  for the others: the resolution gate and the Phase 2.5 privacy review still apply. A labeled
-  case with no commit in any repo is reported to the user, as in the reverse fix-version check.
-- A labeled case is exempt from the "irrelevant case" and "real code commit" filters below.
-  The label is the developer saying it matters. Still drop it if the resolution is a
-  non-delivery outcome.
+- The commits in the range decide which cases belong to this release. A labeled case with
+  **no commit** in `<PREVIOUS_TAG>..HEAD` in any of the repos is **not** part of this release,
+  even when the label and the fix version are set (its fix may be in a repo outside this skill,
+  or in a later release). Do not add it to `RELEVANT_CASES`. Mention it to the user in one line
+  (key and fix version) and move on. The reverse question about cases with the fix version but
+  no commit is also only a report, never a reason to include the case.
+- A labeled case that **does** have a commit in the range is relevant and runs the same checks
+  as the others: the resolution gate and the Phase 2.5 privacy review still apply.
+- A labeled case with a commit is exempt from the "irrelevant case" filter below. The label is
+  the developer saying it matters. It still needs a real code commit and is dropped when the
+  resolution is a non-delivery outcome.
 - Read its latest comment that starts with `Release notes`. Keep that text as the case's
   `RELEASE_NOTE_TEXT`. In Phase 4 use it for the prose section or as the Summary instead of the
   raw commit subject, and show it to the user in the Phase 2.5 table (extra column or line

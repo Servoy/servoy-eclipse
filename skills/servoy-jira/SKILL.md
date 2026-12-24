@@ -308,6 +308,11 @@ curl -s -X PUT -H "Authorization: Basic $TOKEN" -H "Content-Type: application/js
 Success is `204 No Content`. Find the labeled cases with the JQL
 `labels = release_notes AND fixVersion = "<version>"`.
 
+Only add the label to a case whose fix is committed in the release being made, and make sure
+the case has the fix version of that release. The `release-notes` skill takes the commits
+between the previous tag and HEAD as leading: a labeled case without a commit in that range is
+not included in the notes of that release.
+
 Examples of changes that need it: a removed or renamed setting, a changed default, a removed
 feature or API, a behavior change that can break an existing solution, a new option worth
 announcing. A plain bug fix does not need it. The `release-notes` skill reads this label and
