@@ -2174,12 +2174,12 @@ public class WarExporter
 			}
 			try (FileInputStream fis = new FileInputStream(sourceFile))
 			{
-				String compileLessWithNashorn = null;
-				if (sourceFile.getName().endsWith(".less") && (compileLessWithNashorn = LessCompiler.compileLess(fis)) != null)
+				String compiledLess = null;
+				if (sourceFile.getName().endsWith(".less") && (compiledLess = LessCompiler.compileLess(fis)) != null)
 				{
 					File compiledLessFile = destFile;
 					PrintWriter printWriter = new PrintWriter(compiledLessFile);
-					printWriter.println(compileLessWithNashorn);
+					printWriter.println(compiledLess);
 					printWriter.close();
 				}
 				else
