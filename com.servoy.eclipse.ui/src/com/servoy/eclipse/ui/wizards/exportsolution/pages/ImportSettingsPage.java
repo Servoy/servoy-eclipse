@@ -290,22 +290,6 @@ public class ImportSettingsPage extends WizardPage implements Listener
 
 		gd = new GridData();
 		gd.horizontalSpan = 3;
-		final Button deployButton = new Button(composite, SWT.CHECK);
-		deployButton.setLayoutData(gd);
-		deployButton.setText("Deploy to Servoy application server");
-		deployButton.setSelection(exportSolutionWizard.isDeployToApplicationServer());
-		deployButton.addListener(SWT.Selection, new Listener()
-		{
-			@Override
-			public void handleEvent(Event event)
-			{
-				exportSolutionWizard.setDeployToApplicationServer(deployButton.getSelection());
-				getWizard().getContainer().updateButtons();
-			}
-		});
-
-		gd = new GridData();
-		gd.horizontalSpan = 3;
 		final Button saveToDiskButton = new Button(composite, SWT.CHECK);
 		saveToDiskButton.setLayoutData(gd);
 		saveToDiskButton.setText("Save import settings to disk (beside the exported solution file)");
@@ -348,7 +332,6 @@ public class ImportSettingsPage extends WizardPage implements Listener
 	@Override
 	public IWizardPage getNextPage()
 	{
-		if (exportSolutionWizard.isDeployToApplicationServer()) return exportSolutionWizard.getDeployPage();
 		return null;
 	}
 

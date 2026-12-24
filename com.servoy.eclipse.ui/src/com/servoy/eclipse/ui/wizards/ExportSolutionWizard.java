@@ -52,13 +52,10 @@ import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyNGPackageProject;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.util.IFileAccess;
-import com.servoy.eclipse.model.util.ServoyLog;
 import com.servoy.eclipse.model.util.TableDefinitionUtils;
 import com.servoy.eclipse.model.util.WorkspaceFileAccess;
 import com.servoy.eclipse.ui.Activator;
 import com.servoy.eclipse.ui.export.ExportSolutionJob;
-import com.servoy.eclipse.ui.wizards.exportsolution.pages.DeployPage;
-import com.servoy.eclipse.ui.wizards.exportsolution.pages.DeployProgressPage;
 import com.servoy.eclipse.ui.wizards.exportsolution.pages.ExportConfirmationPage;
 import com.servoy.eclipse.ui.wizards.exportsolution.pages.ExportOptionsPage;
 import com.servoy.eclipse.ui.wizards.exportsolution.pages.FileSelectionPage;
@@ -67,7 +64,6 @@ import com.servoy.eclipse.ui.wizards.exportsolution.pages.ModulesSelectionPage;
 import com.servoy.eclipse.ui.wizards.exportsolution.pages.PasswordPage;
 import com.servoy.j2db.J2DBGlobals;
 import com.servoy.j2db.persistence.Solution;
-import com.servoy.j2db.util.SecuritySupport;
 import com.servoy.j2db.util.Settings;
 import com.servoy.j2db.util.Utils;
 
@@ -149,23 +145,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 	/**
 	 *
 	 */
-	private static final String DEPLOY_TO_APPLICATION_SERVER = "deployToApplicationServer";
-	/**
-	 *
-	 */
-	private static final String DEPLOY_URL = "deployURL";
-	/**
-	 *
-	 */
-	private static final String DEPLOY_USERNAME = "deployUsername";
-	/**
-	 *
-	 */
-	private static final String DEPLOY_PASSWORD = "deployPassword";
-
-	/**
-	 *
-	 */
 	private static final String SAVE_IMPORT_SETTINGS_TO_DISK = "saveImportSettingsToDisk";
 
 
@@ -176,8 +155,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 	private ModulesSelectionPage modulesSelectionPage;
 	private PasswordPage passwordPage;
 	private ImportSettingsPage importPage;
-	private DeployPage deployPage;
-	private DeployProgressPage deployProgressPage;
 	private ExportConfirmationPage exportConfirmationPage;
 
 	private final IFileAccess workspace;
@@ -186,11 +163,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 
 	private Font labelBoldFont;
 	private FontDescriptor labelBoldFontDescriptor;
-
-	private boolean deployToApplicationServer;
-	private String deployURL;
-	private String deployUsername;
-	private String deployPassword;
 
 	public ExportSolutionWizard()
 	{
@@ -259,24 +231,9 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 		{
 			dialogSettings.put(IMPORT_SETTINGS, importSettings.toString());
 		}
-		dialogSettings.put(DEPLOY_TO_APPLICATION_SERVER, deployToApplicationServer);
-		dialogSettings.put(DEPLOY_URL, deployURL);
-		dialogSettings.put(DEPLOY_USERNAME, deployUsername);
-		try
-		{
-			dialogSettings.put(DEPLOY_PASSWORD, SecuritySupport.encrypt(deployPassword));
-		}
-		catch (Exception ex)
-		{
-			ServoyLog.logError(ex);
-		}
 		dialogSettings.put(SAVE_IMPORT_SETTINGS_TO_DISK, exportModel.isSaveImportSettingsToDisk());
 
-		IWizardPage currentPage = this.getContainer().getCurrentPage();
-		if (currentPage != deployProgressPage)
-		{
-			doExport(null);
-		}
+		doExport(null);
 
 		return true;
 	}
@@ -353,30 +310,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 		String dlgImportSettings = dialogSettings.get(IMPORT_SETTINGS);
 		exportModel.setImportSettings(dlgImportSettings == null ? new JSONObject() : new JSONObject(dlgImportSettings));
 
-		deployToApplicationServer = dialogSettings.getBoolean(DEPLOY_TO_APPLICATION_SERVER);
-		deployURL = dialogSettings.get(DEPLOY_URL);
-		if (deployURL == null)
-		{
-			deployURL = "http://localhost:8080/servoy-admin/solutions/deploy";
-		}
-		deployUsername = dialogSettings.get(DEPLOY_USERNAME);
-		if (deployUsername == null)
-		{
-			deployUsername = "";
-		}
-		try
-		{
-			deployPassword = SecuritySupport.decrypt(dialogSettings.get(DEPLOY_PASSWORD));
-		}
-		catch (Exception ex)
-		{
-			ServoyLog.logError(ex);
-		}
-		if (deployPassword == null)
-		{
-			deployPassword = "";
-		}
-
 		exportModel.setSaveImportSettingsToDisk(dialogSettings.getBoolean(SAVE_IMPORT_SETTINGS_TO_DISK));
 	}
 
@@ -427,10 +360,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 		addPage(passwordPage);
 		importPage = new ImportSettingsPage(this);
 		addPage(importPage);
-		deployPage = new DeployPage(this);
-		addPage(deployPage);
-		deployProgressPage = new DeployProgressPage(this);
-		addPage(deployProgressPage);
 	}
 
 	@Override
@@ -448,8 +377,7 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 		{
 			if (modulesSelectionPage.projectProblemsType == BuilderUtils.HAS_ERROR_MARKERS && !modulesSelectionPage.hasDBDownErrors()) return false;
 		}
-		if (exportModel.useImportSettings() && (currentPage != importPage) && (currentPage != deployProgressPage)) return false;
-		if (currentPage == importPage && deployToApplicationServer) return false;
+		if (exportModel.useImportSettings() && (currentPage != importPage)) return false;
 		if (Utils.stringIsEmpty(getActiveSolution().getVersion()) ||
 			exportModel.isExportReferencedModules() && !modulesSelectionPage.solutionVersionsPresent)
 			return false;
@@ -472,36 +400,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 		return exportModel;
 	}
 
-	public String getDeployURL()
-	{
-		return deployURL;
-	}
-
-	public void setDeployURL(String deployURL)
-	{
-		this.deployURL = deployURL;
-	}
-
-	public String getDeployUsername()
-	{
-		return deployUsername;
-	}
-
-	public void setDeployUsername(String deployUsername)
-	{
-		this.deployUsername = deployUsername;
-	}
-
-	public String getDeployPassword()
-	{
-		return deployPassword;
-	}
-
-	public void setDeployPassword(String deployPassword)
-	{
-		this.deployPassword = deployPassword;
-	}
-
 	public Solution getActiveSolution()
 	{
 		return activeSolution;
@@ -510,16 +408,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 	public boolean hasActiveSolutionDbDownErrors()
 	{
 		return activeSolutionDbDownErrors;
-	}
-
-	public boolean isDeployToApplicationServer()
-	{
-		return deployToApplicationServer;
-	}
-
-	public void setDeployToApplicationServer(boolean deployToApplicationServer)
-	{
-		this.deployToApplicationServer = deployToApplicationServer;
 	}
 
 	public ImportSettingsPage getImportPage()
@@ -535,16 +423,6 @@ public class ExportSolutionWizard extends DirtySaveExportWizard implements IExpo
 	public ExportOptionsPage getExportOptionsPage()
 	{
 		return exportOptionsPage;
-	}
-
-	public DeployPage getDeployPage()
-	{
-		return deployPage;
-	}
-
-	public DeployProgressPage getDeployProgressPage()
-	{
-		return deployProgressPage;
 	}
 
 	public ModulesSelectionPage getModulesSelectionPage()
