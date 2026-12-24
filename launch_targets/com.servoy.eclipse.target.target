@@ -57,49 +57,49 @@
                 <dependency>
                     <groupId>com.auth0</groupId>
                     <artifactId>jwks-rsa</artifactId>
-                    <version>0.24.2</version>
+                    <version>0.24.3</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.cocoa.macosx.aarch64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.cocoa.macosx.x86_64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.gtk.linux.aarch64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.gtk.linux.x86_64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.win32.win32.aarch64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium.cef.win32.win32.x86_64</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.equo</groupId>
                     <artifactId>com.equo.chromium</artifactId>
-                    <version>150.0.5</version>
+                    <version>150.0.6</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -117,25 +117,25 @@
                 <dependency>
                     <groupId>com.fasterxml.jackson.core</groupId>
                     <artifactId>jackson-core</artifactId>
-                    <version>2.23.0</version>
+                    <version>2.23.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.core</groupId>
                     <artifactId>jackson-databind</artifactId>
-                    <version>2.23.0</version>
+                    <version>2.23.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.dataformat</groupId>
                     <artifactId>jackson-dataformat-xml</artifactId>
-                    <version>2.23.0</version>
+                    <version>2.23.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>com.fasterxml.jackson.dataformat</groupId>
                     <artifactId>jackson-dataformat-yaml</artifactId>
-                    <version>2.23.0</version>
+                    <version>2.23.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -172,6 +172,12 @@
                     <groupId>com.github.ua-parser</groupId>
                     <artifactId>uap-java</artifactId>
                     <version>1.6.1-SERVOY</version>
+                    <type>jar</type>
+                </dependency>
+                <dependency>
+                    <groupId>com.h2database</groupId>
+                    <artifactId>h2</artifactId>
+                    <version>2.6.260</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -279,19 +285,19 @@
                 <dependency>
                     <groupId>io.modelcontextprotocol.sdk</groupId>
                     <artifactId>mcp-core</artifactId>
-                    <version>2.2.0</version>
+                    <version>2.2.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>io.modelcontextprotocol.sdk</groupId>
                     <artifactId>mcp-json-jackson2</artifactId>
-                    <version>2.2.0</version>
+                    <version>2.2.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
                     <groupId>io.projectreactor</groupId>
                     <artifactId>reactor-core</artifactId>
-                    <version>3.9.0</version>
+                    <version>3.9.1</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
@@ -550,6 +556,12 @@
                     <groupId>org.hibernate.models</groupId>
                     <artifactId>hibernate-models</artifactId>
                     <version>1.1.1</version>
+                    <type>jar</type>
+                </dependency>
+                <dependency>
+                    <groupId>org.hsqldb</groupId>
+                    <artifactId>hsqldb</artifactId>
+                    <version>2.7.4</version>
                     <type>jar</type>
                 </dependency>
                 <dependency>
