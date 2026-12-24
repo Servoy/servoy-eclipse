@@ -557,6 +557,17 @@ Co-Authored-By: opencode <noreply@opencode.ai>
 
 After committing, display the full commit message in a formatted block.
 
+### 6c. Release notes check
+
+Ask (`question`): "Does this change need a release note (removed or renamed setting, changed
+default, removed feature or API, behavior change that can break an existing solution, new
+option worth announcing)?" Options: "No, plain fix (Recommended)" / "Yes, add a release note".
+On "Yes", draft the comment text (`Release notes <version>: ...`, one to three plain sentences,
+no private or customer-confidential details), show it to the user, and after approval post it
+and add the `release_notes` label as described in the `servoy-jira` skill, "Release notes:
+the `release_notes` label and comment". Ask for the version if it is not known (fix version of
+the case). Do not do this for a plain bug fix.
+
 ---
 
 ## Error handling

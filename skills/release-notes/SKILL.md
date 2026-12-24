@@ -167,6 +167,29 @@ The same check works in reverse: list the cases that **have** this fix version i
 commit in the repos above, and ask whether their fix lives in a repo that is not part of this
 skill (a component package, for example) or still has to be pushed.
 
+**Cases labeled `release_notes`.** Developers mark a case that changed something worth
+announcing with the Jira label `release_notes` and a comment that starts with `Release notes
+<version>:` (see the `servoy-jira` skill, "Release notes: the `release_notes` label and
+comment"). Query them for this release:
+
+```
+GET /rest/api/3/search/jql?jql=labels = release_notes AND fixVersion = "<NEW_VERSION major>"&fields=summary,security,components,status,resolution,comment
+```
+
+- Treat every labeled case as relevant, even when it is not in the commits above (its change
+  may live in a repo outside this skill). Add it to `RELEVANT_CASES` and run the same checks as
+  for the others: the resolution gate and the Phase 2.5 privacy review still apply. A labeled
+  case with no commit in any repo is reported to the user, as in the reverse fix-version check.
+- A labeled case is exempt from the "irrelevant case" and "real code commit" filters below.
+  The label is the developer saying it matters. Still drop it if the resolution is a
+  non-delivery outcome.
+- Read its latest comment that starts with `Release notes`. Keep that text as the case's
+  `RELEASE_NOTE_TEXT`. In Phase 4 use it for the prose section or as the Summary instead of the
+  raw commit subject, and show it to the user in the Phase 2.5 table (extra column or line
+  under the row) so it is reviewed before it is published. If a labeled case has no such
+  comment, ask the user for the text rather than inventing it.
+- Cases without the label are collected and filtered exactly as before.
+
 **Filter out irrelevant cases and commits right away** — these never reach the review list or
 the notes, because they are not user-facing product changes:
 

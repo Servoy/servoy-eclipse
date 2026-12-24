@@ -277,6 +277,44 @@ identical.
 
 ---
 
+## Release notes: the `release_notes` label and comment
+
+When a case changes something a customer or plugin/solution developer can notice and that must
+be mentioned in the release notes, do both of these:
+
+1. **Add a comment** that starts with `Release notes <version>:` (for example `Release notes
+   27.03:`), followed by one to three plain sentences written for the reader of the release
+   notes: what changed, what behavior is different, and what to do about it (if anything).
+   Do not put private or customer-confidential details in it: the text is published.
+2. **Add the label `release_notes`** to the case. Use the `labels` update `add` operation so
+   existing labels are kept (never replace the whole `labels` array):
+
+```powershell
+$token = $env:ATLASSIAN_AUTH_BASIC
+$headers = @{ "Authorization" = "Basic $token"; "Content-Type" = "application/json" }
+$jsonBody = '{"update":{"labels":[{"add":"release_notes"}]}}'
+Invoke-RestMethod -Uri "https://api.atlassian.com/ex/jira/7c2b3b79-12a3-4f2c-81e2-0d61b19464b3/rest/api/3/issue/{ISSUE_KEY}" `
+  -Method PUT -Headers $headers `
+  -Body ([System.Text.Encoding]::UTF8.GetBytes($jsonBody)) -ContentType "application/json"
+```
+
+```bash
+TOKEN="$ATLASSIAN_AUTH_BASIC"
+curl -s -X PUT -H "Authorization: Basic $TOKEN" -H "Content-Type: application/json" \
+  -d '{"update":{"labels":[{"add":"release_notes"}]}}' \
+  "https://api.atlassian.com/ex/jira/7c2b3b79-12a3-4f2c-81e2-0d61b19464b3/rest/api/3/issue/{ISSUE_KEY}"
+```
+
+Success is `204 No Content`. Find the labeled cases with the JQL
+`labels = release_notes AND fixVersion = "<version>"`.
+
+Examples of changes that need it: a removed or renamed setting, a changed default, a removed
+feature or API, a behavior change that can break an existing solution, a new option worth
+announcing. A plain bug fix does not need it. The `release-notes` skill reads this label and
+the comment; it does not replace its own commit-based collection.
+
+---
+
 ## Who am I (current user)
 
 ```powershell
