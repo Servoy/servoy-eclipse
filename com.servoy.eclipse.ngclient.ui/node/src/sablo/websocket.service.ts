@@ -163,7 +163,7 @@ export class WebsocketService {
     if (queryArgs) {
       for (const a of Object.keys(queryArgs)) {
         if (queryArgs.hasOwnProperty(a)) {
-          new_uri += a + '=' + queryArgs[a] + '&';
+          new_uri += encodeURIComponent(a) + '=' + encodeURIComponent(queryArgs[a]) + '&';
         }
       }
     }

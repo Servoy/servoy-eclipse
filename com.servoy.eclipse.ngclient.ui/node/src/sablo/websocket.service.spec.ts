@@ -137,6 +137,22 @@ describe('WebsocketService', () => {
       expect(url).toContain('keep=yes');
     });
 
+    it('encodes special characters in query argument keys and values', () => {
+      const service = TestBed.inject(WebsocketService);
+      const url = (service as any).generateURL('', [], { solution: 'a&b=c d#e', 'k&y=1': 'v' }, '/websocket');
+      expect(url).toContain('solution=' + encodeURIComponent('a&b=c d#e') + '&');
+      expect(url).toContain('k%26y%3D1=v');
+      // the raw special characters must not leak into the query string
+      expect(url).not.toContain('solution=a&b');
+      expect(url).not.toContain('c d#e');
+    });
+
+    it('leaves plain query argument keys and values readable', () => {
+      const service = TestBed.inject(WebsocketService);
+      const url = (service as any).generateURL('', [], { solution: 'my-solution_1.0' }, '/websocket');
+      expect(url).toContain('solution=my-solution_1.0');
+    });
+
     it('appends lastServerMessageNumber when set', () => {
       const service = TestBed.inject(WebsocketService);
       service.setLastServerMessageNumber(123);
