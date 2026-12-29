@@ -160,7 +160,7 @@ class AbstractWarExportModelChecksTest
 	@DisplayName("a web.xml with the shipped version is accepted, and no file at all is accepted")
 	void webXmlCurrentVersion() throws Exception
 	{
-		model.webXMLFileName = write("current.xml", "<!--  servoy web.xml version:7 --><web-app/>").getAbsolutePath();
+		model.webXMLFileName = write("current.xml", "<!--  servoy web.xml version:8 --><web-app/>").getAbsolutePath();
 		assertNull(model.checkWebXML());
 
 		model.webXMLFileName = null;

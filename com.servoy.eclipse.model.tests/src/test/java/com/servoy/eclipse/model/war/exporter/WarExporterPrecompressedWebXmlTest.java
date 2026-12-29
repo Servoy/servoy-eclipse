@@ -126,13 +126,13 @@ class WarExporterPrecompressedWebXmlTest {
 	}
 
 	@Test
-	@DisplayName("template version comment stays version:7 (checkWebXML is a strict equality check)")
+	@DisplayName("template version comment stays version:8 (checkWebXML is a strict equality check)")
 	void versionCommentUnchanged() throws Exception {
 		String result = inject(template);
 		assertAll( //
-				() -> assertTrue(template.contains("servoy web.xml version:7"), "template is version 7"), //
-				() -> assertTrue(result.contains("servoy web.xml version:7"), "injection keeps version 7"), //
-				() -> assertEquals(0, count(result, "servoy web.xml version:8")));
+				() -> assertTrue(template.contains("servoy web.xml version:8"), "template is version 8"), //
+				() -> assertTrue(result.contains("servoy web.xml version:8"), "injection keeps version 8"), //
+				() -> assertEquals(0, count(result, "servoy web.xml version:7")));
 	}
 
 	@Test
