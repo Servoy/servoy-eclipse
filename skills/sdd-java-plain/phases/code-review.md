@@ -98,7 +98,10 @@ For each item in the Implementation plan, verify it was actually done.
   - a service kept in a `final` field without a package-private constructor that takes it;
     a static lookup called inline instead of through one small package-private (or `protected`,
     when overridden from another package) method: **Non-blocking**
-  - a member made `public`, or a mutable static field added, only for tests: **Blocking**
+  - a member made `public`, or a mutable static field or a static setter/reset hook added, only for tests: **Blocking**
+  - a collaborator created with `new` inside a method that a test must replace, instead of a package-private
+    overload that takes it or its factory; a seam without a `Seam:` Javadoc line saying why it exists:
+    **Non-blocking**
   - a change made for testability that changes production behaviour: **Blocking**
   - existing code changed for testability outside what the task needs: **Non-blocking**,
     ask to revert it

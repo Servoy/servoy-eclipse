@@ -119,9 +119,20 @@ it:
 - [ ] `java.lang.reflect.Proxy` to stub an interface: **blocking** when a Mockito mock (with an
       answer when the stub needs behaviour) can do the same; acceptable only with a comment saying
       why a mock cannot.
+- [ ] Mocks answering by method name (`invocation.getMethod().getName()`, a `switch` or a map keyed by
+      method-name strings) and assertions on a list of called method names: **blocking** (stub by type,
+      assert with `verify`). Also a method or field name written as a string in a test: **blocking**,
+      unless the name itself is the behaviour under test and the class comment says so.
+- [ ] A Mockito mock used to test serialization: **blocking** (serialize the real class).
+- [ ] `mockStatic`, `mockConstruction`, a partial mock (`spy`, `CALLS_REAL_METHODS`) or a mock of the
+      class under test: **blocking** unless a comment says why a wrapper method or a factory overload
+      (closed list, point 2) cannot be added.
+- [ ] A mock stubbed inside the argument of another `when(...)` / `thenReturn(...)`, or a shared static
+      mock first used inside a `when(...)`: **blocking** (create it in a local variable first; the test
+      passes or fails by the order of the tests).
 - [ ] Production changes made for testability (check the production diff) are one of the closed
       list: (1) a NEW package-private constructor or factory taking the collaborators; (2) a NEW
-      `protected` / package-private method wrapping a static call, which the existing code now
+      `protected` / package-private method wrapping a static call or a `new` of a collaborator, which the existing code now
       calls; (3) a `private` member made package-private (visibility only, with a comment on why),
       only when the test cannot reach the code through the public method (otherwise
       **non-blocking**: keep it private and test through that method).
@@ -141,7 +152,8 @@ it:
 
 **Independence**
 - [ ] No shared mutable static state; each test runs in isolation and in any order;
-      `@BeforeEach`/`@AfterEach` used correctly.
+      `@BeforeEach`/`@AfterEach` used correctly. A test class passes when it runs alone, as it does in
+      the whole run.
 
 **Naming & readability**
 - [ ] Test names describe scenario and expected outcome; bodies concise.

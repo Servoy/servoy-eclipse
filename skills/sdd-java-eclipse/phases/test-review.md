@@ -119,7 +119,7 @@ it:
 - [ ] No `@Suite` / `AllXxxTests` aggregator classes added.
 - [ ] **Production changes for testability** (check the production diff): each one is one of the
       closed list: (1) a NEW package-private constructor or factory taking the collaborators;
-      (2) a NEW `protected` / package-private method wrapping a static call, which the existing code
+      (2) a NEW `protected` / package-private method wrapping a static call or a `new` of a collaborator, which the existing code
       now calls instead; (3) a `private` member made package-private, only when the test cannot
       reach the code through the public method (otherwise **Non-blocking**: keep it private and
       test through that method). Anything else made for a test
@@ -131,8 +131,8 @@ it:
       generator's check yourself before you read its comment: find the member's callers (grep) up to
       the first public method, and judge whether a test through that method is reasonable — with the
       class's own API, or with a simple mock of what that method depends on (a `protected` getter +
-      Mockito, or `mockStatic` for a static singleton such as `Plugin.getDefault()` when there is no
-      instance to override; including the data it receives). A `mockStatic` of a static the code under
+      Mockito, a wrapper method around the static call, or as the exception `mockStatic` for a static
+      singleton such as `Plugin.getDefault()` when none can be added; including the data it receives). A `mockStatic` of a static the code under
       test reaches from another thread (a `Job`, an executor, the UI thread) does not apply there: the
       test does not test what it claims, **Blocking** (use a wrapper method, point 2 of the closed list). "It needs plugin X" does not mean
       "cannot run in plain JUnit". Write one line per member under "Reflection check":
@@ -158,6 +158,18 @@ it:
 - [ ] `java.lang.reflect.Proxy` to stub an interface: **Blocking** when a Mockito mock (with an
       answer when the stub needs behaviour) can do the same; acceptable only with a comment saying
       why a mock cannot.
+- [ ] Mocks answering by method name (`invocation.getMethod().getName()`, a `switch` or a map keyed by
+      method-name strings) and assertions on a list of called method names: **Blocking** (stub by type,
+      assert with `verify`). Also a method or field name written as a string in a test: **Blocking**,
+      unless the name itself is the behaviour under test and the class comment says so.
+- [ ] A Mockito mock used to test serialization: **Blocking** (serialize the real class; under OSGi the
+      bundle class loader cannot read back a class that Mockito generated).
+- [ ] A partial mock (`spy`, `CALLS_REAL_METHODS`) or a mock of the class under test, and a
+      `mockStatic` / `mockConstruction` where a wrapper method or a factory overload (closed list,
+      point 2) could be added: **Blocking** unless a comment says why it cannot.
+- [ ] A mock stubbed inside the argument of another `when(...)` / `thenReturn(...)`, or a shared static
+      mock first used inside a `when(...)`: **Blocking** (create it in a local variable first; the test
+      passes or fails by the order of the tests).
 - [ ] A test of a utility class's private constructor (asserting it is private, and/or invoking it
       once, also by reflection): not a finding, whoever wrote it and whenever — leave it, do not
       suggest removing it. This covers the constructor only: a test asserting that the class is
@@ -209,7 +221,8 @@ it:
 
 **Independence**
 - [ ] No shared mutable static state; each test runs in isolation and in any order;
-      `@BeforeEach`/`@AfterEach` used correctly.
+      `@BeforeEach`/`@AfterEach` used correctly. A test class passes when it runs alone, as it does in
+      the whole run.
 
 **Naming & readability**
 - [ ] Test names describe scenario and expected outcome; bodies concise.

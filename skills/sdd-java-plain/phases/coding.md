@@ -46,8 +46,14 @@ existing ones. Never change production behaviour to make code testable.
   CONTEXT names the repo's own): put the call in one small package-private method that returns the
   interface, if there is one, and call that method instead of the static everywhere in the class.
   Make it `protected` only when a subclass in another package overrides it.
+- **Collaborators created inline** (`new XxxWindows(session)` inside a method a test must replace) are
+  the same case: add a package-private overload that takes the collaborator or a factory for it
+  (`Function`/`Supplier`); the unchanged public method calls it with the real one (`Xxx::new`). A class
+  with only static methods gets an overload that takes the state or the factory the same way.
+- **Say why a seam exists:** give every seam a Javadoc line starting with `Seam:` that says what a
+  test replaces and why (for example: the real engine needs a connected debugger).
 - **Visibility:** `private` stays the default. Do not widen a member in case a test may need it.
-  Never make anything `public`, or add a mutable static field, only for tests.
+  Never make anything `public`, or add a mutable static field or a static setter/reset hook, only for tests.
 - **Reflection:** never use it to reach non-public members of Servoy code (`setAccessible`, or
   `getDeclared*` + `invoke`/`get`/`newInstance`); add a proper API instead. Allowed: `Proxy`,
   annotations read at runtime, code that by its nature works by reflection (e.g. bean

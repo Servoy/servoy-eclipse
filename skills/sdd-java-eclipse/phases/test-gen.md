@@ -252,8 +252,9 @@ production code uses it:
   heavy (the Servoy model, a plugin singleton, a running client, the workspace), give the test a
   mock of it: preferably a small `protected` getter in the production class, overridden in a test
   subclass to return a Mockito mock (a behaviour-preserving change; name it in your Output);
-  `mockStatic` only where there is no instance to override (static utilities, singletons reached
-  inside platform classes). A `mockStatic` applies only to the test's own thread: if the code under
+  a wrapper method around the static call (point 2 of the closed list below) is the next choice;
+  `mockStatic` only where none can be added (static utilities, singletons reached inside platform
+  classes), with a comment saying why. A `mockStatic` applies only to the test's own thread: if the code under
   test reaches the static from another thread (a `Job`, an executor, the UI thread), use a wrapper
   method (point 2 of the closed list below) instead. Drive the branches you need through those mocks, including the data
   the method receives from them. Never mock the class under test. Mockito 5 is in the target
@@ -268,7 +269,7 @@ production code uses it:
 - **Production changes to make code testable: a closed list.** Allowed without asking, and only these:
   1. a NEW package-private constructor or factory method that takes the collaborators, so the test
      can pass mocks;
-  2. a NEW `protected` or package-private method that wraps a static call (for example
+  2. a NEW `protected` or package-private method that wraps a static call or a `new` of a collaborator (for example
      `Activator.getDefault()`), so the test can override it; the existing code calls that method
      instead of the static call;
   3. a `private` member made package-private, only when the test cannot reach the code through
@@ -299,6 +300,31 @@ id; keep it private and read it by reflection, with that reason in a comment.
 A dynamic proxy (`java.lang.reflect.Proxy`) is reflection as well: stub an interface with a Mockito
 mock (`mock(type, invocation -> ...)` when the stub needs behaviour). A `Proxy` only where a Mockito
 mock cannot do it, with a comment saying why.
+
+**Mocks: what to mock and how.** A mock replaces a collaborator the test must not run; it is not a
+way around the rules above. An exception to any of these rules needs a clear reason, written as a
+comment where the exception is made.
+- **Mock a collaborator** (a server, a session, a repository, a servlet request or response, a static
+  lookup behind a seam). Create a simple object for real when it can be created (a value object, a
+  dataset, a persist object from its factory). Never mock the class under test, and no partial mock of
+  it (`spy`, `CALLS_REAL_METHODS`) without a comment saying why.
+- **Stub by type, not by name.** `when(mock.method(args)).thenReturn(...)`,
+  `doReturn(x).when(mock).method(args)`, `thenAnswer` when the answer needs the arguments. Never
+  `mock(type, invocation -> switch (invocation.getMethod().getName()) ...)`, a map of answers keyed by
+  method-name strings, or a list of called method names to assert on: use `verify(mock).method(args)`,
+  `verify(mock, never())` and `ArgumentCaptor`. A default answer that reads the return type is fine.
+- **No name written as a string**, for a method or a field, unless the name itself is the behaviour
+  under test (a naming rule read by reflection, a documented stub). Say so in the class comment.
+- **No mock to test serialization.** Serialize and read back the real class: a class that Mockito
+  generates cannot be read back where the class loader does not see it (OSGi).
+- **`mockStatic` / `mockConstruction` are not the default.** Add a wrapper method or a factory
+  overload first (point 2 of the closed list); keep the mock only where none can be added, with a
+  comment saying why.
+- **Create nested mocks first.** Never stub one mock inside the argument of another `when(...)` /
+  `thenReturn(...)` (`UnfinishedStubbingException`): build it in a local variable before. The same for
+  a shared static mock that is created on first use: read it into a local before the `when(...)`,
+  otherwise the test that touches it first breaks the class for the rest of the JVM and the result
+  depends on the order of the tests.
 
 Watch out for Servoy's own types (e.g. `com.servoy.j2db.util.UUID`, not `java.util.UUID`) —
 check PROJECT CONTEXT.
