@@ -94,7 +94,8 @@ import com.servoy.j2db.scripting.JSMap;
 import com.servoy.j2db.scripting.ScriptObjectRegistry;
 import com.servoy.j2db.scripting.annotations.JSRealClass;
 import com.servoy.j2db.scripting.solutionmodel.ICSSPosition;
-import com.servoy.j2db.server.servlets.ConfigServlet;
+// DISABLED in SVY-22002: the ConfigServlet class was removed; a follow-up case restores the server configuration documentation.
+// import com.servoy.j2db.server.servlets.ConfigServlet;
 import com.servoy.j2db.solutionmodel.ISMPart;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.HtmlUtils;
@@ -505,6 +506,9 @@ public class MarkdownGenerator
 	 *
 	 * @param map The map to populate with class name mappings
 	 */
+	// DISABLED in SVY-22002: the ConfigServlet class was removed; a follow-up case restores the server configuration documentation.
+	// The class mapping that was read from the source of ConfigServlet is commented out; only the fallback mappings are kept in the caller.
+	/*
 	private static void loadImportsFromConfigServlet(Map<String, String> map)
 	{
 		try
@@ -578,6 +582,7 @@ public class MarkdownGenerator
 			map.put("ContentSecurityPolicyConfig", "org.sablo.security.ContentSecurityPolicyConfig");
 		}
 	}
+	*/
 
 	/**
 	 * Resolves a static field reference to its actual value using reflection.
@@ -597,7 +602,15 @@ public class MarkdownGenerator
 		if (classNameMap == null)
 		{
 			classNameMap = new HashMap<>();
-			loadImportsFromConfigServlet(classNameMap);
+			// DISABLED in SVY-22002: the ConfigServlet class was removed; a follow-up case restores the server configuration documentation.
+			// loadImportsFromConfigServlet(classNameMap);
+			// the fallback mappings of the disabled loadImportsFromConfigServlet stay active
+			classNameMap.put("Settings", "com.servoy.j2db.util.Settings");
+			classNameMap.put("ContentSecurityPolicyConfig", "org.sablo.security.ContentSecurityPolicyConfig");
+			classNameMap.put("String", "java.lang.String");
+			classNameMap.put("Object", "java.lang.Object");
+			classNameMap.put("Integer", "java.lang.Integer");
+			classNameMap.put("Boolean", "java.lang.Boolean");
 		}
 
 		try
@@ -734,9 +747,11 @@ public class MarkdownGenerator
 				}
 			}
 
-			// Try to find the method in ConfigServlet
-			Class< ? > configServletClass = ConfigServlet.class;
+			// DISABLED in SVY-22002: the ConfigServlet class was removed; a follow-up case restores the server configuration documentation.
+			// The lookup of the method in ConfigServlet is commented out, so no method is found and the method call is returned as it is.
 			Method method = null;
+			/*
+			Class< ? > configServletClass = ConfigServlet.class;
 
 			try
 			{
@@ -755,6 +770,7 @@ public class MarkdownGenerator
 					}
 				}
 			}
+			*/
 
 			if (method != null)
 			{
@@ -840,6 +856,9 @@ public class MarkdownGenerator
 		String currentSectionTitle = null;
 		List<Map<String, Object>> currentSectionProperties = null;
 
+		// DISABLED in SVY-22002: the ConfigServlet class was removed; a follow-up case restores the server configuration documentation.
+		// The loop over ConfigServlet.generalProperties is commented out, so the generated README has no sections.
+		/*
 		// Process generalProperties
 		for (String[] property : ConfigServlet.generalProperties)
 		{
@@ -911,6 +930,7 @@ public class MarkdownGenerator
 				}
 			}
 		}
+		*/
 
 		// Add the last section
 		if (currentSectionTitle != null && currentSectionProperties != null && !currentSectionProperties.isEmpty())

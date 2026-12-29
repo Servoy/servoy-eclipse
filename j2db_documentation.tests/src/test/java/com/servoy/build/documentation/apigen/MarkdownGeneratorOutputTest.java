@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -164,6 +165,7 @@ class MarkdownGeneratorOutputTest {
 		}
 	}
 
+	@Disabled("server configuration docs disabled, ConfigServlet removed in SVY-22002; restored by the follow-up case")
 	@Test
 	void serverConfigurationPage_listsTheSectionsAndProperties() throws Exception {
 		File out = tempDir.resolve("config").toFile();

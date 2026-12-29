@@ -52,10 +52,6 @@
    </filter>
    
   <servlet>
-    <servlet-name>servoy_server_admin</servlet-name>
-    <servlet-class>com.servoy.j2db.server.servlets.ConfigServlet</servlet-class>
-  </servlet>
-  <servlet>
     <servlet-name>servoy_web_services</servlet-name>
     <servlet-class>com.servoy.j2db.server.servlets.WebServicesServlet</servlet-class>
   </servlet>
@@ -72,10 +68,6 @@
     <url-pattern>/index.htm</url-pattern>
   </filter-mapping>
 
-  <servlet-mapping>
-    <servlet-name>servoy_server_admin</servlet-name>
-    <url-pattern>/servoy-admin/*</url-pattern>
-  </servlet-mapping>
   <servlet-mapping>
     <servlet-name>servoy_web_services</servlet-name>
     <url-pattern>/servoy-service/*</url-pattern>
