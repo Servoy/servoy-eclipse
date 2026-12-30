@@ -27,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.xml.XMLConstants;
@@ -148,6 +150,90 @@ class WarExporterPrecompressedWebXmlTest {
 		String input = "<a><!-- </web-app> --></a>\n</web-app>";
 		int last = input.lastIndexOf(CLOSE);
 		assertEquals(input.substring(0, last) + snippet + CLOSE, inject(input));
+	}
+
+	/** name to class of the servlet or filter elements of the template */
+	private static Map<String, String> declared(Document doc, String element, String nameTag, String classTag) {
+		Map<String, String> result = new HashMap<>();
+		NodeList nodes = doc.getDocumentElement().getElementsByTagName(element);
+		for (int i = 0; i < nodes.getLength(); i++) {
+			Element e = (Element) nodes.item(i);
+			result.put(e.getElementsByTagName(nameTag).item(0).getTextContent().trim(),
+					e.getElementsByTagName(classTag).item(0).getTextContent().trim());
+		}
+		return result;
+	}
+
+	/** url patterns and dispatchers per name, of the filter-mapping or servlet-mapping elements of the template */
+	private static Map<String, List<String>> mapped(Document doc, String element, String nameTag, String childTag) {
+		Map<String, List<String>> result = new HashMap<>();
+		NodeList nodes = doc.getDocumentElement().getElementsByTagName(element);
+		for (int i = 0; i < nodes.getLength(); i++) {
+			Element e = (Element) nodes.item(i);
+			List<String> values = result.computeIfAbsent(e.getElementsByTagName(nameTag).item(0).getTextContent().trim(),
+					n -> new ArrayList<>());
+			NodeList children = e.getElementsByTagName(childTag);
+			for (int j = 0; j < children.getLength(); j++)
+				values.add(children.item(j).getTextContent().trim());
+		}
+		return result;
+	}
+
+	@Test
+	@DisplayName("SVY-22029: template keeps only the WAR-only registrations; the shared ones come from the web-fragment.xml files")
+	void templateHasOnlyTheWarOnlyRegistrations() throws Exception {
+		Document doc = parse(template);
+		Map<String, String> filters = declared(doc, "filter", "filter-name", "filter-class");
+		Map<String, String> servlets = declared(doc, "servlet", "servlet-name", "servlet-class");
+		Map<String, List<String>> filterPatterns = mapped(doc, "filter-mapping", "filter-name", "url-pattern");
+		Map<String, List<String>> filterDispatchers = mapped(doc, "filter-mapping", "filter-name", "dispatcher");
+		Map<String, List<String>> servletPatterns = mapped(doc, "servlet-mapping", "servlet-name", "url-pattern");
+		String angular = "com.servoy.j2db.server.ngclient.AngularIndexPageFilter";
+		String locales = "com.servoy.j2db.server.ngclient.NGLocalesFilter";
+		String caching = "com.servoy.j2db.server.ngclient.NGCachingFilter";
+		String media = "com.servoy.j2db.server.ngclient.MediaResourcesServlet";
+		assertAll( //
+				() -> assertEquals(Map.of("SeparateSessionFilter", "org.sablo.filter.SeparateSessionFilter", angular, angular, locales,
+						locales, caching, caching), filters), //
+				() -> assertEquals(Map.of(media, media), servlets), //
+				() -> assertEquals(List.of("/*"), filterPatterns.get("SeparateSessionFilter")), //
+				() -> assertEquals(List.of("/solution/*"), filterPatterns.get(angular)), //
+				() -> assertEquals(List.of("/locales/*"), filterPatterns.get(locales)), //
+				() -> assertEquals(List.of("/wro/*"), filterPatterns.get(caching)), //
+				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(angular)), //
+				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(locales)), //
+				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(caching)), //
+				() -> assertEquals(List.of("/resources/*"), servletPatterns.get(media)), //
+				() -> assertEquals(Map.of(media, List.of("/resources/*")), servletPatterns, "no other servlet mapping"));
+	}
+
+	@Test
+	@DisplayName("SVY-22029: SeparateSessionFilter keeps its paths init-param and is the first filter mapping")
+	void separateSessionFilterKeepsItsPathsAndIsFirst() throws Exception {
+		Document doc = parse(template);
+		Element filter = (Element) doc.getDocumentElement().getElementsByTagName("filter").item(0);
+		Element firstMapping = (Element) doc.getDocumentElement().getElementsByTagName("filter-mapping").item(0);
+		assertAll( //
+				() -> assertEquals("SeparateSessionFilter", filter.getElementsByTagName("filter-name").item(0).getTextContent().trim()), //
+				() -> assertEquals("paths", filter.getElementsByTagName("param-name").item(0).getTextContent().trim()), //
+				() -> assertEquals("/rfb/:/websocket/:/solutions/:/solution/:/spec/:/resources/",
+						filter.getElementsByTagName("param-value").item(0).getTextContent().trim()), //
+				() -> assertEquals("SeparateSessionFilter",
+						firstMapping.getElementsByTagName("filter-name").item(0).getTextContent().trim()));
+	}
+
+	@Test
+	@DisplayName("SVY-22029: template no longer declares servoy_web_services or RootIndexPageFilter, and is not metadata-complete")
+	void templateHasNoSharedRegistrations_andScansAnnotations() throws Exception {
+		Document doc = parse(template);
+		assertAll( //
+				() -> assertEquals(0, count(template, "servoy_web_services")), //
+				() -> assertEquals(0, count(template, "RootIndexPageFilter")), //
+				() -> assertEquals(0, count(template, "WebServicesServlet")), //
+				// metadata-complete on the main web.xml would turn off the web-fragment.xml files as well
+				() -> assertEquals("", doc.getDocumentElement().getAttribute("metadata-complete")), //
+				() -> assertEquals(1, doc.getDocumentElement().getElementsByTagName("absolute-ordering").getLength()), //
+				() -> assertEquals(1, doc.getDocumentElement().getElementsByTagName("listener").getLength()));
 	}
 
 	@Test

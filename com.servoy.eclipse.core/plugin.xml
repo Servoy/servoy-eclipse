@@ -692,6 +692,13 @@
       </serviceprovider>
    </extension>
    <extension
+         point="org.apache.tomcat.bundlesprovider">
+      <bundlesprovider
+            class="com.servoy.eclipse.core.tomcat.BundlesProvider"
+            id="com.servoy.eclipse.core.bundlesprovider">
+      </bundlesprovider>
+   </extension>
+   <extension
          point="org.apache.tomcat.tomcatstartedlistener">
       <tomcatstartedlistener
             class="com.servoy.eclipse.core.tomcat.TomcatStartedListener"

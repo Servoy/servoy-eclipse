@@ -449,9 +449,9 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 			ServoyLog.logError("Failed to set developer startup mode.", e);
 		}
 
-		// The websocket SecurityFilter that normally sets the origin/host check is only
-		// configured in a deployed WAR, not in the developer/headless embedded server.
-		// Servoy
+		// The websocket origin/host check is not wanted in the developer/headless embedded
+		// server (the sablo SecurityFilter is registered there too, through the sablo
+		// web-fragment.xml, but the check itself must stay off). Servoy
 		// Developer disables the origin check for exactly this reason (see
 		// com.servoy.eclipse.core.Activator.startAppServer:
 		// GetHttpSessionConfigurator.setOriginCheck(DISABLE_ORIGIN_CHECK)). In
