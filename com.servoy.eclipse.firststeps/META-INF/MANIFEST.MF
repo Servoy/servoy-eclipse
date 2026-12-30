@@ -9,7 +9,7 @@ Import-Package: jakarta.servlet;version="[6.1.0,8.0.0)",
  jakarta.servlet.annotation;version="[6.1.0,8.0.0)",
  jakarta.servlet.http;version="[6.1.0,8.0.0)"
 Require-Bundle: servoy_shared,
- org.apache.tomcat;bundle-version="11.0.8",
+ org.apache.tomcat;bundle-version="11.0.30",
  org.eclipse.ui,
  org.eclipse.jface,
  com.servoy.eclipse.model,
