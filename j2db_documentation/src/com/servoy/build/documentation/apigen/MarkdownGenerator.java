@@ -152,7 +152,7 @@ public class MarkdownGenerator
 	private static Map<String, String> classNameMap = null;
 
 	private static final boolean TRACK_REFERENCES = false; //used to turn relative references to full urls toward docs.servoy.com
-	private static final boolean GENERATE_PGADMIN_DOCS = false; //properties from admin page
+	private static final boolean GENERATE_PGADMIN_DOCS = true; //properties from admin page
 	private static final boolean GENERATE_SERVER_DOCS = true; //properties from server plugins
 
 	private static final Set<String> IGNORED_UNDOCUMENTED_TYPES = Set.of(
@@ -502,6 +502,38 @@ public class MarkdownGenerator
 	}
 
 	/**
+	 * Finds the source root that contains the given source file of the server project. First the system property
+	 * <code>servoy.server.sourceRoot</code> is used, then the location of the class is used to find the source folder next to it.
+	 *
+	 * @return the source root with a trailing separator, or null if it could not be found
+	 */
+	private static String findServerSourceRoot(Class< ? > clazz, String classAsPath)
+	{
+		String configured = System.getProperty("servoy.server.sourceRoot");
+		if (configured != null && new File(configured, classAsPath).exists()) return configured + File.separator;
+
+		try
+		{
+			if (clazz.getProtectionDomain().getCodeSource() != null)
+			{
+				File dir = new File(clazz.getProtectionDomain().getCodeSource().getLocation().toURI());
+				// walk up from the class output folder (or jar) to the project folder that has a src folder with the source
+				while (dir != null)
+				{
+					File src = new File(dir, "src");
+					if (new File(src, classAsPath).exists()) return src.getPath() + File.separator;
+					dir = dir.getParentFile();
+				}
+			}
+		}
+		catch (Exception e)
+		{
+			Debug.error("Could not determine the source root of " + clazz.getName(), e);
+		}
+		return null;
+	}
+
+	/**
 	 * Loads import statements from ConfigServlet to build a mapping of simple class names to fully qualified names.
 	 *
 	 * @param map The map to populate with class name mappings
@@ -519,8 +551,8 @@ public class MarkdownGenerator
 			String classAsPath = className.replace('.', '/') + ".java";
 
 			// Try to find the source file
-			String sourceRoot = "/Users/marianvid/Servoy/git/master/server/j2db_server/src/";
-			File sourceFile = new File(sourceRoot, classAsPath);
+			String sourceRoot = findServerSourceRoot(configServletClass, classAsPath);
+			File sourceFile = sourceRoot != null ? new File(sourceRoot, classAsPath) : new File(classAsPath);
 
 			if (!sourceFile.exists())
 			{
