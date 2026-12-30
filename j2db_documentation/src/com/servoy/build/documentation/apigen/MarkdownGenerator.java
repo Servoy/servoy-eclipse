@@ -151,7 +151,7 @@ public class MarkdownGenerator
 	private static Map<String, String> classNameMap = null;
 
 	private static final boolean TRACK_REFERENCES = false; //used to turn relative references to full urls toward docs.servoy.com
-	private static final boolean GENERATE_PGADMIN_DOCS = false; //properties from admin page
+	private static final boolean GENERATE_PGADMIN_DOCS = true; //properties from admin page
 	private static final boolean GENERATE_SERVER_DOCS = true; //properties from server plugins
 
 	private static final Set<String> IGNORED_UNDOCUMENTED_TYPES = Set.of(
