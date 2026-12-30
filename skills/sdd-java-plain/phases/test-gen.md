@@ -115,10 +115,13 @@ comment where the exception is made.
   seam overload does not fit (for example: one helper wires the same seams for many classes). A partial
   mock without such a comment is a finding; with it, it is not.
 - **Stub by type, not by name.** `when(mock.method(args)).thenReturn(...)`,
-  `doReturn(x).when(mock).method(args)`, `thenAnswer` when the answer needs the arguments. Never
-  `mock(type, invocation -> switch (invocation.getMethod().getName()) ...)`, a map of answers keyed by
-  method-name strings, or a list of called method names to assert on: use `verify(mock).method(args)`,
-  `verify(mock, never())` and `ArgumentCaptor`. A default answer that reads the return type is fine.
+  `doReturn(x).when(mock).method(args)`, `thenAnswer` when the answer needs the arguments. Never a list
+  of called method names to assert on: use `verify(mock).method(args)`, `verify(mock, never())` and
+  `ArgumentCaptor`. A default answer that reads the return type is fine. An answer that chooses by
+  method name (`mock(type, invocation -> switch (invocation.getMethod().getName()) ...)`, a map of
+  answers keyed by method-name strings) is allowed only when a comment at that place says why typed
+  stubbing does not fit (for example a stand-in that must answer many methods of a wide interface, such
+  as a `ResultSet` or a settings class); without such a comment it is a finding.
 - **No name written as a string**, for a method or a field, unless the name itself is the behaviour
   under test (a naming rule read by reflection, a documented stub). Say so in the class comment.
 - **No mock to test serialization.** Serialize and read back the real class: a class that Mockito

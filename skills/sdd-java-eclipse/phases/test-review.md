@@ -158,10 +158,12 @@ it:
 - [ ] `java.lang.reflect.Proxy` to stub an interface: **Blocking** when a Mockito mock (with an
       answer when the stub needs behaviour) can do the same; acceptable only with a comment saying
       why a mock cannot.
-- [ ] Mocks answering by method name (`invocation.getMethod().getName()`, a `switch` or a map keyed by
-      method-name strings) and assertions on a list of called method names: **Blocking** (stub by type,
-      assert with `verify`). Also a method or field name written as a string in a test: **Blocking**,
-      unless the name itself is the behaviour under test and the class comment says so.
+- [ ] Assertions on a list of called method names: **Blocking** (assert with `verify`). Mocks answering by
+      method name (`invocation.getMethod().getName()`, a `switch` or a map keyed by method-name strings):
+      **Blocking** unless a comment at that place says why typed stubbing does not fit (for example a stand-in
+      that must answer many methods of a wide interface); with such a reason it is not a finding. A
+      method or field name written as a string in a test: **Blocking**, unless the name itself is the
+      behaviour under test and the class comment says so.
 - [ ] A Mockito mock used to test serialization: **Blocking** (serialize the real class; under OSGi the
       bundle class loader cannot read back a class that Mockito generated).
 - [ ] A `mockStatic` / `mockConstruction` where a wrapper method or a factory overload (closed list,
