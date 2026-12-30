@@ -190,19 +190,16 @@ class WarExporterPrecompressedWebXmlTest {
 		Map<String, List<String>> servletPatterns = mapped(doc, "servlet-mapping", "servlet-name", "url-pattern");
 		String angular = "com.servoy.j2db.server.ngclient.AngularIndexPageFilter";
 		String locales = "com.servoy.j2db.server.ngclient.NGLocalesFilter";
-		String caching = "com.servoy.j2db.server.ngclient.NGCachingFilter";
 		String media = "com.servoy.j2db.server.ngclient.MediaResourcesServlet";
 		assertAll( //
 				() -> assertEquals(Map.of("SeparateSessionFilter", "org.sablo.filter.SeparateSessionFilter", angular, angular, locales,
-						locales, caching, caching), filters), //
+						locales), filters), //
 				() -> assertEquals(Map.of(media, media), servlets), //
 				() -> assertEquals(List.of("/*"), filterPatterns.get("SeparateSessionFilter")), //
 				() -> assertEquals(List.of("/solution/*"), filterPatterns.get(angular)), //
 				() -> assertEquals(List.of("/locales/*"), filterPatterns.get(locales)), //
-				() -> assertEquals(List.of("/wro/*"), filterPatterns.get(caching)), //
 				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(angular)), //
 				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(locales)), //
-				() -> assertEquals(List.of("REQUEST", "FORWARD"), filterDispatchers.get(caching)), //
 				() -> assertEquals(List.of("/resources/*"), servletPatterns.get(media)), //
 				() -> assertEquals(Map.of(media, List.of("/resources/*")), servletPatterns, "no other servlet mapping"));
 	}
