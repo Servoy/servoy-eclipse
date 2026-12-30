@@ -165,7 +165,6 @@ class MarkdownGeneratorOutputTest {
 		}
 	}
 
-	@Disabled("server configuration docs disabled, ConfigServlet removed in SVY-22002; restored by the follow-up case")
 	@Test
 	void serverConfigurationPage_listsTheSectionsAndProperties() throws Exception {
 		File out = tempDir.resolve("config").toFile();
@@ -173,7 +172,7 @@ class MarkdownGeneratorOutputTest {
 		String readme = read(out.toPath().resolve("README.md"));
 		assertTrue(readme.startsWith("# Server Configuration Properties"),
 				readme.substring(0, Math.min(200, readme.length())));
-		assertTrue(readme.contains("## Locale Settings"), "a section of ConfigServlet.generalProperties");
+		assertTrue(readme.contains("## Locale Settings"), "a section of AdminSettingDefinitions.generalProperties");
 		assertTrue(readme.contains("| `locale.default` | *none* |"), "a property without a default value");
 	}
 }
