@@ -124,9 +124,12 @@ it:
       assert with `verify`). Also a method or field name written as a string in a test: **blocking**,
       unless the name itself is the behaviour under test and the class comment says so.
 - [ ] A Mockito mock used to test serialization: **blocking** (serialize the real class).
-- [ ] `mockStatic`, `mockConstruction`, a partial mock (`spy`, `CALLS_REAL_METHODS`) or a mock of the
-      class under test: **blocking** unless a comment says why a wrapper method or a factory overload
-      (closed list, point 2) cannot be added.
+- [ ] `mockStatic` or `mockConstruction`: **blocking** unless a comment says why a wrapper method or a
+      factory overload (closed list, point 2) cannot be added.
+- [ ] A mock of the class under test: **blocking**. A partial mock of it (`spy`, `CALLS_REAL_METHODS`):
+      **blocking** unless a comment at that place says why a plain subclass or a seam overload does not
+      fit (for example: one helper wires the same seams for many classes); with such a reason it is not
+      a finding.
 - [ ] A mock stubbed inside the argument of another `when(...)` / `thenReturn(...)`, or a shared static
       mock first used inside a `when(...)`: **blocking** (create it in a local variable first; the test
       passes or fails by the order of the tests).

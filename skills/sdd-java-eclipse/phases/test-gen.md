@@ -306,8 +306,10 @@ way around the rules above. An exception to any of these rules needs a clear rea
 comment where the exception is made.
 - **Mock a collaborator** (a server, a session, a repository, a servlet request or response, a static
   lookup behind a seam). Create a simple object for real when it can be created (a value object, a
-  dataset, a persist object from its factory). Never mock the class under test, and no partial mock of
-  it (`spy`, `CALLS_REAL_METHODS`) without a comment saying why.
+  dataset, a persist object from its factory). Never mock the class under test. A partial mock of it
+  (`spy`, `CALLS_REAL_METHODS`) is allowed when a comment at that place says why a plain subclass or a
+  seam overload does not fit (for example: one helper wires the same seams for many classes). A partial
+  mock without such a comment is a finding; with it, it is not.
 - **Stub by type, not by name.** `when(mock.method(args)).thenReturn(...)`,
   `doReturn(x).when(mock).method(args)`, `thenAnswer` when the answer needs the arguments. Never
   `mock(type, invocation -> switch (invocation.getMethod().getName()) ...)`, a map of answers keyed by

@@ -164,9 +164,12 @@ it:
       unless the name itself is the behaviour under test and the class comment says so.
 - [ ] A Mockito mock used to test serialization: **Blocking** (serialize the real class; under OSGi the
       bundle class loader cannot read back a class that Mockito generated).
-- [ ] A partial mock (`spy`, `CALLS_REAL_METHODS`) or a mock of the class under test, and a
-      `mockStatic` / `mockConstruction` where a wrapper method or a factory overload (closed list,
+- [ ] A `mockStatic` / `mockConstruction` where a wrapper method or a factory overload (closed list,
       point 2) could be added: **Blocking** unless a comment says why it cannot.
+- [ ] A mock of the class under test: **Blocking**. A partial mock of it (`spy`, `CALLS_REAL_METHODS`):
+      **Blocking** unless a comment at that place says why a plain subclass or a seam overload does not
+      fit (for example: one helper wires the same seams for many classes); with such a reason it is not
+      a finding.
 - [ ] A mock stubbed inside the argument of another `when(...)` / `thenReturn(...)`, or a shared static
       mock first used inside a `when(...)`: **Blocking** (create it in a local variable first; the test
       passes or fails by the order of the tests).
