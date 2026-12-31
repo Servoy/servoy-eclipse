@@ -18,6 +18,7 @@ package com.servoy.eclipse.core.repository;
 
 import java.beans.IntrospectionException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.rmi.RemoteException;
 import java.security.NoSuchAlgorithmException;
@@ -324,6 +325,8 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 								{
 									for (Pair<String, byte[]> wp : webPackages)
 									{
+										// defense in depth, the names are also checked when loaded
+										if (!isValidWebPackageName(wp.getLeft())) continue;
 										m.setTaskName("Writing Servoy package " + wp.getLeft());
 										wsa.setContents(root.getName() + "/" + SolutionSerializer.NG_PACKAGES_DIR_NAME + "/" + wp.getLeft(), wp.getRight());
 									}
@@ -539,6 +542,11 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 		String name = rootObjectImportInfo.info.name;
 		int typeId = rootObjectImportInfo.info.elementInfo.typeId;
 		String objectType = RepositoryHelper.getObjectTypeName(typeId);
+		// the name comes from the archive and becomes a project name or a file name in the workspace
+		if ((typeId == IRepository.SOLUTIONS || typeId == IRepository.STYLES) && !isPlainName(name))
+		{
+			throw new RepositoryException("Invalid " + objectType + " name in the imported archive: '" + sanitizeForLog(name) + "'");
+		}
 		RootObjectMetaData[] metadatas = null;
 		RootObjectMetaData rootObjectMetaData = null;
 		if (typeId == IRepository.SOLUTIONS)
@@ -899,6 +907,13 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 				String[] server_table = DataSourceUtils.getDBServernameTablename(dataSource);
 				String serverName = server_table[0];
 				String tableName = server_table[1];
+
+				// the server and table name come from the entry names of the archive and end up in a workspace path
+				if (!isPlainName(serverName) || (tableName != null && !isPlainName(tableName)))
+				{
+					ServoyLog.logError("Skipping data source with an invalid name in the imported archive: '" + sanitizeForLog(dataSource) + "'", null);
+					continue;
+				}
 
 				IFile dbiFile;
 				if (tableName == null)
@@ -1270,20 +1285,94 @@ public class XMLEclipseWorkspaceImportHandlerVersions11AndHigher implements IXML
 	@Override
 	public void loadWebPackage(String solutionName, String webPackageName, JarFile jarFile, JarEntry jarEntry)
 	{
+		// the archive is untrusted input: the name ends up in a workspace path, and the content is kept in memory until it is written
+		if (!isValidWebPackageName(webPackageName))
+		{
+			ServoyLog.logError("Skipping web package with an invalid name in the imported archive: '" + sanitizeForLog(webPackageName) + "'", null);
+			return;
+		}
+		if (jarEntry.getSize() > MAX_WEB_PACKAGE_SIZE)
+		{
+			ServoyLog.logError("Skipping web package '" + sanitizeForLog(webPackageName) + "' of the imported archive, it is larger than " +
+				MAX_WEB_PACKAGE_SIZE + " bytes", null);
+			return;
+		}
+		byte[] content;
+		try (InputStream is = jarFile.getInputStream(jarEntry))
+		{
+			// getSize() can be -1 (unknown) or wrong, so also limit what is really read
+			content = is.readNBytes(MAX_WEB_PACKAGE_SIZE + 1);
+		}
+		catch (IOException ex)
+		{
+			ServoyLog.logError(ex);
+			return;
+		}
+		if (content.length > MAX_WEB_PACKAGE_SIZE)
+		{
+			ServoyLog.logError("Skipping web package '" + sanitizeForLog(webPackageName) + "' of the imported archive, it is larger than " +
+				MAX_WEB_PACKAGE_SIZE + " bytes", null);
+			return;
+		}
 		List<Pair<String, byte[]>> solutionWebPackages = webPackages.get(solutionName);
 		if (solutionWebPackages == null)
 		{
 			solutionWebPackages = new ArrayList<Pair<String, byte[]>>();
 			webPackages.put(solutionName, solutionWebPackages);
 		}
-		try
+		solutionWebPackages.add(new Pair<String, byte[]>(webPackageName, content));
+	}
+
+	/**
+	 * Largest web package (one entry of ng_web_packages/) that is imported. The biggest packages in real solutions are about 3 MB (servoyextra, aggrid),
+	 * so this leaves a wide margin while keeping a hostile archive from filling the memory of the developer.
+	 */
+	static final int MAX_WEB_PACKAGE_SIZE = 64 * 1024 * 1024;
+
+	/**
+	 * A web package name from the archive becomes a file name below <solution>/ng_web_packages/, so it must be a plain relative path:
+	 * no empty name, no absolute path, no backslash or drive letter, no control characters and no '.' or '..' segments (the Eclipse Path collapses '..',
+	 * which would move the file out of that folder, even into another project).
+	 */
+	static boolean isValidWebPackageName(String name)
+	{
+		if (name == null || name.isEmpty() || name.startsWith("/") || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0) return false;
+		for (int i = 0; i < name.length(); i++)
 		{
-			solutionWebPackages.add(new Pair<String, byte[]>(webPackageName, Utils.getBytesFromInputStream(jarFile.getInputStream(jarEntry))));
+			if (Character.isISOControl(name.charAt(i))) return false;
 		}
-		catch (IOException ex)
+		for (String segment : name.split("/", -1))
 		{
-			ServoyLog.logError(ex);
+			if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) return false;
 		}
+		return true;
+	}
+
+	/**
+	 * A name from the archive that is used as one path segment (solution, style, server or table name): not empty, not '.' or '..', no path
+	 * separators, no drive letter colon and no control characters.
+	 */
+	static boolean isPlainName(String name)
+	{
+		if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")) return false;
+		for (int i = 0; i < name.length(); i++)
+		{
+			char c = name.charAt(i);
+			if (c == '/' || c == '\\' || c == ':' || Character.isISOControl(c)) return false;
+		}
+		return true;
+	}
+
+	private static String sanitizeForLog(String name)
+	{
+		if (name == null) return null;
+		StringBuilder sb = new StringBuilder(Math.min(name.length(), 200));
+		for (int i = 0; i < name.length() && i < 200; i++)
+		{
+			char c = name.charAt(i);
+			sb.append(Character.isISOControl(c) ? '?' : c);
+		}
+		return sb.toString();
 	}
 
 

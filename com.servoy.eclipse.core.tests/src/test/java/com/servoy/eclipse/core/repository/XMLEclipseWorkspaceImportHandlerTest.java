@@ -47,6 +47,7 @@ import java.util.jar.JarOutputStream;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.Path;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -549,6 +550,87 @@ class XMLEclipseWorkspaceImportHandlerTest
 		assertEquals("one", packages.get(0).getLeft());
 		assertEquals("one", new String(packages.get(0).getRight(), StandardCharsets.UTF_8));
 		assertNull(handler.getWebPackages("other"));
+	}
+
+	private File webPackageJar(File dir, String entryName, byte[] content) throws Exception
+	{
+		File jar = new File(dir, "import_" + System.nanoTime() + ".jar");
+		try (JarOutputStream out = new JarOutputStream(new FileOutputStream(jar)))
+		{
+			out.putNextEntry(new JarEntry(entryName));
+			out.write(content);
+			out.closeEntry();
+		}
+		return jar;
+	}
+
+	@Test
+	void theEclipsePathCollapsesDotDotSegmentsSoAHostileNameLeavesTheWebPackagesFolder()
+	{
+		// this is why the name must be validated: the path built by the import resolves into another project
+		assertEquals("otherproject/file", new Path("crm/ng_web_packages/../../otherproject/file").toString());
+	}
+
+	@Test
+	void hostileWebPackageNamesAreRejected(@TempDir File dir) throws Exception
+	{
+		String[] hostile = { "../x", "a/../../b", "/abs", "C:/x", "a\\b", "", "a/./b", "a//b", "a/..", "x\u0000y" };
+		for (String name : hostile)
+		{
+			File jar = webPackageJar(dir, "packages/entry.zip", "x".getBytes(StandardCharsets.UTF_8));
+			try (JarFile jarFile = new JarFile(jar))
+			{
+				handler.loadWebPackage("crm", name, jarFile, jarFile.getJarEntry("packages/entry.zip"));
+			}
+		}
+		assertNull(handler.getWebPackages("crm"));
+		assertFalse(XMLEclipseWorkspaceImportHandlerVersions11AndHigher.isValidWebPackageName(null));
+	}
+
+	@Test
+	void plainNamesAreAcceptedAndPathLikeNamesRejected()
+	{
+		for (String ok : new String[] { "crm", "my server", "a.b", "..x", "t_1" })
+		{
+			assertTrue(XMLEclipseWorkspaceImportHandlerVersions11AndHigher.isPlainName(ok), ok);
+		}
+		for (String bad : new String[] { null, "", ".", "..", "a/b", "..\\x", "a\\b", "C:x", "a\u0000b" })
+		{
+			assertFalse(XMLEclipseWorkspaceImportHandlerVersions11AndHigher.isPlainName(bad), String.valueOf(bad));
+		}
+	}
+
+	@Test
+	void aNormalNestedWebPackageNameIsKept(@TempDir File dir) throws Exception
+	{
+		File jar = webPackageJar(dir, "packages/entry.zip", "x".getBytes(StandardCharsets.UTF_8));
+		try (JarFile jarFile = new JarFile(jar))
+		{
+			handler.loadWebPackage("crm", "sub/one.zip", jarFile, jarFile.getJarEntry("packages/entry.zip"));
+		}
+		assertEquals("sub/one.zip", handler.getWebPackages("crm").get(0).getLeft());
+	}
+
+	@Test
+	void aWebPackageAboveTheSizeLimitIsSkipped(@TempDir File dir) throws Exception
+	{
+		File jar = webPackageJar(dir, "packages/big.zip", new byte[XMLEclipseWorkspaceImportHandlerVersions11AndHigher.MAX_WEB_PACKAGE_SIZE + 1]);
+		try (JarFile jarFile = new JarFile(jar))
+		{
+			handler.loadWebPackage("crm", "big.zip", jarFile, jarFile.getJarEntry("packages/big.zip"));
+		}
+		assertNull(handler.getWebPackages("crm"));
+	}
+
+	@Test
+	void aWebPackageAtTheSizeLimitIsKept(@TempDir File dir) throws Exception
+	{
+		File jar = webPackageJar(dir, "packages/ok.zip", new byte[XMLEclipseWorkspaceImportHandlerVersions11AndHigher.MAX_WEB_PACKAGE_SIZE]);
+		try (JarFile jarFile = new JarFile(jar))
+		{
+			handler.loadWebPackage("crm", "ok.zip", jarFile, jarFile.getJarEntry("packages/ok.zip"));
+		}
+		assertEquals(1, handler.getWebPackages("crm").size());
 	}
 
 	@Test
