@@ -164,21 +164,7 @@ class ActivatorLifecycleTest {
 	}
 
 	@Test
-	void theDefaultStateLocationSupplierReadsTheStateLocationOfTheStartedPlugin() throws Exception {
-		start(null);
-
-		assertEquals(stateDir.toFile(), Activator.stateLocationDirSupplier.get());
-	}
-
-	@Test
-	void theDefaultExtractionLogIsTheLogOfTheStartedPlugin() throws Exception {
-		start(null);
-
-		assertSame(started.log, Activator.extractionLogSupplier.get());
-	}
-
-	@Test
-	void theDefaultBundleLookupsReadTheResourceAndTheVersionOfThePlatformBundle() throws Exception {
+	void theBundleSeamsReadTheResourceAndTheVersionOfThePlatformBundle() throws Exception {
 		Bundle bundle = mock(Bundle.class);
 		URL archive = root.resolve("a.zip").toUri().toURL();
 		when(bundle.getResource("a.zip")).thenReturn(archive);
@@ -186,8 +172,8 @@ class ActivatorLifecycleTest {
 		try (MockedStatic<Platform> platform = mockStatic(Platform.class)) {
 			platform.when(() -> Platform.getBundle("my.plugin")).thenReturn(bundle);
 
-			assertAll(() -> assertSame(archive, Activator.bundleResourceLookup.apply("my.plugin", "a.zip")),
-					() -> assertEquals("1.2.3", Activator.bundleVersionLookup.apply("my.plugin")));
+			assertAll(() -> assertSame(archive, new Activator().getBundleResource("my.plugin", "a.zip")),
+					() -> assertEquals("1.2.3", new Activator().getBundleVersion("my.plugin")));
 		}
 	}
 

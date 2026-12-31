@@ -275,7 +275,7 @@ class ActivatorExtractionTest {
 	class SelectAndExtractRuntime {
 		@Test
 		void withoutNodeExtensionNothingIsBundledAndTheConfiguredPnpmWins() {
-			File[] selected = Activator.selectAndExtractRuntime(new IConfigurationElement[0], true,
+			File[] selected = new Activator().selectAndExtractRuntime(new IConfigurationElement[0], true,
 					"C:/tools/pnpm.exe");
 			assertAll(() -> assertNull(selected[0], "node"), () -> assertNull(selected[1], "npm"),
 					() -> assertEquals(new File("C:/tools/pnpm.exe"), selected[2], "configured pnpm"));
@@ -283,7 +283,7 @@ class ActivatorExtractionTest {
 
 		@Test
 		void withoutNodeExtensionAndNoConfiguredPnpmAllAreNull() {
-			File[] selected = Activator.selectAndExtractRuntime(new IConfigurationElement[0], false, null);
+			File[] selected = new Activator().selectAndExtractRuntime(new IConfigurationElement[0], false, null);
 			assertAll(() -> assertNull(selected[0]), () -> assertNull(selected[1]), () -> assertNull(selected[2]));
 		}
 	}

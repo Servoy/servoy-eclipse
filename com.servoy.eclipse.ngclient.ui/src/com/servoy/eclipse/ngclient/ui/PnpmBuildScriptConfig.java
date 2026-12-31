@@ -173,8 +173,14 @@ public class PnpmBuildScriptConfig
 	 */
 	public static Set<String> discoverPendingBuildScripts(File projectFolder, IProgressMonitor monitor, StringOutputStream console)
 	{
+		return discoverPendingBuildScripts(projectFolder, monitor, console, Activator.isPnpmMode());
+	}
+
+	/** Seam: the same as the public method, with the pnpm mode given by the caller; a test passes it instead of setting servoy.jsRuntime. */
+	static Set<String> discoverPendingBuildScripts(File projectFolder, IProgressMonitor monitor, StringOutputStream console, boolean pnpmMode)
+	{
 		Set<String> discovered = new LinkedHashSet<>();
-		if (projectFolder == null || !Activator.isPnpmMode()) return discovered;
+		if (projectFolder == null || !pnpmMode) return discovered;
 		try
 		{
 			// node_modules/.modules.yaml carries a versioned "ignoredBuilds" array for the installed tree - the
@@ -239,7 +245,13 @@ public class PnpmBuildScriptConfig
 	 */
 	public static void rebuildApprovedBuildScripts(File projectFolder, IProgressMonitor monitor, StringOutputStream console)
 	{
-		if (projectFolder == null || !Activator.isPnpmMode()) return;
+		rebuildApprovedBuildScripts(projectFolder, monitor, console, Activator.isPnpmMode());
+	}
+
+	/** Seam: the same as the public method, with the pnpm mode given by the caller; a test passes it instead of setting servoy.jsRuntime. */
+	static void rebuildApprovedBuildScripts(File projectFolder, IProgressMonitor monitor, StringOutputStream console, boolean pnpmMode)
+	{
+		if (projectFolder == null || !pnpmMode) return;
 		IProgressMonitor mon = monitor != null ? monitor : new NullProgressMonitor();
 		try
 		{
@@ -429,7 +441,13 @@ public class PnpmBuildScriptConfig
 	 */
 	public static void seedLockfileFromCommitted(IProject solutionProject, File projectFolder, StringOutputStream console)
 	{
-		if (solutionProject == null || projectFolder == null || !Activator.isPnpmMode()) return;
+		seedLockfileFromCommitted(solutionProject, projectFolder, console, Activator.isPnpmMode());
+	}
+
+	/** Seam: the same as the public method, with the pnpm mode given by the caller; a test passes it instead of setting servoy.jsRuntime. */
+	static void seedLockfileFromCommitted(IProject solutionProject, File projectFolder, StringOutputStream console, boolean pnpmMode)
+	{
+		if (solutionProject == null || projectFolder == null || !pnpmMode) return;
 		try
 		{
 			File webPackages = webPackagesFolder(solutionProject);
@@ -470,7 +488,13 @@ public class PnpmBuildScriptConfig
 	 */
 	public static void commitLockfileBack(IProject solutionProject, File projectFolder, StringOutputStream console)
 	{
-		if (solutionProject == null || projectFolder == null || !Activator.isPnpmMode()) return;
+		commitLockfileBack(solutionProject, projectFolder, console, Activator.isPnpmMode());
+	}
+
+	/** Seam: the same as the public method, with the pnpm mode given by the caller; a test passes it instead of setting servoy.jsRuntime. */
+	static void commitLockfileBack(IProject solutionProject, File projectFolder, StringOutputStream console, boolean pnpmMode)
+	{
+		if (solutionProject == null || projectFolder == null || !pnpmMode) return;
 		try
 		{
 			File generatedLock = new File(projectFolder, PNPM_LOCK_YAML);

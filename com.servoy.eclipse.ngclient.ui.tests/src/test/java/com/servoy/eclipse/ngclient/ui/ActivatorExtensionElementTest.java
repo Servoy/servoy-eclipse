@@ -6,8 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,14 +24,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.ILog;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -45,38 +44,21 @@ class ActivatorExtensionElementTest {
 	private final Map<String, URL> archives = new HashMap<>();
 	private final List<String> lookups = new ArrayList<>();
 
-	private Supplier<File> originalStateLocation;
-	private BiFunction<String, String, URL> originalResourceLookup;
-	private Function<String, String> originalVersionLookup;
-	private Supplier<ILog> originalLogSupplier;
-	private BooleanSupplier originalPnpmMode;
+	private Activator activator;
 
 	@BeforeEach
 	void setUp() throws IOException {
-		originalStateLocation = Activator.stateLocationDirSupplier;
-		originalResourceLookup = Activator.bundleResourceLookup;
-		originalVersionLookup = Activator.bundleVersionLookup;
-		originalLogSupplier = Activator.extractionLogSupplier;
-		originalPnpmMode = Activator.pnpmModeSupplier;
-
 		stateDir = Files.createDirectory(root.resolve("state")).toFile();
 		log = mock(ILog.class);
-		Activator.stateLocationDirSupplier = () -> stateDir;
-		Activator.bundleResourceLookup = (pluginId, archive) -> {
-			lookups.add(pluginId + ":" + archive);
-			return archives.get(pluginId + ":" + archive);
-		};
-		Activator.bundleVersionLookup = pluginId -> "7.8.9";
-		Activator.extractionLogSupplier = () -> log;
-	}
-
-	@AfterEach
-	void tearDown() {
-		Activator.stateLocationDirSupplier = originalStateLocation;
-		Activator.bundleResourceLookup = originalResourceLookup;
-		Activator.bundleVersionLookup = originalVersionLookup;
-		Activator.extractionLogSupplier = originalLogSupplier;
-		Activator.pnpmModeSupplier = originalPnpmMode;
+		activator = spy(new Activator());
+		doReturn(new org.eclipse.core.runtime.Path(stateDir.getPath())).when(activator).getStateLocation();
+		doReturn(log).when(activator).getLog();
+		doAnswer(invocation -> {
+			String key = invocation.getArgument(0) + ":" + invocation.getArgument(1);
+			lookups.add(key);
+			return archives.get(key);
+		}).when(activator).getBundleResource(anyString(), anyString());
+		doReturn("7.8.9").when(activator).getBundleVersion(anyString());
 	}
 
 	private void register(String pluginId, String archive, byte[] zip) throws IOException {
@@ -110,7 +92,7 @@ class ActivatorExtensionElementTest {
 		IConfigurationElement first = element(PLUGIN, "1.0.0", true);
 		IConfigurationElement second = element("other.plugin", "1.0.0", true);
 
-		File[] selected = Activator.selectAndExtractRuntime(new IConfigurationElement[] { first, second }, false, null);
+		File[] selected = activator.selectAndExtractRuntime(new IConfigurationElement[] { first, second }, false, null);
 
 		assertAll(() -> assertEquals(new File(stateDir, "node-v1/node.exe"), selected[0]),
 				() -> assertEquals("node", Files.readString(selected[0].toPath())),
@@ -126,7 +108,7 @@ class ActivatorExtensionElementTest {
 	void pnpmModeAlsoExtractsTheDeclaredPnpmIntoItsVersionDirectory() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "pnpm");
 
-		File[] selected = Activator
+		File[] selected = activator
 				.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, "12.5.1", true) }, true, null);
 
 		assertAll(() -> assertEquals(new File(stateDir, "pnpm-12.5.1/pnpm.exe"), selected[2]),
@@ -139,7 +121,7 @@ class ActivatorExtensionElementTest {
 	void pnpmModeWithoutADeclaredPnpmPathLeavesPnpmNull() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "pnpm");
 
-		File[] selected = Activator
+		File[] selected = activator
 				.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, null, false) }, true, null);
 
 		assertAll(() -> assertNull(selected[2]), () -> assertFalse(new File(stateDir, ".pnpmgenerated").exists()),
@@ -150,7 +132,7 @@ class ActivatorExtensionElementTest {
 	void aConfiguredPnpmPathWinsOverTheBundledOne() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "pnpm");
 
-		File[] selected = Activator.selectAndExtractRuntime(
+		File[] selected = activator.selectAndExtractRuntime(
 				new IConfigurationElement[] { element(PLUGIN, "12.5.1", true) }, true, "C:/tools/pnpm.exe");
 
 		assertAll(() -> assertEquals(new File("C:/tools/pnpm.exe"), selected[2]),
@@ -161,11 +143,11 @@ class ActivatorExtensionElementTest {
 	void secondRunSkipsNodeAndPnpmExtractionWhenMarkersAndFilesExist() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "pnpm");
 		IConfigurationElement[] cf = { element(PLUGIN, "12.5.1", true) };
-		Activator.selectAndExtractRuntime(cf, true, null);
+		activator.selectAndExtractRuntime(cf, true, null);
 		int lookupsAfterFirstRun = lookups.size();
 		Files.writeString(new File(stateDir, "node-v1/node.exe").toPath(), "modified");
 
-		File[] second = Activator.selectAndExtractRuntime(cf, true, null);
+		File[] second = activator.selectAndExtractRuntime(cf, true, null);
 
 		assertAll(() -> assertEquals(lookupsAfterFirstRun, lookups.size(), "no archive is looked up again: " + lookups),
 				() -> assertEquals("modified", Files.readString(second[0].toPath()), "not extracted again"),
@@ -175,10 +157,10 @@ class ActivatorExtensionElementTest {
 	@Test
 	void aNewPnpmVersionTokenReExtractsPnpmAndRemovesOnlyTheOldPnpmDirectory() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "old");
-		Activator.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, "12.5.1", true) }, true, null);
+		activator.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, "12.5.1", true) }, true, null);
 		register(PLUGIN, "pnpm.zip", TestArchives.zip("pnpm.exe", "new"));
 
-		File[] selected = Activator
+		File[] selected = activator
 				.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, "12.6.0", true) }, true, null);
 
 		assertAll(() -> assertEquals(new File(stateDir, "pnpm-12.6.0/pnpm.exe"), selected[2]),
@@ -192,7 +174,7 @@ class ActivatorExtensionElementTest {
 	void withoutAPnpmVersionAttributeTheBundleVersionIsTheToken() throws Exception {
 		registerNodeAndPnpm(PLUGIN, "pnpm");
 
-		File[] selected = Activator.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, " ", true) },
+		File[] selected = activator.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, " ", true) },
 				true, null);
 
 		assertAll(() -> assertEquals(new File(stateDir, "pnpm-7.8.9/pnpm.exe"), selected[2]),
@@ -203,7 +185,7 @@ class ActivatorExtensionElementTest {
 	void missingPnpmArchiveLogsAndLeavesPnpmNullButKeepsNode() throws Exception {
 		register(PLUGIN, "node.zip", TestArchives.zip("node-v1/node.exe", "node", "node-v1/npm/cli.js", "npm"));
 
-		File[] selected = Activator
+		File[] selected = activator
 				.selectAndExtractRuntime(new IConfigurationElement[] { element(PLUGIN, "12.5.1", true) }, true, null);
 
 		assertAll(() -> assertNull(selected[2]), () -> assertEquals("node", Files.readString(selected[0].toPath())),
@@ -220,16 +202,8 @@ class ActivatorExtensionElementTest {
 	void missingNodeArchiveLogsAndCurrentlyEndsInANullPointerException() {
 		IConfigurationElement[] cf = { element(PLUGIN, "12.5.1", true) };
 
-		assertThrows(NullPointerException.class, () -> Activator.selectAndExtractRuntime(cf, false, null));
+		assertThrows(NullPointerException.class, () -> activator.selectAndExtractRuntime(cf, false, null));
 
 		verify(log).info(contains("couldn't create nodejs install from plugin " + PLUGIN + " and archive: node.zip"));
-	}
-
-	@Test
-	void isPnpmModeFollowsTheModeSupplier() {
-		Activator.pnpmModeSupplier = () -> true;
-		assertTrue(Activator.isPnpmMode());
-		Activator.pnpmModeSupplier = () -> false;
-		assertFalse(Activator.isPnpmMode());
 	}
 }

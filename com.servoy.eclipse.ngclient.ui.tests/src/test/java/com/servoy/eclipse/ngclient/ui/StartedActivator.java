@@ -6,17 +6,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 
-import java.io.File;
-import java.net.URL;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
-import org.eclipse.core.runtime.IExtensionRegistry;
 import org.eclipse.core.runtime.ILog;
 import org.mockito.MockedStatic;
 import org.osgi.framework.Bundle;
@@ -27,7 +20,7 @@ import com.servoy.eclipse.model.ServoyModelFinder;
  * A started {@link Activator} for plain tests: a spy (so the final Plugin accessors that need a running bundle can be
  * stubbed) whose log, state location and bundle are mocks / a temp folder, and that is the
  * {@link Activator#getInstance()} until {@link #close()}. Closing puts back the Activator singleton, the node
- * extraction guard, the replaceable suppliers and the system properties the Activator reads, and releases the static
+ * extraction guard and the system properties the Activator reads, and releases the static
  * mock of the {@link ServoyModelFinder} (which answers null unless the test stubs it).
  */
 public final class StartedActivator implements AutoCloseable {
@@ -42,12 +35,6 @@ public final class StartedActivator implements AutoCloseable {
 
 	private final boolean originalDisabled;
 	private final Map<String, String> originalProperties = new HashMap<>();
-	private final Supplier<File> originalStateLocation = Activator.stateLocationDirSupplier;
-	private final BiFunction<String, String, URL> originalResourceLookup = Activator.bundleResourceLookup;
-	private final Function<String, String> originalVersionLookup = Activator.bundleVersionLookup;
-	private final Supplier<ILog> originalLogSupplier = Activator.extractionLogSupplier;
-	private final Supplier<IExtensionRegistry> originalRegistrySupplier = Activator.extensionRegistrySupplier;
-	private final BooleanSupplier originalPnpmMode = Activator.pnpmModeSupplier;
 
 	/**
 	 * @param ng2TargetFolder the value of servoy.ng2.target.folder while starting, or null for none
@@ -111,12 +98,6 @@ public final class StartedActivator implements AutoCloseable {
 		} finally {
 			finder.close();
 			setInstance(null);
-			Activator.stateLocationDirSupplier = originalStateLocation;
-			Activator.bundleResourceLookup = originalResourceLookup;
-			Activator.bundleVersionLookup = originalVersionLookup;
-			Activator.extractionLogSupplier = originalLogSupplier;
-			Activator.extensionRegistrySupplier = originalRegistrySupplier;
-			Activator.pnpmModeSupplier = originalPnpmMode;
 			originalProperties.forEach((name, value) -> {
 				if (value == null)
 					System.clearProperty(name);

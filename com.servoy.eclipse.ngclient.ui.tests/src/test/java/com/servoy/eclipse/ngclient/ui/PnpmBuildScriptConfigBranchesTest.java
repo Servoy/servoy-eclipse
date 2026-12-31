@@ -15,13 +15,11 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.IPath;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,18 +33,10 @@ class PnpmBuildScriptConfigBranchesTest {
 	Path root;
 
 	private File projectFolder;
-	private BooleanSupplier originalPnpmMode;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		originalPnpmMode = Activator.pnpmModeSupplier;
-		Activator.pnpmModeSupplier = () -> true;
 		projectFolder = Files.createDirectory(root.resolve("target-solution")).toFile();
-	}
-
-	@AfterEach
-	void tearDown() {
-		Activator.pnpmModeSupplier = originalPnpmMode;
 	}
 
 	private File modulesYaml() throws Exception {
@@ -62,7 +52,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.writeString(modulesYaml().toPath(), "ignoredBuilds: [\"esbuild@0.28.1\", \"lmdb@3.5.6\"]\n");
 			TestConsole console = new TestConsole();
 
-			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console);
+			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console, true);
 
 			assertAll(() -> assertEquals(Set.of("esbuild@0.28.1", "lmdb@3.5.6"), found),
 					() -> assertTrue(console.text().contains("pending build scripts: [esbuild@0.28.1, lmdb@3.5.6]"),
@@ -74,7 +64,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.createDirectories(new File(projectFolder, "node_modules").toPath());
 			TestConsole console = new TestConsole();
 
-			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console);
+			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console, true);
 
 			assertAll(() -> assertTrue(found.isEmpty()),
 					() -> assertTrue(
@@ -86,7 +76,7 @@ class PnpmBuildScriptConfigBranchesTest {
 		void withoutNodeModulesNothingIsPendingAndNoWarningIsWritten() {
 			TestConsole console = new TestConsole();
 
-			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console);
+			Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, console, true);
 
 			assertAll(() -> assertTrue(found.isEmpty()), () -> assertFalse(console.text().contains("WARNING")));
 		}
@@ -94,14 +84,13 @@ class PnpmBuildScriptConfigBranchesTest {
 		@Test
 		void outsidePnpmModeNothingIsDiscovered() throws Exception {
 			Files.writeString(modulesYaml().toPath(), "ignoredBuilds: [\"esbuild@0.28.1\"]\n");
-			Activator.pnpmModeSupplier = () -> false;
 
-			assertTrue(PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, null).isEmpty());
+			assertTrue(PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, null, false).isEmpty());
 		}
 
 		@Test
 		void nullProjectFolderDiscoversNothing() {
-			assertTrue(PnpmBuildScriptConfig.discoverPendingBuildScripts(null, null, null).isEmpty());
+			assertTrue(PnpmBuildScriptConfig.discoverPendingBuildScripts(null, null, null, true).isEmpty());
 		}
 	}
 
@@ -150,7 +139,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.writeString(new File(webPackages, "package.json").toPath(), "pkg");
 			TestConsole console = new TestConsole();
 
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, console);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, console, true);
 
 			assertAll(() -> assertEquals("lock", Files.readString(new File(projectFolder, "pnpm-lock.yaml").toPath())),
 					() -> assertEquals("pkg", Files.readString(new File(projectFolder, "package.json").toPath())),
@@ -162,7 +151,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.createDirectories(webPackages.toPath());
 			Files.writeString(new File(webPackages, "pnpm-lock.yaml").toPath(), "lock");
 
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null, true);
 
 			assertAll(() -> assertTrue(new File(projectFolder, "pnpm-lock.yaml").exists()),
 					() -> assertFalse(new File(projectFolder, "package.json").exists()));
@@ -173,7 +162,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.createDirectories(webPackages.toPath());
 			Files.writeString(new File(webPackages, "package.json").toPath(), "pkg");
 
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null, true);
 
 			assertFalse(new File(projectFolder, "package.json").exists(),
 					"package.json is only seeded together with the lockfile");
@@ -184,11 +173,9 @@ class PnpmBuildScriptConfigBranchesTest {
 			Files.createDirectories(webPackages.toPath());
 			Files.writeString(new File(webPackages, "pnpm-lock.yaml").toPath(), "lock");
 
-			Activator.pnpmModeSupplier = () -> false;
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null);
-			Activator.pnpmModeSupplier = () -> true;
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(null, projectFolder, null);
-			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, null, null);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null, false);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(null, projectFolder, null, true);
+			PnpmBuildScriptConfig.seedLockfileFromCommitted(project, null, null, true);
 
 			assertFalse(new File(projectFolder, "pnpm-lock.yaml").exists());
 		}
@@ -201,7 +188,7 @@ class PnpmBuildScriptConfigBranchesTest {
 			when(project.getFolder(SolutionSerializer.NG_PACKAGES_DIR_NAME)).thenReturn(webPackagesFolder);
 			TestConsole console = new TestConsole();
 
-			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, console);
+			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, console, true);
 
 			assertAll(
 					() -> assertEquals("generated-lock",
@@ -215,10 +202,9 @@ class PnpmBuildScriptConfigBranchesTest {
 
 		@Test
 		void commitBackWithoutAGeneratedLockfileOrOutsidePnpmModeDoesNothing() throws Exception {
-			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null);
+			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null, true);
 			Files.writeString(new File(projectFolder, "pnpm-lock.yaml").toPath(), "generated-lock");
-			Activator.pnpmModeSupplier = () -> false;
-			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null);
+			PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null, false);
 
 			assertAll(() -> assertFalse(webPackages.exists()),
 					() -> verify(webPackagesFolder, never()).refreshLocal(eq(IResource.DEPTH_ONE), any()));

@@ -21,9 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -160,24 +164,15 @@ class ActivatorExtractionFailuresTest {
 		when(element.getAttribute("pnpmPath")).thenReturn("pnpm.exe");
 		when(element.getAttribute("pnpmArchive")).thenReturn("pnpm.zip");
 		when(element.getAttribute("pnpmVersion")).thenReturn("  ");
-		var originalState = Activator.stateLocationDirSupplier;
-		var originalLookup = Activator.bundleResourceLookup;
-		var originalVersion = Activator.bundleVersionLookup;
-		var originalLog = Activator.extractionLogSupplier;
-		try {
-			Activator.stateLocationDirSupplier = () -> baseDir;
-			Activator.bundleResourceLookup = (pluginId, archive) -> archives.get(pluginId + ":" + archive);
-			Activator.bundleVersionLookup = pluginId -> "4.5.6";
-			Activator.extractionLogSupplier = () -> log;
+		Activator activator = spy(new Activator());
+		doReturn(new org.eclipse.core.runtime.Path(baseDir.getPath())).when(activator).getStateLocation();
+		doReturn(log).when(activator).getLog();
+		doAnswer(invocation -> archives.get(invocation.getArgument(0) + ":" + invocation.getArgument(1))).when(activator)
+				.getBundleResource(anyString(), anyString());
+		doReturn("4.5.6").when(activator).getBundleVersion(anyString());
 
-			File[] selected = Activator.selectAndExtractRuntime(new IConfigurationElement[] { element }, true, null);
+		File[] selected = activator.selectAndExtractRuntime(new IConfigurationElement[] { element }, true, null);
 
-			assertEquals(new File(new File(baseDir, "pnpm-4.5.6"), "pnpm.exe"), selected[2]);
-		} finally {
-			Activator.stateLocationDirSupplier = originalState;
-			Activator.bundleResourceLookup = originalLookup;
-			Activator.bundleVersionLookup = originalVersion;
-			Activator.extractionLogSupplier = originalLog;
-		}
+		assertEquals(new File(new File(baseDir, "pnpm-4.5.6"), "pnpm.exe"), selected[2]);
 	}
 }

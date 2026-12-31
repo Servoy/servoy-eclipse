@@ -9,10 +9,6 @@ import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.text.StringEscapeUtils;
@@ -58,21 +54,6 @@ public class Activator extends Plugin
 	 * and then each test class can change it at will.
 	 */
 	private static volatile boolean nodeExtractionAndTitaniumBuildDisabled = ModelUtils.isTestRunning();
-
-	/** Replaceable (tests) source of the plugin state location directory the node / pnpm installs are extracted into. */
-	public static Supplier<File> stateLocationDirSupplier = () -> plugin.getStateLocation().toFile();
-
-	/** Replaceable (tests): resolves an archive path of the given contributing bundle id to a URL (or null when not found). */
-	public static BiFunction<String, String, URL> bundleResourceLookup = (pluginId, archive) -> Platform.getBundle(pluginId).getResource(archive);
-
-	/** Replaceable (tests): resolves the version of the given contributing bundle id. */
-	public static Function<String, String> bundleVersionLookup = pluginId -> Platform.getBundle(pluginId).getVersion().toString();
-
-	/** Replaceable (tests): the extension registry the node extraction job reads the nodejs extension from. */
-	public static Supplier<IExtensionRegistry> extensionRegistrySupplier = Platform::getExtensionRegistry;
-
-	/** Replaceable (tests): the log used by the extension element extraction. */
-	public static Supplier<ILog> extractionLogSupplier = () -> getInstance().getLog();
 
 	private File nodePath;
 	private File npmPath;
@@ -211,9 +192,9 @@ public class Activator extends Plugin
 				@Override
 				protected IStatus run(IProgressMonitor monitor)
 				{
-					IExtensionRegistry registry = extensionRegistrySupplier.get();
+					IExtensionRegistry registry = getExtensionRegistry();
 					IConfigurationElement[] cf = registry.getConfigurationElementsFor(PLUGIN_ID, NODEJS_EXTENSION);
-					File[] selected = selectAndExtractRuntime(cf, isPnpmMode(), pnpmPth);
+					File[] selected = selectAndExtractRuntime(cf, isPnpmModeActive(), pnpmPth);
 					nodePath = selected[0];
 					npmPath = selected[1];
 					pnpmPath = selected[2];
@@ -230,16 +211,38 @@ public class Activator extends Plugin
 	 */
 	public static boolean isPnpmMode()
 	{
-		return pnpmModeSupplier.getAsBoolean();
-	}
-
-	/** Replaceable (tests): decides {@link #isPnpmMode()}; the default reads servoy.jsRuntime through the plugin instance. */
-	public static BooleanSupplier pnpmModeSupplier = () -> {
 		Activator instance = getInstance();
 		if (instance == null) return false;
 		String jsRuntime = Activator.getSystemOrEvironmentProperty("servoy.jsRuntime");
 		return "pnpm".equalsIgnoreCase(jsRuntime);
-	};
+	}
+
+	/**
+	 * Seam: the pnpm mode as seen by this instance; a test overrides it to run the node extraction and the command creation
+	 * in either mode without setting the servoy.jsRuntime property.
+	 */
+	boolean isPnpmModeActive()
+	{
+		return isPnpmMode();
+	}
+
+	/** Seam: the extension registry the node extraction job reads the nodejs extension from; a test supplies its own registry. */
+	IExtensionRegistry getExtensionRegistry()
+	{
+		return Platform.getExtensionRegistry();
+	}
+
+	/** Seam: resolves an archive path of the contributing bundle to a URL (or null when not found); a test supplies its own archive. */
+	URL getBundleResource(String pluginId, String archive)
+	{
+		return Platform.getBundle(pluginId).getResource(archive);
+	}
+
+	/** Seam: the version of the contributing bundle; a test supplies a fixed version. */
+	String getBundleVersion(String pluginId)
+	{
+		return Platform.getBundle(pluginId).getVersion().toString();
+	}
 
 	/**
 	 * @return the projectFolder
@@ -288,7 +291,7 @@ public class Activator extends Plugin
 	 *
 	 * @return an array of {node, npm, pnpm}, each possibly <code>null</code>
 	 */
-	public static File[] selectAndExtractRuntime(IConfigurationElement[] cf, boolean pnpmMode, String configuredPnpmPath)
+	File[] selectAndExtractRuntime(IConfigurationElement[] cf, boolean pnpmMode, String configuredPnpmPath)
 	{
 		File node = null;
 		File npm = null;
@@ -318,30 +321,30 @@ public class Activator extends Plugin
 		return new File[] { node, npm, pnpm };
 	}
 
-	private static File extractPath(IConfigurationElement element, String attribute, boolean deletePreviousPaths)
+	private File extractPath(IConfigurationElement element, String attribute, boolean deletePreviousPaths)
 	{
 		return extractPath(element, attribute, "archive", deletePreviousPaths);
 	}
 
-	private static File extractPath(IConfigurationElement element, String attribute, String archiveAttribute, boolean deletePreviousPaths)
+	private File extractPath(IConfigurationElement element, String attribute, String archiveAttribute, boolean deletePreviousPaths)
 	{
 		String pluginId = element.getNamespaceIdentifier();
 		String path = element.getAttribute(attribute);
-		File baseDir = stateLocationDirSupplier.get();
+		File baseDir = getStateLocation().toFile();
 		File file = new File(baseDir, path);
 		File fullyGenerated = new File(baseDir, ".fullygenerated");
 		URL archiveUrl = null;
 		if (!file.exists() || !fullyGenerated.exists())
 		{
 			String archive = element.getAttribute(archiveAttribute);
-			archiveUrl = bundleResourceLookup.apply(pluginId, archive);
+			archiveUrl = getBundleResource(pluginId, archive);
 			if (archiveUrl == null)
 			{
-				extractionLogSupplier.get().info("couldn't create nodejs install from plugin " + pluginId + " and archive: " + archive);
+				getLog().info("couldn't create nodejs install from plugin " + pluginId + " and archive: " + archive);
 				return null;
 			}
 		}
-		return extractPath(baseDir, archiveUrl, path, deletePreviousPaths, extractionLogSupplier.get());
+		return extractPath(baseDir, archiveUrl, path, deletePreviousPaths, getLog());
 	}
 
 	/**
@@ -436,11 +439,11 @@ public class Activator extends Plugin
 	 * @return the pnpm binary {@link File} inside its version sub-dir, or <code>null</code> if the pnpm archive
 	 *         could not be resolved
 	 */
-	private static File extractPnpmPath(IConfigurationElement element)
+	private File extractPnpmPath(IConfigurationElement element)
 	{
 		String pluginId = element.getNamespaceIdentifier();
 		String path = element.getAttribute("pnpmPath");
-		File baseDir = stateLocationDirSupplier.get();
+		File baseDir = getStateLocation().toFile();
 
 		// The pnpm version identity: the contributing bundle's version bumps whenever the shipped pnpm payload
 		// changes, so it is a stable token for "which pnpm is on disk". An optional pnpmVersion attribute may
@@ -448,21 +451,21 @@ public class Activator extends Plugin
 		String currentToken = element.getAttribute("pnpmVersion");
 		if (currentToken == null || currentToken.isBlank())
 		{
-			currentToken = bundleVersionLookup.apply(pluginId);
+			currentToken = getBundleVersion(pluginId);
 		}
 
 		URL archiveUrl = null;
 		if (pnpmNeedsExtract(baseDir, path, currentToken))
 		{
 			String archive = element.getAttribute("pnpmArchive");
-			archiveUrl = bundleResourceLookup.apply(pluginId, archive);
+			archiveUrl = getBundleResource(pluginId, archive);
 			if (archiveUrl == null)
 			{
-				extractionLogSupplier.get().info("couldn't extract pnpm from plugin " + pluginId + " and archive: " + archive);
+				getLog().info("couldn't extract pnpm from plugin " + pluginId + " and archive: " + archive);
 				return null;
 			}
 		}
-		return extractPnpmPath(baseDir, archiveUrl, path, currentToken, extractionLogSupplier.get());
+		return extractPnpmPath(baseDir, archiveUrl, path, currentToken, getLog());
 	}
 
 	private static boolean pnpmNeedsExtract(File baseDir, String path, String currentToken)
@@ -581,7 +584,7 @@ public class Activator extends Plugin
 		{
 			return new NoOpNPMCommand(commandArguments);
 		}
-		if (isPnpmMode())
+		if (isPnpmModeActive())
 		{
 			if (pnpmPath == null)
 			{

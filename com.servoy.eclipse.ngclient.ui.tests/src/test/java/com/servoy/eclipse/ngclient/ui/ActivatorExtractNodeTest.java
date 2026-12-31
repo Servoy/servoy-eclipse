@@ -25,7 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.never;
@@ -74,10 +77,10 @@ class ActivatorExtractNodeTest {
 		registry = mock(IExtensionRegistry.class);
 		when(registry.getConfigurationElementsFor("com.servoy.eclipse.ngclient.ui", "nodejs"))
 				.thenReturn(new IConfigurationElement[0]);
-		Activator.extensionRegistrySupplier = () -> {
+		doAnswer(invocation -> {
 			registryReads.incrementAndGet();
 			return registry;
-		};
+		}).when(started.activator).getExtensionRegistry();
 		started.allowExtraction();
 	}
 
@@ -196,19 +199,14 @@ class ActivatorExtractNodeTest {
 		when(element.getAttribute("pnpmVersion")).thenReturn("3.4.5");
 		when(registry.getConfigurationElementsFor("com.servoy.eclipse.ngclient.ui", "nodejs"))
 				.thenReturn(new IConfigurationElement[] { element });
-		Activator.bundleResourceLookup = (pluginId, archive) -> {
-			try {
-				return (archive.equals("node.zip") ? nodeZip : pnpmZip).toUri().toURL();
-			} catch (java.net.MalformedURLException e) {
-				throw new IllegalStateException(e);
-			}
-		};
+		doAnswer(invocation -> (invocation.getArgument(1).equals("node.zip") ? nodeZip : pnpmZip).toUri().toURL())
+				.when(started.activator).getBundleResource(anyString(), anyString());
 	}
 
 	@Test
 	void theExtractionJobExtractsTheBundledNodeAndNpmAndInPnpmModeAlsoPnpm() throws Exception {
 		bundleNodeAndPnpm();
-		Activator.pnpmModeSupplier = () -> true;
+		doReturn(true).when(started.activator).isPnpmModeActive();
 		File stateDir = root.resolve("state").toFile();
 
 		extractAndWait();
@@ -235,7 +233,7 @@ class ActivatorExtractNodeTest {
 	void anExtractionThatAlreadyStartedIsNotStartedAgain() throws Exception {
 		CountDownLatch inJob = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
-		Activator.extensionRegistrySupplier = () -> {
+		doAnswer(invocation -> {
 			registryReads.incrementAndGet();
 			inJob.countDown();
 			try {
@@ -244,7 +242,7 @@ class ActivatorExtractNodeTest {
 				Thread.currentThread().interrupt();
 			}
 			return registry;
-		};
+		}).when(started.activator).getExtensionRegistry();
 
 		started.activator.extractNode();
 		assertTrue(inJob.await(20, TimeUnit.SECONDS), "the extraction job did not start");
@@ -329,7 +327,7 @@ class ActivatorExtractNodeTest {
 	void inPnpmModeTheCommandRunsThePnpmBinary() {
 		configureNodeAndNpm();
 		started.setProperty("servoy.pnpmPath", pnpm().getPath());
-		Activator.pnpmModeSupplier = () -> true;
+		doReturn(true).when(started.activator).isPnpmModeActive();
 		extractAndWait();
 
 		try (MockedConstruction<RunPNPMCommand> commands = mockConstruction(RunPNPMCommand.class,
@@ -345,7 +343,7 @@ class ActivatorExtractNodeTest {
 	@Test
 	void inPnpmModeWithoutAPnpmBinaryTheCommandIsANoOpAndAWarningIsLogged() {
 		configureNodeAndNpm();
-		Activator.pnpmModeSupplier = () -> true;
+		doReturn(true).when(started.activator).isPnpmModeActive();
 		extractAndWait();
 
 		IRunNPMCommand command = started.activator.createNPMCommand(root.toFile(), List.of("install"));

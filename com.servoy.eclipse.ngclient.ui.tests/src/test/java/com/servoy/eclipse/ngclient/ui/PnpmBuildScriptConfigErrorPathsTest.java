@@ -23,7 +23,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
@@ -48,15 +47,12 @@ class PnpmBuildScriptConfigErrorPathsTest {
 	Path root;
 
 	private File projectFolder;
-	private BooleanSupplier originalPnpmMode;
 	private ILog log;
 	private Activator activator;
 	private MockedStatic<Activator> activatorStatics;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		originalPnpmMode = Activator.pnpmModeSupplier;
-		Activator.pnpmModeSupplier = () -> true;
 		projectFolder = Files.createDirectory(root.resolve("target-solution")).toFile();
 		log = mock(ILog.class);
 		activator = mock(Activator.class);
@@ -68,7 +64,6 @@ class PnpmBuildScriptConfigErrorPathsTest {
 	@AfterEach
 	void tearDown() {
 		activatorStatics.close();
-		Activator.pnpmModeSupplier = originalPnpmMode;
 		Thread.interrupted();
 	}
 
@@ -120,7 +115,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 	void unreadableModulesYamlIsLoggedAndNothingIsDiscovered() throws Exception {
 		Files.createDirectories(new File(projectFolder, "node_modules/.modules.yaml").toPath());
 
-		Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, null);
+		Set<String> found = PnpmBuildScriptConfig.discoverPendingBuildScripts(projectFolder, null, null, true);
 
 		assertAll(() -> assertTrue(found.isEmpty()),
 				() -> verify(log).error(eq("Error running pnpm build-script discovery query in " + projectFolder),
@@ -135,7 +130,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		IProgressMonitor monitor = new NullProgressMonitor();
 		TestConsole console = new TestConsole();
 
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, monitor, console);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, monitor, console, true);
 
 		assertAll(() -> verify(rebuild).runCommand(monitor),
 				() -> assertTrue(console.text().contains("running 'pnpm rebuild'"), console.text()),
@@ -147,7 +142,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		IRunNPMCommand rebuild = mock(IRunNPMCommand.class);
 		when(activator.createNPMCommand(projectFolder, List.of("rebuild"))).thenReturn(rebuild);
 
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null, true);
 
 		verify(rebuild).runCommand(any(IProgressMonitor.class));
 	}
@@ -159,7 +154,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		when(activator.createNPMCommand(projectFolder, List.of("rebuild"))).thenReturn(rebuild);
 		TestConsole console = new TestConsole();
 
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, console);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, console, true);
 
 		assertTrue(console.text().contains("'pnpm rebuild' exit code was 3 (continuing)"), console.text());
 	}
@@ -171,7 +166,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		doThrow(failure).when(rebuild).runCommand(any(IProgressMonitor.class));
 		when(activator.createNPMCommand(projectFolder, List.of("rebuild"))).thenReturn(rebuild);
 
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null, true);
 
 		assertAll(() -> verify(log).error("Error running 'pnpm rebuild' in " + projectFolder, failure),
 				() -> assertFalse(Thread.currentThread().isInterrupted()));
@@ -184,7 +179,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		doThrow(failure).when(rebuild).runCommand(any(IProgressMonitor.class));
 		when(activator.createNPMCommand(projectFolder, List.of("rebuild"))).thenReturn(rebuild);
 
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null, true);
 
 		assertAll(() -> verify(log).error("Error running 'pnpm rebuild' in " + projectFolder, failure),
 				() -> assertTrue(Thread.currentThread().isInterrupted()));
@@ -192,9 +187,8 @@ class PnpmBuildScriptConfigErrorPathsTest {
 
 	@Test
 	void rebuildDoesNothingWithoutAFolderOrOutsidePnpmMode() throws Exception {
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(null, null, null);
-		Activator.pnpmModeSupplier = () -> false;
-		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(null, null, null, true);
+		PnpmBuildScriptConfig.rebuildApprovedBuildScripts(projectFolder, null, null, false);
 
 		verify(activator, never()).createNPMCommand(any(File.class), any());
 	}
@@ -221,7 +215,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		IProject project = mock(IProject.class);
 		webPackagesFolder(webPackages, project);
 
-		assertDoesNotThrow(() -> PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null));
+		assertDoesNotThrow(() -> PnpmBuildScriptConfig.seedLockfileFromCommitted(project, projectFolder, null, true));
 
 		verify(log).error(anyString(), any(IllegalArgumentException.class));
 	}
@@ -233,7 +227,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		IProject project = mock(IProject.class);
 		IFolder folder = webPackagesFolder(webPackages, project);
 
-		PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null);
+		PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null, true);
 
 		assertAll(
 				() -> assertEquals("generated-lock",
@@ -251,7 +245,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		CoreException failure = new CoreException(Status.error("refresh failed"));
 		doThrow(failure).when(folder).refreshLocal(eq(IResource.DEPTH_ONE), any());
 
-		PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null);
+		PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null, true);
 
 		assertAll(
 				() -> assertEquals("generated-lock",
@@ -268,7 +262,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 		IProject project = mock(IProject.class);
 		webPackagesFolder(webPackages, project);
 
-		assertDoesNotThrow(() -> PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null));
+		assertDoesNotThrow(() -> PnpmBuildScriptConfig.commitLockfileBack(project, projectFolder, null, true));
 
 		verify(log).error(
 				eq("Error committing package.json/pnpm-lock.yaml back to ng_web_packages in " + projectFolder),
@@ -278,7 +272,7 @@ class PnpmBuildScriptConfigErrorPathsTest {
 	@Test
 	void commitBackWithoutAProjectFolderDoesNothing() {
 		IProject project = mock(IProject.class);
-		PnpmBuildScriptConfig.commitLockfileBack(project, null, null);
+		PnpmBuildScriptConfig.commitLockfileBack(project, null, null, true);
 		org.mockito.Mockito.verifyNoInteractions(project);
 	}
 }
