@@ -117,22 +117,22 @@ public class CypressFormTestRunner extends AbstractWorkspaceExporter<CypressForm
 		autoCreateInMemoryTestTables();
 	}
 
-	/** Seam for tests: the running Servoy application server, or null. */
+	/** Seam: the running Servoy application server, or null. */
 	protected IApplicationServerSingleton getApplicationServer() {
 		return ApplicationServerRegistry.get();
 	}
 
-	/** Seam for tests: the registered starter of the embedded web server, or null. */
+	/** Seam: the registered starter of the embedded web server, or null. */
 	IWebServerStarter getWebServerStarter() {
 		return ApplicationServerRegistry.getService(IWebServerStarter.class);
 	}
 
-	/** Seam for tests: the DataModelManager of the active resources project, or null. */
+	/** Seam: the DataModelManager of the active resources project, or null. */
 	DataModelManager getDataModelManager() {
 		return ServoyModelFinder.getServoyModel().getDataModelManager();
 	}
 
-	/** Seam for tests: the executor that runs the form tests and reports to this runner's output. */
+	/** Seam: the executor that runs the form tests and reports to this runner's output. */
 	HeadlessFormTestExecutor createExecutor(CypressFormTestArgumentChest configuration) {
 		return new HeadlessFormTestExecutor(configuration, this::output, this::outputExtra);
 	}

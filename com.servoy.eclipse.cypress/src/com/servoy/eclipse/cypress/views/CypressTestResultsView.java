@@ -91,7 +91,7 @@ public class CypressTestResultsView extends ViewPart implements PropertyChangeLi
 		this(CypressTestSessionManager.getInstance());
 	}
 
-	/** Seam for tests: the session manager is passed in. */
+	/** Seam: the session manager is passed in. */
 	CypressTestResultsView(CypressTestSessionManager sessionManager) {
 		this.sessionManager = sessionManager;
 	}
@@ -415,12 +415,12 @@ public class CypressTestResultsView extends ViewPart implements PropertyChangeLi
 	}
 
 
-	/** Seam for tests: the toolbar of the view. */
+	/** Seam: the toolbar of the view. */
 	IToolBarManager getToolBarManager() {
 		return getViewSite().getActionBars().getToolBarManager();
 	}
 
-	/** Seam for tests: the shared workbench images. */
+	/** Seam: the shared workbench images. */
 	ISharedImages getSharedImages() {
 		return PlatformUI.getWorkbench().getSharedImages();
 	}

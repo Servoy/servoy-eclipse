@@ -791,8 +791,8 @@ public abstract class BaseFormPlaceElementCommand extends AbstractModelsCommand
 		return null;
 	}
 
-	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
-	protected void deleteObject(IPersist persist) throws RepositoryException
+	/** Seam: deletes the persist in the repository, so that a plain unit test needs no developer repository */
+	void deleteObject(IPersist persist) throws RepositoryException
 	{
 		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
 	}

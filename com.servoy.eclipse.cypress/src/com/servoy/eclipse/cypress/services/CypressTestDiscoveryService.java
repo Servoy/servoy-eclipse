@@ -188,7 +188,7 @@ public class CypressTestDiscoveryService {
 		return false;
 	}
 
-	/** Seam for tests: the cypress/e2e folder of the e2e-test-scripts project, or null. */
+	/** Seam: the cypress/e2e folder of the e2e-test-scripts project, or null. */
 	Path resolveE2EDir() {
 		try {
 			Path workspaceRoot = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
@@ -199,7 +199,7 @@ public class CypressTestDiscoveryService {
 		}
 	}
 
-	/** Seam for tests: the active Servoy project, or null. */
+	/** Seam: the active Servoy project, or null. */
 	com.servoy.eclipse.model.nature.ServoyProject getActiveProject() {
 		return com.servoy.eclipse.core.ServoyModelManager.getServoyModelManager().getServoyModel().getActiveProject();
 	}

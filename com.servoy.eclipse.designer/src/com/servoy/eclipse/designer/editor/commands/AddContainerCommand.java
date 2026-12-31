@@ -344,14 +344,14 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return null;
 	}
 
-	/** the form editor the command works on; a seam so that a plain unit test needs no workbench */
-	protected BaseVisualFormEditor getActiveEditor()
+	/** Seam: the form editor the command works on, so that a plain unit test needs no workbench */
+	BaseVisualFormEditor getActiveEditor()
 	{
 		return DesignerUtil.getActiveEditor();
 	}
 
-	/** the selection in the outline view, or null; a seam so that a plain unit test needs no workbench */
-	protected PersistContext getOutlineSelection()
+	/** Seam: the selection in the outline view, or null, so that a plain unit test needs no workbench */
+	PersistContext getOutlineSelection()
 	{
 		return DesignerUtil.getContentOutlineSelection();
 	}
@@ -372,8 +372,8 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return displayName + " [" + spec.getPackageName() + "]";
 	}
 
-	/** asks which template to add to the container, returns null when the dialog is cancelled; a seam so that a plain unit test needs no dialog */
-	protected Object selectTemplate(BaseVisualFormEditor activeEditor, AbstractContainer container)
+	/** Seam: asks which template to add to the container, returns null when the dialog is cancelled, so that a plain unit test needs no dialog */
+	Object selectTemplate(BaseVisualFormEditor activeEditor, AbstractContainer container)
 	{
 		TreeSelectDialog dialog = new TreeSelectDialog(activeEditor.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
 			FlatTreeContentProvider.INSTANCE, new LabelProvider()
@@ -393,8 +393,8 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return ((StructuredSelection)dialog.getSelection()).getFirstElement();
 	}
 
-	/** asks which component spec to add, returns null when the dialog is cancelled; a seam so that a plain unit test needs no dialog */
-	protected Object selectSpec(BaseVisualFormEditor activeEditor, List<WebObjectSpecification> specs)
+	/** Seam: asks which component spec to add, returns null when the dialog is cancelled, so that a plain unit test needs no dialog */
+	Object selectSpec(BaseVisualFormEditor activeEditor, List<WebObjectSpecification> specs)
 	{
 		LabelProvider labelProvider = new LabelProvider()
 		{
@@ -414,8 +414,8 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 		return ((StructuredSelection)dialog.getSelection()).getFirstElement();
 	}
 
-	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
-	protected void deleteObject(IPersist persist) throws RepositoryException
+	/** Seam: deletes the persist in the repository, so that a plain unit test needs no developer repository */
+	void deleteObject(IPersist persist) throws RepositoryException
 	{
 		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
 	}
@@ -580,7 +580,8 @@ public class AddContainerCommand extends AbstractHandler implements IHandler
 	}
 
 	/**
-	 * Test seam of {@link #computeNextLayoutContainerIndex(Form, IPersist)}. When flattenedSolution is null the own children of the parent are used.
+	 * Seam: the overload of {@link #computeNextLayoutContainerIndex(Form, IPersist)} that takes the flattened solution, so that a test passes its own.
+	 * When flattenedSolution is null the own children of the parent are used.
 	 */
 	static int computeNextLayoutContainerIndex(FlattenedSolution flattenedSolution, Form form, IPersist parent)
 	{

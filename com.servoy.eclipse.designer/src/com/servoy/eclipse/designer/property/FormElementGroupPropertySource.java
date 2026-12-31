@@ -376,14 +376,14 @@ public class FormElementGroupPropertySource implements IPropertySource, IModelSa
 		}
 	}
 
-	/** the validator for the names of elements; a seam so that a plain unit test does not start the real model */
-	protected IValidateName getNameValidator()
+	/** Seam: the validator for the names of elements, so that a plain unit test does not start the real model */
+	IValidateName getNameValidator()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel().getNameValidator();
 	}
 
-	/** the property source of an element in the context of the form; a seam so that a plain unit test needs no adapter manager */
-	protected IModelSavePropertySource createElementPropertySource(IPersist element)
+	/** Seam: the property source of an element in the context of the form, so that a plain unit test needs no adapter manager */
+	IModelSavePropertySource createElementPropertySource(IPersist element)
 	{
 		return PersistPropertySource.createPersistPropertySource(element, context == null ? (IPersist)element : context, false);
 	}

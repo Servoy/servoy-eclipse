@@ -696,8 +696,8 @@ public class EditorServiceHandler implements IServerService
 		return currentPersist instanceof LayoutContainer ? (LayoutContainer)currentPersist : null;
 	}
 
-	/** runs the call in the UI thread and returns its result; a seam so that the dispatching can be tested without a display */
-	protected Object runInUI(Callable<Object> callable) throws Exception
+	/** Seam: runs the call in the UI thread and returns its result, so that the dispatching can be tested without a display */
+	Object runInUI(Callable<Object> callable) throws Exception
 	{
 		return UIUtils.runInUI(callable);
 	}

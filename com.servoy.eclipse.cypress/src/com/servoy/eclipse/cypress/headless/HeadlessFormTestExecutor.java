@@ -31,7 +31,7 @@ public class HeadlessFormTestExecutor {
 				new CypressTestDiscoveryService());
 	}
 
-	/** Seam for tests: the collaborators are passed in instead of created. */
+	/** Seam: the collaborators are passed in instead of created. */
 	HeadlessFormTestExecutor(CypressFormTestArgumentChest arguments, Consumer<String> output,
 			Consumer<String> verboseOutput, FormSpecGenerator specGenerator, FormSpecRunner specRunner,
 			CypressTestDiscoveryService discoveryService) {

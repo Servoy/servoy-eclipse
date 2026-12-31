@@ -105,7 +105,7 @@ public class JSDocGenerator
 	}
 
 	/**
-	 * Seam for tests: the doc file content with the docs generated from the spec merged into it. runGenerator() only runs when
+	 * Seam: the doc file content with the docs generated from the spec merged into it. runGenerator() only runs when
 	 * ALLOW_EXECUTION is set, so the generation is tested through this method.
 	 *
 	 * @param originalContent the current content of the _doc.js file

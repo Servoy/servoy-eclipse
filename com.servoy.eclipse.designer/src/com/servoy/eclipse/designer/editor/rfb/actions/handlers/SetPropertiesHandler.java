@@ -62,14 +62,14 @@ public class SetPropertiesHandler implements IServerService
 		this.editorPart = editorPart;
 	}
 
-	/** creates the command that sets one property; a seam so that a plain unit test can avoid the static model lookup of the notifications */
-	protected SetPropertyCommand createSetPropertyCommand(String label, PersistPropertySource source, String propertyName, Object value)
+	/** Seam: creates the command that sets one property, so that a plain unit test can avoid the static model lookup of the notifications */
+	SetPropertyCommand createSetPropertyCommand(String label, PersistPropertySource source, String propertyName, Object value)
 	{
 		return new SetPropertyCommand(label, source, propertyName, value);
 	}
 
-	/** runs the change later in the UI thread; a seam so that the commands can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the change later in the UI thread, so that the commands can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}

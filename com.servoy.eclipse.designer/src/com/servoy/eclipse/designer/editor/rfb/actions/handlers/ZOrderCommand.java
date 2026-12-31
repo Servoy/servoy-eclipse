@@ -128,8 +128,8 @@ public class ZOrderCommand extends AbstractEditorAndOutlineActionDelegateHandler
 		return super.createCommand();
 	}
 
-	/** the command that sets the form index of one element; a seam so that a plain unit test does not need the property source adapters */
-	protected Command createSetZIndexCommand(OrderableElement element, Form form)
+	/** Seam: the command that sets the form index of one element, so that a plain unit test does not need the property source adapters */
+	Command createSetZIndexCommand(OrderableElement element, Form form)
 	{
 		return new SetPropertyCommand("zindex", PersistPropertySource.createPersistPropertySource(element.getFormElement(), form, false),
 			StaticContentSpecLoader.PROPERTY_FORMINDEX.getPropertyName(), element.zIndex);

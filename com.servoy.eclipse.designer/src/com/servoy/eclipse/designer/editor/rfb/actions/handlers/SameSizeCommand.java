@@ -78,8 +78,8 @@ public class SameSizeCommand extends AbstractEditorAndOutlineActionDelegateHandl
 		return super.createCommand();
 	}
 
-	/** creates the command that sets a property of the component; a seam so that a plain unit test needs no property source */
-	protected Command createSetPropertyCommand(String label, BaseComponent comp, String propertyName, Object value)
+	/** Seam: creates the command that sets a property of the component, so that a plain unit test needs no property source */
+	Command createSetPropertyCommand(String label, BaseComponent comp, String propertyName, Object value)
 	{
 		return new SetPropertyCommand(label, PersistPropertySource.createPersistPropertySource(comp, false), propertyName, value);
 	}

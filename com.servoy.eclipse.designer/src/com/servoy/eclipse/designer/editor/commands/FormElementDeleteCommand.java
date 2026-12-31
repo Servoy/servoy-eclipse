@@ -347,26 +347,26 @@ public class FormElementDeleteCommand extends Command
 		getServoyModel().firePersistsChanged(false, Arrays.asList(children));
 	}
 
-	/** deletes the persist from its parent in the repository; a seam so that a plain unit test needs no developer repository */
-	protected void deleteObject(IPersist persist) throws RepositoryException
+	/** Seam: deletes the persist from its parent in the repository, so that a plain unit test needs no developer repository */
+	void deleteObject(IPersist persist) throws RepositoryException
 	{
 		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
 	}
 
-	/** puts a deleted persist back in its parent at the index; a seam so that a plain unit test needs no developer repository */
-	protected void undeleteObject(ISupportChilds parent, IPersist persist, int index) throws RepositoryException
+	/** Seam: puts a deleted persist back in its parent at the index, so that a plain unit test needs no developer repository */
+	void undeleteObject(ISupportChilds parent, IPersist persist, int index) throws RepositoryException
 	{
 		((IDeveloperRepository)parent.getRootObject().getRepository()).undeleteObject(parent, persist, index);
 	}
 
-	/** the developer model; a seam so that a plain unit test does not start the real model */
-	protected IDeveloperServoyModel getServoyModel()
+	/** Seam: the developer model, so that a plain unit test does not start the real model */
+	IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();
 	}
 
-	/** asks whether an element that subforms override must be deleted from those subforms too; a seam so that a plain unit test needs no dialog */
-	protected boolean confirmDeleteOverriding(String name, List<IPersist> overriding)
+	/** Seam: asks whether an element that subforms override must be deleted from those subforms too, so that a plain unit test needs no dialog */
+	boolean confirmDeleteOverriding(String name, List<IPersist> overriding)
 	{
 		ConfirmDeleteDialog dialog = new ConfirmDeleteDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(),
 			"Delete the overridden element '" + name + "' from the following subforms:", overriding);
@@ -374,8 +374,8 @@ public class FormElementDeleteCommand extends Command
 		return dialog.open() == Window.OK;
 	}
 
-	/** asks whether an element with security info must be deleted anyway; a seam so that a plain unit test needs no dialog */
-	protected boolean confirmDeleteWithSecurityInfo(String name)
+	/** Seam: asks whether an element with security info must be deleted anyway, so that a plain unit test needs no dialog */
+	boolean confirmDeleteWithSecurityInfo(String name)
 	{
 		MessageDialog dialog = new MessageDialog(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell(), "Element has security info", null,
 			"The element '" + name + "' has security info defined. Do you want to proceed with the deletion (security info will be lost)?",
@@ -383,8 +383,8 @@ public class FormElementDeleteCommand extends Command
 		return dialog.open() == Window.OK;
 	}
 
-	/** empties the selection of the active editor after the delete; a seam so that a plain unit test needs no workbench */
-	protected void clearSelection()
+	/** Seam: empties the selection of the active editor after the delete, so that a plain unit test needs no workbench */
+	void clearSelection()
 	{
 		PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor().getSite().getSelectionProvider()
 			.setSelection(StructuredSelection.EMPTY);

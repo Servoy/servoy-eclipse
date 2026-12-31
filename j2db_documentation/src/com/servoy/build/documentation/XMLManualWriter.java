@@ -43,7 +43,7 @@ public class XMLManualWriter extends AbstractAction
 	}
 
 	/**
-	 * Seam for tests: writes templates.java.txt and templates.xml into the given folder.
+	 * Seam: writes templates.java.txt and templates.xml into the given folder.
 	 */
 	void writeTemplates(File folder)
 	{

@@ -56,14 +56,14 @@ public class OpenContainedFormHandler implements IServerService
 
 	private final BaseVisualFormEditor editorPart;
 
-	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the change later in the UI thread, so that the handler can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}
 
-	/** opens the design editor of the form, returns whether it opened; a seam so that the handler can be tested without a workbench */
-	protected boolean openForm(Form form)
+	/** Seam: opens the design editor of the form, returns whether it opened, so that the handler can be tested without a workbench */
+	boolean openForm(Form form)
 	{
 		return EditorUtil.openFormDesignEditor(form) != null;
 	}

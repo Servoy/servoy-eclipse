@@ -71,8 +71,8 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 		this.config = config;
 	}
 
-	/** asks the active form editor, if there is one, to render the ghosts again; a seam so that a plain unit test needs no workbench */
-	protected void renderGhosts()
+	/** Seam: asks the active form editor, if there is one, to render the ghosts again, so that a plain unit test needs no workbench */
+	void renderGhosts()
 	{
 		if (PlatformUI.getWorkbench().getActiveWorkbenchWindow() != null && PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage() != null &&
 			PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().getActiveEditor() instanceof BaseVisualFormEditor)
@@ -82,8 +82,8 @@ public class FormPlaceFieldCommand extends BaseFormPlaceElementCommand
 		}
 	}
 
-	/** puts the relation of the fields on the portal; a seam so that a plain unit test needs no property source */
-	protected void setPortalRelation(ISupportChilds portal, String relationName)
+	/** Seam: puts the relation of the fields on the portal, so that a plain unit test needs no property source */
+	void setPortalRelation(ISupportChilds portal, String relationName)
 	{
 		PersistPropertySource.createPersistPropertySource(portal, formContext, false).setPersistPropertyValue(
 			StaticContentSpecLoader.PROPERTY_RELATIONNAME.getPropertyName(), relationName);

@@ -1498,7 +1498,7 @@ public class MarkdownGenerator
 			this(generateForAI, new File(System.getProperty("user.dir")));
 		}
 
-		/** Seam for tests: the folder under which the generated/ and ng_generated/ output is written. */
+		/** Seam: the folder under which the generated/ and ng_generated/ output is written. */
 		MarkdownDocFromXMLGenerator(boolean generateForAI, File userDir)
 		{
 			this.userDir = userDir;

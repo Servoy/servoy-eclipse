@@ -121,8 +121,8 @@ public abstract class AbstractGroupCommand extends AbstractEditorAndOutlineActio
 		return null;
 	}
 
-	/** the command that sets the group id of one element; a seam so that a plain unit test does not need the property source adapters */
-	protected Command createSetGroupCommand(IPersist element, String groupID)
+	/** Seam: the command that sets the group id of one element, so that a plain unit test does not need the property source adapters */
+	Command createSetGroupCommand(IPersist element, String groupID)
 	{
 		return new SetPropertyCommand("group", PersistPropertySource.createPersistPropertySource(element, false),
 			StaticContentSpecLoader.PROPERTY_GROUPID.getPropertyName(), groupID);

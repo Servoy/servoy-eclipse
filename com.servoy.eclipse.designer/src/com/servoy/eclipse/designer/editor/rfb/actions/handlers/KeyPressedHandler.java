@@ -73,14 +73,14 @@ public class KeyPressedHandler implements IServerService
 		return false;
 	}
 
-	/** whether the chromium browser is used, which handles every key through the key bindings; a seam so that a plain unit test needs no preferences */
-	protected boolean useChromiumBrowser()
+	/** Seam: whether the chromium browser is used, which handles every key through the key bindings, so that a plain unit test needs no preferences */
+	boolean useChromiumBrowser()
 	{
 		return new DesignerPreferences().useChromiumBrowser();
 	}
 
-	/** runs the action later in the UI thread; a seam so that the handler can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the action later in the UI thread, so that the handler can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}

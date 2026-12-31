@@ -61,20 +61,20 @@ public class MoveInResponsiveLayoutHandler implements IServerService
 		this.editorPart = editorPart;
 	}
 
-	/** runs the change later in the UI thread; a seam so that the change can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the change later in the UI thread, so that the change can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}
 
-	/** tells the developer model that the persists changed, so the form designer refreshes them; a seam so that a plain unit test avoids the static model lookup */
-	protected void firePersistsChanged(java.util.List<IPersist> persists)
+	/** Seam: tells the developer model that the persists changed, so the form designer refreshes them, so that a plain unit test avoids the static model lookup */
+	void firePersistsChanged(java.util.List<IPersist> persists)
 	{
 		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, persists);
 	}
 
-	/** creates the command that moves the persist; a seam for plain unit tests */
-	protected ChangeParentCommand createChangeParentCommand(IPersist persist, ISupportFormElements parent, IPersist rightSibling)
+	/** Seam: creates the command that moves the persist, for plain unit tests */
+	ChangeParentCommand createChangeParentCommand(IPersist persist, ISupportFormElements parent, IPersist rightSibling)
 	{
 		return new ChangeParentCommand(persist, parent, rightSibling, editorPart.getForm(), false);
 	}

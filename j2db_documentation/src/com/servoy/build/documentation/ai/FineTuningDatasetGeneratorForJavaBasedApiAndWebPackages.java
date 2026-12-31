@@ -83,8 +83,8 @@ public class FineTuningDatasetGeneratorForJavaBasedApiAndWebPackages extends Abs
 	}
 
 	/**
-	 * Generates the fine tuning entries and writes them into the given folder. Seam for tests: main() without the argument parsing, writing into
-	 * a chosen folder instead of the current directory.
+	 * Seam: main() without the argument parsing, writing into a chosen folder instead of the current directory, so that a test can call it directly.
+	 * Generates the fine tuning entries and writes them into the given folder.
 	 */
 	void generateAndWrite(String jsLibURI, String servoyDocURI, String designDocURI, String pluginDirURI, String ngPackagesFileLocationsURI,
 		File outputFolder) throws Exception

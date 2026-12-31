@@ -39,7 +39,7 @@ public class MarkdownOutputAnalyzer
 	}
 
 	/**
-	 * Seam for tests: reads duplicates.txt from the given folder and writes filesToDelete.txt and duplicates.csv into it.
+	 * Seam: reads duplicates.txt from the given folder and writes filesToDelete.txt and duplicates.csv into it.
 	 */
 	static void analyze(Path folder) throws IOException
 	{

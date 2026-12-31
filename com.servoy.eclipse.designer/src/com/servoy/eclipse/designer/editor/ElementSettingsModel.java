@@ -65,23 +65,20 @@ public class ElementSettingsModel
 		securityInfo = new HashMap<String, Map<String, Integer>>();
 	}
 
-	/*
-	 * The lookups below are the seams of this model: each wraps one static lookup of the running developer (its user manager, the client id of the
-	 * application server, the persist change notification) so that a plain unit test can override it. The behaviour is the same as the inline calls
-	 * they replace.
-	 */
-
-	protected EclipseUserManager getUserManager()
+	/** Seam: the user manager of the running developer model, so that a plain unit test does not start the real model. */
+	EclipseUserManager getUserManager()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel().getUserManager();
 	}
 
-	protected String getClientId()
+	/** Seam: the client id of the application server, so that a plain unit test does not need a running application server. */
+	String getClientId()
 	{
 		return ApplicationServerRegistry.get().getClientId();
 	}
 
-	protected void firePersistChanged(IPersist form)
+	/** Seam: tells the developer model that the persist changed, so that a plain unit test does not start the real model. */
+	void firePersistChanged(IPersist form)
 	{
 		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistChanged(false, form, false);
 	}

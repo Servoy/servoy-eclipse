@@ -98,8 +98,8 @@ public class CreateComponentHandler implements IServerService
 		this.selectionProvider = selectionProvider;
 	}
 
-	/** asks the user which component of the specs the menu is for, returns null when cancelled; a seam so that a plain unit test needs no dialog */
-	protected WebObjectSpecification selectMenuSpec(List<WebObjectSpecification> specs)
+	/** Seam: asks the user which component of the specs the menu is for, returns null when cancelled, so that a plain unit test needs no dialog */
+	WebObjectSpecification selectMenuSpec(List<WebObjectSpecification> specs)
 	{
 		TreeSelectDialog dialog = new TreeSelectDialog(editorPart.getEditorSite().getShell(), true, true, TreePatternFilter.FILTER_LEAFS,
 			FlatTreeContentProvider.INSTANCE, new LabelProvider()
@@ -128,8 +128,8 @@ public class CreateComponentHandler implements IServerService
 		return (WebObjectSpecification)((StructuredSelection)dialog.getSelection()).getFirstElement();
 	}
 
-	/** runs the add container command of the editor for the named kind of element; a seam so that a plain unit test needs no workbench */
-	protected void executeAddContainerCommand(String name)
+	/** Seam: runs the add container command of the editor for the named kind of element, so that a plain unit test needs no workbench */
+	void executeAddContainerCommand(String name)
 	{
 		IHandlerService handlerService = PlatformUI.getWorkbench().getService(IHandlerService.class);
 		Command command = (PlatformUI.getWorkbench().getService(ICommandService.class)).getCommand(AddContainerCommand.COMMAND_ID);
@@ -156,14 +156,14 @@ public class CreateComponentHandler implements IServerService
 		}
 	}
 
-	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the change later in the UI thread, so that the handler can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}
 
-	/** the editing solution of the active project; a seam so that a plain unit test avoids the static model lookup */
-	protected FlattenedSolution getActiveEditingFlattenedSolution()
+	/** Seam: the editing solution of the active project, so that a plain unit test avoids the static model lookup */
+	FlattenedSolution getActiveEditingFlattenedSolution()
 	{
 		return ServoyModelFinder.getServoyModel().getActiveProject().getEditingFlattenedSolution();
 	}

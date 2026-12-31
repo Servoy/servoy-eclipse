@@ -84,7 +84,7 @@ public class DesignerPropertyAdapterFactory implements IAdapterFactory
 {
 	private static Class[] ADAPTERS = new Class[] { IPropertySource.class, IPersist.class, IResource.class, FormElementGroup.class, Openable.class };
 
-	/** the developer model the adapters look the projects up in; a seam so that a plain unit test does not start the real model */
+	/** Seam: the developer model the adapters look the projects up in, so that a plain unit test does not start the real model */
 	protected IDeveloperServoyModel getServoyModel()
 	{
 		return ServoyModelManager.getServoyModelManager().getServoyModel();

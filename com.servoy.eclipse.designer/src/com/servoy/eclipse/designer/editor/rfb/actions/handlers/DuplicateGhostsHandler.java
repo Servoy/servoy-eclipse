@@ -57,20 +57,20 @@ public class DuplicateGhostsHandler implements IServerService
 		this.selectionProvider = selectionProvider;
 	}
 
-	/** runs the change later in the UI thread; a seam so that the handler can be tested without a display */
-	protected void runInUIThread(Runnable runnable)
+	/** Seam: runs the change later in the UI thread, so that the handler can be tested without a display */
+	void runInUIThread(Runnable runnable)
 	{
 		Display.getDefault().asyncExec(runnable);
 	}
 
-	/** tells the developer model that the persists changed; a seam so that a plain unit test avoids the static model lookup */
-	protected void firePersistsChanged(List<IPersist> persists)
+	/** Seam: tells the developer model that the persists changed, so that a plain unit test avoids the static model lookup */
+	void firePersistsChanged(List<IPersist> persists)
 	{
 		ServoyModelManager.getServoyModelManager().getServoyModel().firePersistsChanged(false, persists);
 	}
 
-	/** deletes the persist in the repository; a seam so that a plain unit test needs no developer repository */
-	protected void deleteObject(IPersist persist) throws RepositoryException
+	/** Seam: deletes the persist in the repository, so that a plain unit test needs no developer repository */
+	void deleteObject(IPersist persist) throws RepositoryException
 	{
 		((IDeveloperRepository)persist.getRootObject().getRepository()).deleteObject(persist);
 	}

@@ -83,7 +83,7 @@ public class FormSpecRunner
 		this(new FormSpecGenerator());
 	}
 
-	/** Seam for tests: the generator that locates the form specs. */
+	/** Seam: the generator that locates the form specs. */
 	FormSpecRunner(FormSpecGenerator specGenerator)
 	{
 		this.specGenerator = specGenerator;
@@ -578,33 +578,33 @@ public class FormSpecRunner
 		}
 	}
 
-	/** Seam for tests: the active Servoy project, or null. */
+	/** Seam: the active Servoy project, or null. */
 	ServoyProject getActiveProject()
 	{
 		return ServoyModelFinder.getServoyModel().getActiveProject();
 	}
 
-	/** Seam for tests: the name of the active solution, or null when there is no active Servoy project. */
+	/** Seam: the name of the active solution, or null when there is no active Servoy project. */
 	String getActiveSolutionName()
 	{
 		ServoyProject activeProject = getActiveProject();
 		return activeProject == null ? null : activeProject.getSolution().getName();
 	}
 
-	/** Seam for tests: whether the Servoy application server is running. */
+	/** Seam: whether the Servoy application server is running. */
 	boolean isApplicationServerRunning()
 	{
 		return ApplicationServerRegistry.exists();
 	}
 
-	/** Seam for tests: the database server with the given name, or null. */
+	/** Seam: the database server with the given name, or null. */
 	IServerInternal getServer(String serverName) throws Exception
 	{
 		return (IServerInternal)ApplicationServerRegistry.get().getServerManager().getServer(serverName, false, false);
 	}
 
 	/**
-	 * Seam for tests: runs one SQL update with the given parameters on a raw connection of the server, and commits it when the connection does not
+	 * Seam: runs one SQL update with the given parameters on a raw connection of the server, and commits it when the connection does not
 	 * auto-commit.
 	 *
 	 * @return the number of updated rows
@@ -627,7 +627,7 @@ public class FormSpecRunner
 		}
 	}
 
-	/** Seam for tests: the port of the running Servoy web server. */
+	/** Seam: the port of the running Servoy web server. */
 	int getWebServerPort()
 	{
 		return ApplicationServerRegistry.get().getWebServerPort();
@@ -645,7 +645,7 @@ public class FormSpecRunner
 
 
 
-	/** Seam for tests: the workspace root folder. */
+	/** Seam: the workspace root folder. */
 	Path getWorkspaceRoot()
 	{
 		return ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();

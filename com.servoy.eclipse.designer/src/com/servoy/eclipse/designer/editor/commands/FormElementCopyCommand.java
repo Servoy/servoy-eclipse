@@ -122,10 +122,10 @@ public class FormElementCopyCommand extends Command
 	}
 
 	/**
-	 * Puts the drag data of the elements and their text on the clipboard; nothing is put when there is neither. A seam so that a plain unit test
-	 * needs no display and no clipboard.
+	 * Seam: puts the drag data of the elements and their text on the clipboard, so that a plain unit test needs no display and no clipboard.
+	 * Nothing is put when there is neither.
 	 */
-	protected void setClipboard(List<IDragData> dragDatas, String text)
+	void setClipboard(List<IDragData> dragDatas, String text)
 	{
 		List<Object> data = new ArrayList<Object>();
 		List<Transfer> transfers = new ArrayList<Transfer>();

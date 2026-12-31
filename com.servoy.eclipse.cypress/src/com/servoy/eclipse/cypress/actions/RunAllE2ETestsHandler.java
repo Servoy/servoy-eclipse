@@ -40,7 +40,7 @@ public class RunAllE2ETestsHandler
 		this(new CypressTestDiscoveryService(), false, testNames);
 	}
 
-	/** Seam for tests: the discovery service is passed in. */
+	/** Seam: the discovery service is passed in. */
 	RunAllE2ETestsHandler(CypressTestDiscoveryService discoveryService, boolean solutionOnly, List<String> testNames)
 	{
 		this.discoveryService = discoveryService;

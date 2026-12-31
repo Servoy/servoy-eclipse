@@ -208,8 +208,8 @@ public class SpecMarkdownGenerator
 	}
 
 	/**
-	 * Writes the Markdown of the web packages listed in the scanPackagesPath file into the gitbook repository. Seam for tests: main() without the
-	 * argument parsing and System.exit().
+	 * Seam: main() without the argument parsing and System.exit(), so that a test can call it directly.
+	 * Writes the Markdown of the web packages listed in the scanPackagesPath file into the gitbook repository.
 	 *
 	 * @return null when done, otherwise the error that main() prints before it exits
 	 */

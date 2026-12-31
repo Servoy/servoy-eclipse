@@ -36,7 +36,7 @@ public class MarkdownDeleteDuplicates
 	}
 
 	/**
-	 * Seam for tests: deletes the files listed in filesToDelete_processed.txt of the given folder.
+	 * Seam: deletes the files listed in filesToDelete_processed.txt of the given folder.
 	 */
 	static void deleteDuplicates(Path folder) throws IOException
 	{
