@@ -144,35 +144,17 @@ public class ServoyLoginDialogDoLoginBehaviorTest {
 	@Test
 	@DisplayName("AC8: LOGIN_ERROR does NOT change cloudReachable (stays true)")
 	void testLoginErrorDoesNotChangeCloudReachable() {
-		runUiDirectly(() -> {
-			LoginTokenResponse response = new LoginTokenResponse(LoginTokenResponse.Status.LOGIN_ERROR, "401 Unauthorized");
-			dialog.handleLoginTokenResponse(response, "user@test.com", "pass", false, token -> { }, new StubSecurePreferences());
-		});
+		LoginTokenResponse response = new LoginTokenResponse(LoginTokenResponse.Status.LOGIN_ERROR, "401 Unauthorized");
+		dialog.handleLoginTokenResponse(response, "user@test.com", "pass", false, token -> { }, new StubSecurePreferences());
 		assertTrue(ServoyLoginDialog.isCloudReachable());
 	}
 
 	@Test
 	@DisplayName("AC8: LOGIN_ERROR triggers doLogin re-call (re-prompt for credentials)")
 	void testLoginErrorTriggersDoLoginReCall() {
-		runUiDirectly(() -> {
-			LoginTokenResponse response = new LoginTokenResponse(LoginTokenResponse.Status.LOGIN_ERROR, "401 Unauthorized");
-			dialog.handleLoginTokenResponse(response, "user@test.com", "pass", true, token -> { }, new StubSecurePreferences());
-		});
+		LoginTokenResponse response = new LoginTokenResponse(LoginTokenResponse.Status.LOGIN_ERROR, "401 Unauthorized");
+		dialog.handleLoginTokenResponse(response, "user@test.com", "pass", true, token -> { }, new StubSecurePreferences());
 		assertTrue(dialog.doLoginRecalled.get(), "doLogin MUST be re-called on LOGIN_ERROR (re-prompt)");
-	}
-
-	/** The re-prompt goes through the dialog's UI executor (asyncExec in the product); run it directly here. */
-	private static void runUiDirectly(Runnable test) {
-		java.util.concurrent.Executor uiExecutor = ServoyLoginDialog.uiExecutor;
-		ServoyLoginDialog.uiExecutor = Runnable::run;
-		try
-		{
-			test.run();
-		}
-		finally
-		{
-			ServoyLoginDialog.uiExecutor = uiExecutor;
-		}
 	}
 
 	public static void setCloudReachable(boolean value) {
@@ -193,6 +175,13 @@ public class ServoyLoginDialogDoLoginBehaviorTest {
 
 		public TestableServoyLoginDialog() {
 			super(null);
+		}
+
+		/** the re-prompt after invalid credentials goes through asyncExec in the product, run it directly */
+		@Override
+		void runOnUiThread(Runnable runnable)
+		{
+			runnable.run();
 		}
 
 		@Override

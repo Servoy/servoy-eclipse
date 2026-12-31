@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.equinox.security.storage.StorageException;
@@ -35,23 +34,18 @@ class ServoyLoginDialogSecureStoreTest
 
 	private TestableServoyLoginDialog dialog;
 	private StubSecurePreferences node;
-	private Executor originalUiExecutor;
 
 	@BeforeEach
 	void setUp()
 	{
 		dialog = new TestableServoyLoginDialog();
 		node = new StubSecurePreferences();
-		originalUiExecutor = ServoyLoginDialog.uiExecutor;
-		// the re-prompt after invalid credentials goes through asyncExec in the product, run it directly
-		ServoyLoginDialog.uiExecutor = Runnable::run;
 		ServoyLoginDialog.cloudReachable = true;
 	}
 
 	@AfterEach
 	void tearDown()
 	{
-		ServoyLoginDialog.uiExecutor = originalUiExecutor;
 		ServoyLoginDialog.cloudReachable = true;
 		ServoyLoginDialogDoLoginBehaviorTest.shutdownRetryExecutor();
 	}

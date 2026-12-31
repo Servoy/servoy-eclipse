@@ -69,20 +69,11 @@ class ServoyLoginDialogCloudStateTest {
 	@Test
 	@DisplayName("AC7: cloud restored listeners are notified when cloud comes back")
 	void testCloudRestoredListenersNotified() {
-		// the listeners run through the dialog's UI executor (asyncExec in the product); run them directly here
-		java.util.concurrent.Executor uiExecutor = ServoyLoginDialog.uiExecutor;
-		ServoyLoginDialog.uiExecutor = Runnable::run;
-		try
-		{
-			AtomicBoolean called = new AtomicBoolean(false);
-			ServoyLoginDialog.addCloudRestoredListener(() -> called.set(true));
-			ServoyLoginDialog.notifyCloudRestored();
-			assertTrue(called.get(), "cloud restored listener MUST be called");
-		}
-		finally
-		{
-			ServoyLoginDialog.uiExecutor = uiExecutor;
-		}
+		// the listeners run through the UI executor (asyncExec in the product); run them directly here
+		AtomicBoolean called = new AtomicBoolean(false);
+		ServoyLoginDialog.addCloudRestoredListener(() -> called.set(true));
+		ServoyLoginDialog.notifyCloudRestored(Runnable::run);
+		assertTrue(called.get(), "cloud restored listener MUST be called");
 	}
 
 	@Test

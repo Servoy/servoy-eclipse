@@ -162,7 +162,7 @@ public class ServoyLoginDialog extends TitleAreaDialog
 			this.errorMessage = "Login failed, invalid credentials";
 			this.lastStatus = loginTokenResponse.status;
 
-			uiExecutor.execute(() -> doLogin(onLogin));
+			runOnUiThread(() -> doLogin(onLogin));
 		}
 		else
 		{
@@ -601,10 +601,12 @@ public class ServoyLoginDialog extends TitleAreaDialog
 	static final java.util.concurrent.CopyOnWriteArrayList<Runnable> cloudRestoredListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	/**
-	 * Runs UI work (the cloud restored listeners, the new login prompt after invalid credentials) on the UI thread; package-private so a test can
-	 * run it directly instead of needing an SWT event loop.
+	 * Seam: runs the new login prompt after invalid credentials on the UI thread, so that a test runs it directly instead of needing an SWT event loop.
 	 */
-	static java.util.concurrent.Executor uiExecutor = runnable -> Display.getDefault().asyncExec(runnable);
+	void runOnUiThread(Runnable runnable)
+	{
+		Display.getDefault().asyncExec(runnable);
+	}
 
 	public static boolean isCloudReachable()
 	{
@@ -617,6 +619,15 @@ public class ServoyLoginDialog extends TitleAreaDialog
 	}
 
 	static void notifyCloudRestored()
+	{
+		notifyCloudRestored(runnable -> Display.getDefault().asyncExec(runnable));
+	}
+
+	/**
+	 * Seam: the same as {@link #notifyCloudRestored()} with the executor that runs the listeners passed in (the UI thread in the product), so that a test
+	 * runs them directly instead of needing an SWT event loop.
+	 */
+	static void notifyCloudRestored(java.util.concurrent.Executor uiExecutor)
 	{
 		for (Runnable listener : cloudRestoredListeners)
 		{
