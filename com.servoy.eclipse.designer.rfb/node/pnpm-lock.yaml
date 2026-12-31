@@ -1491,11 +1491,11 @@ packages:
     version: 2026.9.1
 
   '@servoy/public@file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz':
-    resolution: {integrity: sha512-cx93UwxO/C6wwNdhLexsf7OlcFu+QREdrTKr+vjNNiSG2rzjaG485LFD13Uu6sX5R90PD5ehMeGvIyC3xpYhzA==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz}
+    resolution: {integrity: sha512-awSMRzYu0fFjPkFU1B95BF8JFuJtQ24KJb/8s+BHDOySJijZliovpyc2gkYejkqW84aDFcawQ9dqDMjkh7iL2A==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-public/servoy-public.tgz}
     version: 2026.9.5
 
   '@servoy/sablo@file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz':
-    resolution: {integrity: sha512-HK75a9SVE3AVVodwu5upuy6icYHmWpMQIQGRwZGxVE2ezOceIOu6cVIT50geGBP64m6CD9xdW5pEDTkyToWIuQ==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz}
+    resolution: {integrity: sha512-E3PulCwze/oHlHj9doCFzd1DP5NtM4w8oYVAPOi7h35yUoe0jOJQQVoQap+hSnz7GsMTDpEfnn5q6W2Zql1FPA==, tarball: file:../../com.servoy.eclipse.ngclient.ui/node/dist-sablo/servoy-sablo.tgz}
     version: 2026.9.1
 
   '@standard-schema/spec@1.1.0':
@@ -1542,6 +1542,9 @@ packages:
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
 
   '@typescript-eslint/eslint-plugin@8.74.0':
     resolution: {integrity: sha512-z3KXk1+Vm+d82ZRplOoC89ho4Rf1da5ju6sx8//92GnN532U62DGPjECXkkVqtYzIv0zoJlpO39SX2Z9tk6LVw==}
@@ -1908,6 +1911,9 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
+
   domutils@4.0.2:
     resolution: {integrity: sha512-qI4JLRKnSzqFqr7hAlS5xQDusBCjKSEG4t4+7aNrIQMHBcsC2TGEhuyABJdYkgSewL57PNLYEiibY2iPKhKpaA==}
     engines: {node: '>=20.19.0'}
@@ -1915,6 +1921,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -4144,6 +4151,7 @@ snapshots:
     dependencies:
       '@types/luxon': 3.7.6
       bignumber.js: 11.1.5
+      dompurify: 3.5.2
       luxon: 3.7.2
       numbro: 2.5.0
       tslib: 2.9.1
@@ -4191,6 +4199,9 @@ snapshots:
   '@types/node@26.6.11':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/trusted-types@2.0.7':
+    optional: true
 
   '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
@@ -4601,6 +4612,10 @@ snapshots:
   domhandler@6.0.1:
     dependencies:
       domelementtype: 3.0.0
+
+  dompurify@3.5.2:
+    optionalDependencies:
+      '@types/trusted-types': 2.0.7
 
   domutils@4.0.2:
     dependencies:
