@@ -81,7 +81,7 @@ class PnpmBuildApprovalPromptTest {
 	private Shell parent;
 	private Shell shellSeenByFactory;
 	private int result;
-	private java.util.function.BiFunction<Shell, Set<String>, PnpmBuildApprovalPrompt> originalFactory;
+	private java.util.function.BiFunction<Shell, Set<String>, PnpmBuildApprovalPrompt> dialogFactory;
 
 	@BeforeEach
 	void setUp() {
@@ -94,8 +94,7 @@ class PnpmBuildApprovalPromptTest {
 		userActions = () -> {
 		};
 		result = IDialogConstants.OK_ID;
-		originalFactory = PnpmBuildApprovalPrompt.dialogFactory;
-		PnpmBuildApprovalPrompt.dialogFactory = (shell, pending) -> {
+		dialogFactory = (shell, pending) -> {
 			shellSeenByFactory = shell;
 			prompt = new TestPrompt(shell, pending);
 			prompt.userActions = userActions;
@@ -106,9 +105,12 @@ class PnpmBuildApprovalPromptTest {
 
 	@AfterEach
 	void tearDown() {
-		PnpmBuildApprovalPrompt.dialogFactory = originalFactory;
 		jface.close();
 		swt.close();
+	}
+
+	private boolean promptForPending(Shell shell, Set<String> pending, PnpmBuildApprovals approvals) {
+		return PnpmBuildApprovalPrompt.promptForPending(shell, pending, approvals, dialogFactory);
 	}
 
 	private static Set<String> pending(String... names) {
@@ -126,14 +128,14 @@ class PnpmBuildApprovalPromptTest {
 
 	@Test
 	void nullAndEmptyPendingOpenNothingAndChangeNothing() {
-		assertFalse(PnpmBuildApprovalPrompt.promptForPending(parent, null, approvals));
-		assertFalse(PnpmBuildApprovalPrompt.promptForPending(parent, Set.of(), approvals));
+		assertFalse(promptForPending(parent, null, approvals));
+		assertFalse(promptForPending(parent, Set.of(), approvals));
 		assertEquals(null, prompt, "no dialog may be created when nothing is pending");
 	}
 
 	@Test
 	void okWithoutChangesAllowsEveryPendingEntry() {
-		assertTrue(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1", "b@2"), approvals));
+		assertTrue(promptForPending(parent, pending("a@1", "b@2"), approvals));
 
 		assertEquals(Set.of("a@1", "b@2"), approvals.getAllowed());
 		assertEquals(Set.of(), approvals.getDenied());
@@ -144,7 +146,7 @@ class PnpmBuildApprovalPromptTest {
 	void denyingOneEntryDeniesOnlyThatEntry() {
 		userActions = () -> select(3);
 
-		assertTrue(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1", "b@2"), approvals));
+		assertTrue(promptForPending(parent, pending("a@1", "b@2"), approvals));
 
 		assertEquals(Set.of("a@1"), approvals.getAllowed());
 		assertEquals(Set.of("b@2"), approvals.getDenied());
@@ -157,7 +159,7 @@ class PnpmBuildApprovalPromptTest {
 			select(0);
 		};
 
-		assertTrue(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1"), approvals));
+		assertTrue(promptForPending(parent, pending("a@1"), approvals));
 
 		assertEquals(Set.of("a@1"), approvals.getAllowed());
 		assertEquals(Set.of(), approvals.getDenied());
@@ -167,7 +169,7 @@ class PnpmBuildApprovalPromptTest {
 	void aListenerFiringForADeselectedRadioChangesNothing() {
 		userActions = () -> SwtMocks.selectionListener(button(1)).handleEvent(new Event());
 
-		assertTrue(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1"), approvals));
+		assertTrue(promptForPending(parent, pending("a@1"), approvals));
 
 		assertEquals(Set.of("a@1"), approvals.getAllowed());
 		assertEquals(Set.of(), approvals.getDenied());
@@ -181,7 +183,7 @@ class PnpmBuildApprovalPromptTest {
 			SwtMocks.selectionListener(button(0)).handleEvent(new Event());
 		};
 
-		assertTrue(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1"), approvals));
+		assertTrue(promptForPending(parent, pending("a@1"), approvals));
 
 		assertEquals(Set.of("a@1"), approvals.getDenied());
 		assertEquals(Set.of(), approvals.getAllowed());
@@ -192,7 +194,7 @@ class PnpmBuildApprovalPromptTest {
 		result = IDialogConstants.CANCEL_ID;
 		approvals.allow("old@1");
 
-		assertFalse(PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1"), approvals));
+		assertFalse(promptForPending(parent, pending("a@1"), approvals));
 
 		assertEquals(Set.of("old@1"), approvals.getAllowed());
 		assertEquals(Set.of(), approvals.getDenied());
@@ -200,7 +202,7 @@ class PnpmBuildApprovalPromptTest {
 
 	@Test
 	void dialogAreaListsEveryPendingEntryWithAllowPreselected() {
-		PnpmBuildApprovalPrompt.promptForPending(parent, pending("a@1", "b@2"), approvals);
+		promptForPending(parent, pending("a@1", "b@2"), approvals);
 
 		verify(swt.labels.constructed().get(0)).setFont(bannerFont);
 		verify(swt.labels.constructed().get(0)).setText("Approve dependency build scripts");

@@ -48,8 +48,6 @@ import org.eclipse.swt.widgets.Shell;
 public class PnpmBuildApprovalPrompt extends Dialog
 {
 	private final Set<String> pending;
-	/** Replaceable (tests): creates the dialog that {@link #promptForPending(Shell, Set, PnpmBuildApprovals)} opens. */
-	public static BiFunction<Shell, Set<String>, PnpmBuildApprovalPrompt> dialogFactory = PnpmBuildApprovalPrompt::new;
 
 	// packageName -> true=allow / false=deny; defaults to ALLOW for each pending package: the developer reviews the
 	// listed versions and typically approves them, so Allow is pre-selected - but the list must still be read and
@@ -76,6 +74,16 @@ public class PnpmBuildApprovalPrompt extends Dialog
 	 *         <code>false</code> (cancelled - nothing persisted)
 	 */
 	public static boolean promptForPending(Shell parentShell, Set<String> pending, PnpmBuildApprovals approvals)
+	{
+		return promptForPending(parentShell, pending, approvals, PnpmBuildApprovalPrompt::new);
+	}
+
+	/**
+	 * Seam: the same as {@link #promptForPending(Shell, Set, PnpmBuildApprovals)} with the factory that creates the dialog passed in,
+	 * so that a test opens its own dialog instead of a real one.
+	 */
+	static boolean promptForPending(Shell parentShell, Set<String> pending, PnpmBuildApprovals approvals,
+		BiFunction<Shell, Set<String>, PnpmBuildApprovalPrompt> dialogFactory)
 	{
 		if (pending == null || pending.isEmpty()) return false;
 		PnpmBuildApprovalPrompt dialog = dialogFactory.apply(parentShell, pending);

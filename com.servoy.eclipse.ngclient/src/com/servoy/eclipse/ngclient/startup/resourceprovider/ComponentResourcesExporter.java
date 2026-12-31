@@ -26,6 +26,9 @@ import java.util.Set;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.osgi.framework.Bundle;
+
+import com.servoy.eclipse.ngclient.startup.Activator;
 
 /**
  * Used in war Exporter to copy resources.
@@ -43,7 +46,16 @@ public class ComponentResourcesExporter
 	public static void copyDefaultComponentsAndServices(File tmpWarDir, Set<String> exportedPackages,
 		Map<String, File> allTemplates) throws IOException
 	{
-		copy(ResourceProvider.nClientBundleSupplier.get().getEntryPaths("/war/"), tmpWarDir, exportedPackages, allTemplates);
+		copyDefaultComponentsAndServices(Activator.getNClientBundle(), tmpWarDir, exportedPackages, allTemplates);
+	}
+
+	/**
+	 * Seam: the same as {@link #copyDefaultComponentsAndServices(File, Set, Map)} with the ngclient bundle passed in, so that a test supplies its own bundle.
+	 */
+	static void copyDefaultComponentsAndServices(Bundle nClientBundle, File tmpWarDir, Set<String> exportedPackages,
+		Map<String, File> allTemplates) throws IOException
+	{
+		copy(nClientBundle, nClientBundle.getEntryPaths("/war/"), tmpWarDir, exportedPackages, allTemplates);
 	}
 
 	/**
@@ -52,8 +64,16 @@ public class ComponentResourcesExporter
 	 */
 	public static String getDefaultComponentDirectoryNames(Set<String> exportedPackages)
 	{
+		return getDefaultComponentDirectoryNames(Activator.getNClientBundle(), exportedPackages);
+	}
+
+	/**
+	 * Seam: the same as {@link #getDefaultComponentDirectoryNames(Set)} with the ngclient bundle passed in, so that a test supplies its own bundle.
+	 */
+	static String getDefaultComponentDirectoryNames(Bundle nClientBundle, Set<String> exportedPackages)
+	{
 		StringBuilder locations = new StringBuilder();
-		Enumeration<String> paths = ResourceProvider.nClientBundleSupplier.get().getEntryPaths("/war/");
+		Enumeration<String> paths = nClientBundle.getEntryPaths("/war/");
 		while (paths.hasMoreElements())
 		{
 			String name = paths.nextElement().replace("war/", "");
@@ -75,8 +95,16 @@ public class ComponentResourcesExporter
 	 */
 	public static String getDefaultServicesDirectoryNames(Set<String> exportedPackages)
 	{
+		return getDefaultServicesDirectoryNames(Activator.getNClientBundle(), exportedPackages);
+	}
+
+	/**
+	 * Seam: the same as {@link #getDefaultServicesDirectoryNames(Set)} with the ngclient bundle passed in, so that a test supplies its own bundle.
+	 */
+	static String getDefaultServicesDirectoryNames(Bundle nClientBundle, Set<String> exportedPackages)
+	{
 		StringBuilder locations = new StringBuilder();
-		Enumeration<String> paths = ResourceProvider.nClientBundleSupplier.get().getEntryPaths("/war/");
+		Enumeration<String> paths = nClientBundle.getEntryPaths("/war/");
 		while (paths.hasMoreElements())
 		{
 			String name = paths.nextElement().replace("war/", "");
@@ -97,7 +125,7 @@ public class ComponentResourcesExporter
 	 * @param tmpWarDir
 	 * @throws IOException
 	 */
-	private static void copy(Enumeration<String> paths, File destDir, Set<String> exportedPackages, Map<String, File> allTemplates)
+	private static void copy(Bundle nClientBundle, Enumeration<String> paths, File destDir, Set<String> exportedPackages, Map<String, File> allTemplates)
 		throws IOException
 	{
 		if (paths != null)
@@ -112,12 +140,12 @@ public class ComponentResourcesExporter
 						exportedPackages.contains(packageName.split("/")[0]))
 					{
 						File targetDir = new File(destDir, FilenameUtils.getName(path.substring(0, path.lastIndexOf("/"))));
-						copy(ResourceProvider.nClientBundleSupplier.get().getEntryPaths(path), targetDir, exportedPackages, allTemplates);
+						copy(nClientBundle, nClientBundle.getEntryPaths(path), targetDir, exportedPackages, allTemplates);
 					}
 				}
 				else
 				{
-					URL entry = ResourceProvider.nClientBundleSupplier.get().getEntry(path);
+					URL entry = nClientBundle.getEntry(path);
 					File newFile = new File(destDir, FilenameUtils.getName(path));
 					if (!path.startsWith("war/templates") || !newFile.exists())
 					{

@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
@@ -89,15 +88,32 @@ public class ResourceProvider implements Filter
 	private static final Map<String, List<IPackageReader>> serviceReaders = new ConcurrentHashMap<>();
 	private static final List<String> removePackageNames = new ArrayList<String>();
 
-	// seams (public so tests can replace them); the defaults delegate to the real bundle/registry lookups
-	/** Test seam: supplies the ngclient bundle; replaceable by tests. */
-	public static Supplier<Bundle> nClientBundleSupplier = Activator::getNClientBundle;
-	/** Test seam: supplies the sablo bundle; replaceable by tests. */
-	public static Supplier<Bundle> sabloBundleSupplier = Activator::getSaboBundle;
-	/** Test seam: supplies the Servoy application server directory; replaceable by tests. */
-	public static Supplier<String> servoyApplicationServerDirSupplier = () -> ApplicationServerRegistry.get().getServoyApplicationServerDirectory();
+	private final File templatesDir;
 
-	private final File templatesDir = new File(servoyApplicationServerDirSupplier.get(), "server/webapps/ROOT/templates");
+	public ResourceProvider()
+	{
+		this(new File(ApplicationServerRegistry.get().getServoyApplicationServerDirectory(), "server/webapps/ROOT/templates"));
+	}
+
+	/**
+	 * Seam: the constructor that takes the folder with the templates, so that a test does not need a running application server.
+	 */
+	ResourceProvider(File templatesDir)
+	{
+		this.templatesDir = templatesDir;
+	}
+
+	/** Seam: the ngclient bundle, so that a test supplies its own bundle. */
+	Bundle getNClientBundle()
+	{
+		return Activator.getNClientBundle();
+	}
+
+	/** Seam: the sablo bundle, so that a test supplies its own bundle. */
+	Bundle getSabloBundle()
+	{
+		return Activator.getSaboBundle();
+	}
 
 	private static String getName(IPackageReader reader)
 	{
@@ -115,6 +131,14 @@ public class ResourceProvider implements Filter
 	}
 
 	public synchronized static void setPackages(Collection<List<IPackageReader>> newPackages)
+	{
+		setPackages(newPackages, Activator.getNClientBundle(), Activator.getSaboBundle());
+	}
+
+	/**
+	 * Seam: the same as {@link #setPackages(Collection)} with the ngclient and the sablo bundle passed in, so that a test supplies its own bundles.
+	 */
+	synchronized static void setPackages(Collection<List<IPackageReader>> newPackages, Bundle nClientBundle, Bundle sabloBundle)
 	{
 		List<IPackageReader> toRemoveComponentNames = new ArrayList<>();
 		List<IPackageReader> toRemoveServiceNames = new ArrayList<>();
@@ -148,7 +172,7 @@ public class ResourceProvider implements Filter
 
 		WebComponentSpecProvider webComponentSpecProvider = WebComponentSpecProvider.getInstance();
 		WebServiceSpecProvider webServiceSpecProvider = WebServiceSpecProvider.getInstance();
-		if (webComponentSpecProvider == null || webServiceSpecProvider == null) initSpecProvider();
+		if (webComponentSpecProvider == null || webServiceSpecProvider == null) initSpecProvider(nClientBundle, sabloBundle);
 		if (webComponentSpecProvider != null) webComponentSpecProvider.updatePackages(toRemoveComponentNames, flatten(componentReaders.values()));
 		if (webServiceSpecProvider != null) webServiceSpecProvider.updatePackages(toRemoveServiceNames, flatten(serviceReaders.values()));
 
@@ -188,6 +212,16 @@ public class ResourceProvider implements Filter
 	public synchronized static void updatePackageResources(Collection<IPackageReader> componentsToRemove, Collection<IPackageReader> componentsToAdd,
 		Collection<IPackageReader> servicesToRemove, Collection<IPackageReader> servicesToAdd)
 	{
+		updatePackageResources(componentsToRemove, componentsToAdd, servicesToRemove, servicesToAdd, Activator.getNClientBundle(), Activator.getSaboBundle());
+	}
+
+	/**
+	 * Seam: the same as {@link #updatePackageResources(Collection, Collection, Collection, Collection)} with the ngclient and the sablo bundle passed in,
+	 * so that a test supplies its own bundles.
+	 */
+	synchronized static void updatePackageResources(Collection<IPackageReader> componentsToRemove, Collection<IPackageReader> componentsToAdd,
+		Collection<IPackageReader> servicesToRemove, Collection<IPackageReader> servicesToAdd, Bundle nClientBundle, Bundle sabloBundle)
+	{
 		for (IPackageReader reader : componentsToRemove)
 		{
 			List<IPackageReader> list = componentReaders.get(reader.getPackageName());
@@ -214,13 +248,21 @@ public class ResourceProvider implements Filter
 			WebServiceSpecProvider.getInstance().updatePackages(servicesToRemove, servicesToAdd);
 			webComponentSpecProvider.updatePackages(componentsToRemove, componentsToAdd);
 		}
-		else initSpecProvider();
+		else initSpecProvider(nClientBundle, sabloBundle);
 	}
 
 	public static Set<String> getDefaultPackageNames()
 	{
+		return getDefaultPackageNames(Activator.getNClientBundle());
+	}
+
+	/**
+	 * Seam: the same as {@link #getDefaultPackageNames()} with the ngclient bundle passed in, so that a test supplies its own bundle.
+	 */
+	static Set<String> getDefaultPackageNames(Bundle nClientBundle)
+	{
 		Set<String> result = new HashSet<String>();
-		Enumeration<String> paths = nClientBundleSupplier.get().getEntryPaths("/war/");
+		Enumeration<String> paths = nClientBundle.getEntryPaths("/war/");
 		while (paths.hasMoreElements())
 		{
 			String name = paths.nextElement().replace("war/", "");
@@ -238,7 +280,7 @@ public class ResourceProvider implements Filter
 		removePackageNames.addAll(packageNames);
 	}
 
-	private synchronized static void initSpecProvider()
+	private synchronized static void initSpecProvider(Bundle nClientBundle, Bundle sabloBundle)
 	{
 		//register the session factory at the manager
 		if (WebsocketSessionManager.getWebsocketSessionFactory(WebsocketSessionFactory.CLIENT_ENDPOINT) == null)
@@ -251,10 +293,10 @@ public class ResourceProvider implements Filter
 		List<IPackageReader> componentPackages = flatten(componentReaders.values());
 		List<IPackageReader> servicePackages = flatten(serviceReaders.values());
 
-		for (URL url : Utils.iterate(nClientBundleSupplier.get().findEntries("/war/", "MANIFEST.MF", true)))
+		for (URL url : Utils.iterate(nClientBundle.findEntries("/war/", "MANIFEST.MF", true)))
 		{
 			String pathPrefix = url.getPath().substring(0, url.getPath().indexOf("/META-INF/MANIFEST.MF"));
-			IPackageReader reader = new BundlePackageReader(nClientBundleSupplier.get(), url, pathPrefix);
+			IPackageReader reader = new BundlePackageReader(nClientBundle, url, pathPrefix);
 			if (removePackageNames.contains(reader.getPackageName())) continue;
 			if (pathPrefix.endsWith("services"))
 			{
@@ -267,7 +309,6 @@ public class ResourceProvider implements Filter
 		}
 
 		// Add sablo services and components
-		Bundle sabloBundle = sabloBundleSupplier.get();
 		BundlePackageReader sabloReader = new BundlePackageReader(sabloBundle, sabloBundle.getEntry("META-INF/MANIFEST.MF"), "META-INF/resources");
 		servicePackages.add(sabloReader);
 		componentPackages.add(sabloReader);
@@ -279,7 +320,7 @@ public class ResourceProvider implements Filter
 	@Override
 	public void init(FilterConfig filterConfig) throws ServletException
 	{
-		initSpecProvider();
+		initSpecProvider(getNClientBundle(), getSabloBundle());
 	}
 
 	private static void registerTypes()
@@ -305,7 +346,7 @@ public class ResourceProvider implements Filter
 					url = templateFile.toURI().toURL();
 				}
 			}
-			if (url == null) url = computeURL(normalizedPath.toString().replace('\\', '/'), nClientBundleSupplier.get());
+			if (url == null) url = computeURL(normalizedPath.toString().replace('\\', '/'), getNClientBundle(), getSabloBundle());
 
 			if (url != null)
 			{
@@ -378,6 +419,14 @@ public class ResourceProvider implements Filter
 
 	public synchronized static URL computeURL(String pathInfo, Bundle bundle) throws UnsupportedEncodingException, MalformedURLException
 	{
+		return computeURL(pathInfo, bundle, Activator.getSaboBundle());
+	}
+
+	/**
+	 * Seam: the same as {@link #computeURL(String, Bundle)} with the sablo bundle passed in, so that a test supplies its own bundle.
+	 */
+	synchronized static URL computeURL(String pathInfo, Bundle bundle, Bundle sabloBundle) throws UnsupportedEncodingException, MalformedURLException
+	{
 		URL url = null;
 		try
 		{
@@ -390,7 +439,7 @@ public class ResourceProvider implements Filter
 		}
 		if (url == null)
 		{
-			url = sabloBundleSupplier.get().getEntry("/META-INF/resources/" + (pathInfo.startsWith("/") ? pathInfo.substring(1) : pathInfo));
+			url = sabloBundle.getEntry("/META-INF/resources/" + (pathInfo.startsWith("/") ? pathInfo.substring(1) : pathInfo));
 		}
 		if (url == null)
 		{

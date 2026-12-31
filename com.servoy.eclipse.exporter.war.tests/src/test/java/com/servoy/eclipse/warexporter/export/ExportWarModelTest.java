@@ -13,12 +13,10 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Supplier;
 
 import org.eclipse.core.internal.resources.Workspace;
 import org.eclipse.core.resources.ResourcesPlugin;
@@ -30,7 +28,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import org.osgi.framework.Bundle;
 import org.sablo.specification.PackageSpecification;
 import org.sablo.specification.SpecProviderState;
 import org.sablo.specification.WebObjectSpecification;
@@ -41,7 +38,6 @@ import com.servoy.eclipse.model.ServoyModelFinder;
 import com.servoy.eclipse.model.nature.ServoyProject;
 import com.servoy.eclipse.model.war.exporter.AbstractWarExportModel.License;
 import com.servoy.eclipse.model.war.exporter.ServerConfiguration;
-import com.servoy.eclipse.ngclient.startup.resourceprovider.ResourceProvider;
 import com.servoy.eclipse.warexporter.Activator;
 import com.servoy.j2db.FlattenedSolution;
 import com.servoy.j2db.persistence.IServer;
@@ -61,6 +57,12 @@ class ExportWarModelTest
 		TestModel(IDialogSettings settings)
 		{
 			super(settings);
+		}
+
+		@Override
+		Set<String> getDefaultPackageNames()
+		{
+			return Set.of();
 		}
 
 		@Override
@@ -87,18 +89,12 @@ class ExportWarModelTest
 		}
 	}
 
-	private Supplier<Bundle> originalBundleSupplier;
 	private MockedStatic<ResourcesPlugin> resourcesPlugin;
 	private IServerManagerInternal serverManager;
 
 	@BeforeEach
 	void setUp()
 	{
-		originalBundleSupplier = ResourceProvider.nClientBundleSupplier;
-		Bundle bundle = mock(Bundle.class);
-		Enumeration<String> none = Collections.emptyEnumeration();
-		when(bundle.getEntryPaths("/war/")).thenReturn(none);
-		ResourceProvider.nClientBundleSupplier = () -> bundle;
 		appServer = mock(IApplicationServerSingleton.class);
 		serverManager = mock(IServerManagerInternal.class);
 		when(appServer.getServerManager()).thenReturn(serverManager);
@@ -111,7 +107,6 @@ class ExportWarModelTest
 	void tearDown()
 	{
 		resourcesPlugin.close();
-		ResourceProvider.nClientBundleSupplier = originalBundleSupplier;
 		appServer = null;
 		scheduledJob = null;
 	}

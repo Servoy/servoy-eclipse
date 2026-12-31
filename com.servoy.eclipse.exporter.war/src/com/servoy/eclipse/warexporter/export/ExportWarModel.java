@@ -352,7 +352,7 @@ public class ExportWarModel extends AbstractWarExportModel
 		}
 
 
-		Set<String> defaultPackageNames = ResourceProvider.getDefaultPackageNames();
+		Set<String> defaultPackageNames = getDefaultPackageNames();
 		for (String packageName : defaultPackageNames)
 		{
 			if (!PlatformUI.getPreferenceStore().getBoolean("com.servoy.eclipse.designer.rfb.packages.enable." + packageName))
@@ -673,6 +673,12 @@ public class ExportWarModel extends AbstractWarExportModel
 	public SortedSet<String> getSelectedServerNames()
 	{
 		return selectedServerNames;
+	}
+
+	/** Seam: the names of the default component packages of the ngclient bundle, so that a test needs no ngclient bundle. */
+	Set<String> getDefaultPackageNames()
+	{
+		return ResourceProvider.getDefaultPackageNames();
 	}
 
 	protected void scheduleSearchJob(WorkspaceJob job)

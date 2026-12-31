@@ -17,9 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,21 +30,12 @@ class ComponentResourcesExporterTest
 	@TempDir
 	File tempDir;
 
-	private Supplier<Bundle> originalBundleSupplier;
 	private Bundle bundle;
 
 	@BeforeEach
 	void setUp()
 	{
-		originalBundleSupplier = ResourceProvider.nClientBundleSupplier;
 		bundle = mock(Bundle.class);
-		ResourceProvider.nClientBundleSupplier = () -> bundle;
-	}
-
-	@AfterEach
-	void tearDown()
-	{
-		ResourceProvider.nClientBundleSupplier = originalBundleSupplier;
 	}
 
 	private void entries(String path, String... children)
@@ -73,7 +62,7 @@ class ComponentResourcesExporterTest
 	{
 		entries("/war/", "war/js/", "war/css/", "war/templates/", "war/button/", "war/table/", "war/ngservices/", "war/notexported/", "war/index.html");
 
-		String result = ComponentResourcesExporter.getDefaultComponentDirectoryNames(Set.of("button", "table", "ngservices", "js"));
+		String result = ComponentResourcesExporter.getDefaultComponentDirectoryNames(bundle, Set.of("button", "table", "ngservices", "js"));
 
 		assertEquals("/button/;/table/;", result);
 	}
@@ -84,7 +73,7 @@ class ComponentResourcesExporterTest
 	{
 		entries("/war/", "war/button/", "war/table/");
 
-		assertEquals("", ComponentResourcesExporter.getDefaultComponentDirectoryNames(Set.of()));
+		assertEquals("", ComponentResourcesExporter.getDefaultComponentDirectoryNames(bundle, Set.of()));
 	}
 
 	@Test
@@ -93,7 +82,7 @@ class ComponentResourcesExporterTest
 	{
 		entries("/war/", "war/button/", "war/ngservices/", "war/otherservices/", "war/js/");
 
-		String result = ComponentResourcesExporter.getDefaultServicesDirectoryNames(Set.of("ngservices", "button"));
+		String result = ComponentResourcesExporter.getDefaultServicesDirectoryNames(bundle, Set.of("ngservices", "button"));
 
 		assertEquals("/ngservices/;", result);
 	}
@@ -114,7 +103,7 @@ class ComponentResourcesExporterTest
 		File dest = new File(tempDir, "out");
 		Map<String, File> templates = new HashMap<>();
 
-		ComponentResourcesExporter.copyDefaultComponentsAndServices(dest, Set.of("button"), templates);
+		ComponentResourcesExporter.copyDefaultComponentsAndServices(bundle, dest, Set.of("button"), templates);
 
 		assertAll(
 			() -> assertEquals("readme", read(new File(dest, "readme.txt"))),
@@ -144,7 +133,7 @@ class ComponentResourcesExporterTest
 		Files.writeString(new File(dest, "templates/t.html").toPath(), "customized");
 		Map<String, File> templates = new HashMap<>();
 
-		ComponentResourcesExporter.copyDefaultComponentsAndServices(dest, Set.of("button"), templates);
+		ComponentResourcesExporter.copyDefaultComponentsAndServices(bundle, dest, Set.of("button"), templates);
 
 		assertAll(
 			() -> assertEquals("new", read(new File(dest, "button/button.js"))),
@@ -159,7 +148,7 @@ class ComponentResourcesExporterTest
 		File dest = new File(tempDir, "out");
 		Map<String, File> templates = new HashMap<>();
 
-		ComponentResourcesExporter.copyDefaultComponentsAndServices(dest, Set.of("button"), templates);
+		ComponentResourcesExporter.copyDefaultComponentsAndServices(bundle, dest, Set.of("button"), templates);
 
 		assertAll(
 			() -> assertFalse(dest.exists()),

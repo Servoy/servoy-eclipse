@@ -28,7 +28,6 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -67,10 +66,6 @@ class ResourceProviderBundleTest
 	@TempDir
 	File tempDir;
 
-	private Supplier<Bundle> originalNClientSupplier;
-	private Supplier<Bundle> originalSabloSupplier;
-	private Supplier<String> originalDirSupplier;
-
 	private Bundle nclient;
 	private Bundle sablo;
 	private MockedStatic<WebComponentSpecProvider> componentProviderStatic;
@@ -78,17 +73,32 @@ class ResourceProviderBundleTest
 	private SpecProviderState componentState;
 	private SpecProviderState serviceState;
 
+	/** the filter with the bundles and the templates folder of this test instead of the ones of the running developer */
+	private class TestProvider extends ResourceProvider
+	{
+		TestProvider()
+		{
+			super(new File(tempDir, "server/webapps/ROOT/templates"));
+		}
+
+		@Override
+		Bundle getNClientBundle()
+		{
+			return nclient;
+		}
+
+		@Override
+		Bundle getSabloBundle()
+		{
+			return sablo;
+		}
+	}
+
 	@BeforeEach
 	void setUp() throws IOException
 	{
-		originalNClientSupplier = ResourceProvider.nClientBundleSupplier;
-		originalSabloSupplier = ResourceProvider.sabloBundleSupplier;
-		originalDirSupplier = ResourceProvider.servoyApplicationServerDirSupplier;
 		nclient = mock(Bundle.class);
 		sablo = mock(Bundle.class);
-		ResourceProvider.nClientBundleSupplier = () -> nclient;
-		ResourceProvider.sabloBundleSupplier = () -> sablo;
-		ResourceProvider.servoyApplicationServerDirSupplier = () -> tempDir.getAbsolutePath();
 
 		when(nclient.findEntries(anyString(), anyString(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(inv -> Collections.emptyEnumeration());
 		when(sablo.getEntry("META-INF/MANIFEST.MF")).thenReturn(manifest("sablo", "Bundle-SymbolicName: sablo").toURI().toURL());
@@ -106,13 +116,10 @@ class ResourceProviderBundleTest
 	@AfterEach
 	void tearDown()
 	{
-		ResourceProvider.setPackages(List.of());
+		ResourceProvider.setPackages(List.of(), nclient, sablo);
 		ResourceProvider.setRemovedPackages(List.of());
 		serviceProviderStatic.close();
 		componentProviderStatic.close();
-		ResourceProvider.nClientBundleSupplier = originalNClientSupplier;
-		ResourceProvider.sabloBundleSupplier = originalSabloSupplier;
-		ResourceProvider.servoyApplicationServerDirSupplier = originalDirSupplier;
 	}
 
 	/** writes tempDir/relativeDir/META-INF/MANIFEST.MF and returns that file */
@@ -149,7 +156,7 @@ class ResourceProviderBundleTest
 			when(nclient.getEntryPaths("/war/")).thenAnswer(
 				inv -> Collections.enumeration(List.of("war/js/", "war/css/", "war/templates/", "war/index.html", "war/button/", "war/ngservices/")));
 
-			assertEquals(java.util.Set.of("button", "ngservices"), ResourceProvider.getDefaultPackageNames());
+			assertEquals(java.util.Set.of("button", "ngservices"), ResourceProvider.getDefaultPackageNames(nclient));
 		}
 	}
 
@@ -164,8 +171,8 @@ class ResourceProviderBundleTest
 			when(sablo.getEntry("/META-INF/resources/js/x.js")).thenReturn(url);
 
 			assertAll(
-				() -> assertSame(url, ResourceProvider.computeURL("/js/x.js", nclient)),
-				() -> assertSame(url, ResourceProvider.computeURL("js/x.js", nclient)));
+				() -> assertSame(url, ResourceProvider.computeURL("/js/x.js", nclient, sablo)),
+				() -> assertSame(url, ResourceProvider.computeURL("js/x.js", nclient, sablo)));
 		}
 
 		@Test
@@ -176,7 +183,7 @@ class ResourceProviderBundleTest
 			when(nclient.getEntry(anyString())).thenThrow(new IllegalStateException("bundle is gone"));
 			when(sablo.getEntry("/META-INF/resources/js/x.js")).thenReturn(url);
 
-			assertSame(url, ResourceProvider.computeURL("/js/x.js", nclient));
+			assertSame(url, ResourceProvider.computeURL("/js/x.js", nclient, sablo));
 		}
 
 		@Test
@@ -188,7 +195,7 @@ class ResourceProviderBundleTest
 			when(reader.getUrlForPath("/images/a.png")).thenReturn(url);
 			when(componentState.getPackageReader("my pkg")).thenReturn(reader);
 
-			assertSame(url, ResourceProvider.computeURL("/my%20pkg/images/a.png", nclient));
+			assertSame(url, ResourceProvider.computeURL("/my%20pkg/images/a.png", nclient, sablo));
 			verify(serviceState, never()).getPackageReader(anyString());
 		}
 
@@ -201,7 +208,7 @@ class ResourceProviderBundleTest
 			when(reader.getUrlForPath("/svc.js")).thenReturn(url);
 			when(serviceState.getPackageReader("mysvc")).thenReturn(reader);
 
-			assertSame(url, ResourceProvider.computeURL("/mysvc/svc.js", nclient));
+			assertSame(url, ResourceProvider.computeURL("/mysvc/svc.js", nclient, sablo));
 		}
 
 		@Test
@@ -211,7 +218,7 @@ class ResourceProviderBundleTest
 			IPackageReader reader = mock(IPackageReader.class);
 			when(componentState.getPackageReader("mypkg")).thenReturn(reader);
 
-			assertNull(ResourceProvider.computeURL("/mypkg/missing.js", nclient));
+			assertNull(ResourceProvider.computeURL("/mypkg/missing.js", nclient, sablo));
 			verify(reader).getUrlForPath("/missing.js");
 		}
 
@@ -222,7 +229,7 @@ class ResourceProviderBundleTest
 			IPackageReader reader = mock(IPackageReader.class);
 			when(serviceState.getPackageReader("mysvc")).thenReturn(reader);
 
-			assertNull(ResourceProvider.computeURL("/mysvc/missing.js", nclient));
+			assertNull(ResourceProvider.computeURL("/mysvc/missing.js", nclient, sablo));
 			verify(reader).getUrlForPath("/missing.js");
 		}
 
@@ -231,8 +238,8 @@ class ResourceProviderBundleTest
 		void notAPackagePath() throws Exception
 		{
 			assertAll(
-				() -> assertNull(ResourceProvider.computeURL("/single", nclient)),
-				() -> assertNull(ResourceProvider.computeURL("/pkg/", nclient)));
+				() -> assertNull(ResourceProvider.computeURL("/single", nclient, sablo)),
+				() -> assertNull(ResourceProvider.computeURL("/pkg/", nclient, sablo)));
 			verify(componentState, never()).getPackageReader(anyString());
 			verify(serviceState, never()).getPackageReader(anyString());
 		}
@@ -275,7 +282,7 @@ class ResourceProviderBundleTest
 		private void serve(String uri) throws IOException, ServletException
 		{
 			when(request.getRequestURI()).thenReturn(uri);
-			new ResourceProvider().doFilter(request, response, chain);
+			new TestProvider().doFilter(request, response, chain);
 		}
 
 		@Test
@@ -444,7 +451,7 @@ class ResourceProviderBundleTest
 
 		private IPackageReader[] initAndCaptureComponents() throws ServletException
 		{
-			new ResourceProvider().init(null);
+			new TestProvider().init(null);
 			ArgumentCaptor<IPackageReader[]> captor = ArgumentCaptor.forClass(IPackageReader[].class);
 			componentProviderStatic.verify(() -> WebComponentSpecProvider.init(captor.capture(), eq(DefaultComponentPropertiesProvider.instance)));
 			return captor.getValue();
@@ -502,7 +509,7 @@ class ResourceProviderBundleTest
 		{
 			sessionManager.when(() -> WebsocketSessionManager.getWebsocketSessionFactory(WebsocketSessionFactory.CLIENT_ENDPOINT)).thenReturn(null);
 
-			new ResourceProvider().init(null);
+			new TestProvider().init(null);
 
 			sessionManager.verify(() -> WebsocketSessionManager.setWebsocketSessionFactory(eq(WebsocketSessionFactory.CLIENT_ENDPOINT),
 				any(WebsocketSessionFactory.class)));
@@ -515,7 +522,7 @@ class ResourceProviderBundleTest
 			sessionManager.when(() -> WebsocketSessionManager.getWebsocketSessionFactory(WebsocketSessionFactory.CLIENT_ENDPOINT))
 				.thenReturn(mock(IWebsocketSessionFactory.class));
 
-			new ResourceProvider().init(null);
+			new TestProvider().init(null);
 
 			sessionManager.verify(() -> WebsocketSessionManager.setWebsocketSessionFactory(anyString(), any()), never());
 		}
@@ -532,7 +539,7 @@ class ResourceProviderBundleTest
 			IPackageReader extraService = reader("extraservice");
 			when(extraService.getPackageType()).thenReturn(IPackageReader.WEB_SERVICE);
 
-			ResourceProvider.setPackages(List.of(List.of(extraComponent, extraService)));
+			ResourceProvider.setPackages(List.of(List.of(extraComponent, extraService)), nclient, sablo);
 
 			ArgumentCaptor<IPackageReader[]> components = ArgumentCaptor.forClass(IPackageReader[].class);
 			componentProviderStatic.verify(() -> WebComponentSpecProvider.init(components.capture(), any()));
@@ -548,7 +555,7 @@ class ResourceProviderBundleTest
 			componentProviderStatic.when(WebComponentSpecProvider::getInstance).thenReturn(null);
 			IPackageReader added = reader("added");
 
-			ResourceProvider.updatePackageResources(List.of(), List.of(added), List.of(), List.of());
+			ResourceProvider.updatePackageResources(List.of(), List.of(added), List.of(), List.of(), nclient, sablo);
 
 			ArgumentCaptor<IPackageReader[]> components = ArgumentCaptor.forClass(IPackageReader[].class);
 			componentProviderStatic.verify(() -> WebComponentSpecProvider.init(components.capture(), any()));
@@ -660,7 +667,7 @@ class ResourceProviderBundleTest
 		{
 			IPackageReader extra = reader("extra");
 			when(extra.getPackageType()).thenReturn(IPackageReader.WEB_COMPONENT);
-			ResourceProvider.setPackages(List.of(List.of(extra)));
+			ResourceProvider.setPackages(List.of(List.of(extra)), nclient, sablo);
 			bundleHasManifests(packageManifest("war/button", "Bundle-SymbolicName: button"));
 
 			IPackageReader[] components = initAndCaptureComponents();
