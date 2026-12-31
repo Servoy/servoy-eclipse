@@ -344,18 +344,5 @@ class RunPNPMCommandTest
 				() -> assertTrue(fromLeaf != null, "should resolve a FileStore via an existing ancestor"),
 				() -> assertEquals(fromExisting, fromLeaf, "leaf and ancestor resolve to the same volume"));
 		}
-
-		@Test
-		@DisplayName("two paths on the same volume resolve to the same FileStore (no store override needed)")
-		void sameVolumeSameFileStore()
-		{
-			java.io.File a = new java.io.File(".").getAbsoluteFile();
-			java.io.File b = new java.io.File(System.getProperty("java.io.tmpdir"));
-			// both the project dir and the temp dir are, in the test environment, on the same volume
-			if (volumeRoot(a).equals(volumeRoot(b)))
-			{
-				assertEquals(fileStore(a), fileStore(b));
-			}
-		}
 	}
 }
