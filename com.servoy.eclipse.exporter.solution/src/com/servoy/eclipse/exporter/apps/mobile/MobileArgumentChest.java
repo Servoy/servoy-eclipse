@@ -30,11 +30,9 @@ import com.servoy.j2db.util.ILogLevel;
 public class MobileArgumentChest extends AbstractArgumentChest
 {
 
-	private boolean testing; // test war by default
 	private String serverURL;
 	private int syncTimeout;
 	private String serviceSolutionName = null;
-	private boolean useLongTestMethodNames = false;
 
 	public MobileArgumentChest(String[] args)
 	{
@@ -46,13 +44,10 @@ public class MobileArgumentChest extends AbstractArgumentChest
 	protected void parseArguments(HashMap<String, String> argsMap)
 	{
 		// set defaults; these can't be set when declaring the member because this method is called from the super class constructor
-		testing = true; // test war by default
 		syncTimeout = MobileExporter.DEFAULT_SYNC_TIMEOUT;
 		serverURL = parseArg("server_url", "Server url was not specified after '-server_url' argument.", argsMap, false);
 		serviceSolutionName = parseArg("service_solution", "Service solution was not specified after '-service_solution' argument.", argsMap, false);
-		if (argsMap.containsKey("production")) testing = false;
 		if (argsMap.containsKey("sync_timeout")) parseSyncTimeout(argsMap.get("sync_timeout"));
-		if (argsMap.containsKey("long_test_names")) useLongTestMethodNames = true;
 	}
 
 	private void parseSyncTimeout(String value)
@@ -87,16 +82,11 @@ public class MobileArgumentChest extends AbstractArgumentChest
 		// @formatter:off
 		return "Workspace exporter for mobile solutions. Exports mobile workspace solutions in .war format.\n"
 			+ super.getHelpMessageCore()
-			+ "        -production ... export normal mobile client. Default: false (exports unit test war).\n"
 			+ "        -server_url <url> ... application server URL.  Used to find mobile service solution.\n"
 			+ "             Default: http://localhost:[detectedInstallationPortNumber]\n"
 			+ "        -service_solution ... name    of    the   service   solution    (default   will   be\n"
 			+ "                              mySolutionName_service).\n"
 			+ "        -sync_timeout <seconds> ... client sync call timeout. Default: " + MobileExporter.DEFAULT_SYNC_TIMEOUT + " sec.\n"
-			+ "        -long_test_names ... only if '-production'  is not set; it will generate 'long' test\n"
-			+ "                           method names that include solution and form/scope name;  this can\n"
-			+ "                           help with  dumb junit tools  that ignore junit test suite nesting\n"
-			+ "                           when showing test results - thus loosing that information.\n"
 			+ getHelpMessageExitCodes();
 		// @formatter:on
 	}
@@ -105,11 +95,6 @@ public class MobileArgumentChest extends AbstractArgumentChest
 	protected String getHelpMessageDbi()
 	{
 		return "";
-	}
-
-	public boolean shouldExportForTesting()
-	{
-		return testing;
 	}
 
 	public String getServerURL()
@@ -138,11 +123,6 @@ public class MobileArgumentChest extends AbstractArgumentChest
 	public boolean shouldExportUsingDbiFileInfoOnly()
 	{
 		return true; // mobile exporter doesn't use table info
-	}
-
-	public boolean useLongTestMethodNames()
-	{
-		return useLongTestMethodNames;
 	}
 
 }

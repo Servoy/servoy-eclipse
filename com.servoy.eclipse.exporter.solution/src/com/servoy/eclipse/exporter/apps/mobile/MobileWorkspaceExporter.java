@@ -59,7 +59,6 @@ public class MobileWorkspaceExporter extends AbstractWorkspaceExporter<MobileArg
 				exporter.setServerURL(configuration.getServerURL());
 				exporter.setTimeout(configuration.getSyncTimeout());
 				exporter.setServiceSolutionName(configuration.getServiceSolutionName());
-				if (configuration.shouldExportForTesting()) exporter.useTestWar(null, configuration.useLongTestMethodNames());
 //			exporter.setSkipConnect(..allow user to specify license and check it..); // TODO a separate case was created for this: SVY-4807
 				try
 				{

@@ -59,7 +59,6 @@ import com.servoy.eclipse.model.ModelTestAccess;
 import com.servoy.eclipse.model.extensions.IServoyModel;
 import com.servoy.eclipse.model.mobile.exporter.MobileExporter;
 import com.servoy.eclipse.model.nature.ServoyProject;
-import com.servoy.eclipse.model.test.TestTarget;
 import com.servoy.eclipse.model.tests.plainjunit.utils.RepositoryFixture;
 import com.servoy.eclipse.model.tests.plainjunit.utils.TestFlattenedSolution;
 import com.servoy.j2db.persistence.Media;
@@ -275,24 +274,5 @@ class MobileExporterExportTest
 			() -> assertTrue(new File(output, "mobileclient/solution_json.js").exists()),
 			() -> assertTrue(new File(output, "mobileclient/serverscripts.js").exists()), () -> assertTrue(new File(output, "media/a.js").exists()),
 			() -> assertTrue(Files.readString(new File(output, "index.html").toPath()).contains("sol")));
-	}
-
-	@Test
-	@DisplayName("a test war has the generated test suite code, the line mapping and the context name of the war in the web.xml")
-	void exportTestWar() throws Exception
-	{
-		MobileExporter exporter = exporter();
-		exporter.useTestWar(mock(TestTarget.class), false);
-
-		File exported = exporter.doExport(false, null);
-
-		try (ZipFile zip = new ZipFile(exported))
-		{
-			assertAll(() -> assertEquals("sol_TEST.war", exported.getName()),
-				() -> assertTrue(entry(zip, "mobiletestclient/testSuite_generatedCode.js").contains("__rootTestSuiteClassName")),
-				() -> assertTrue(entry(zip, "mobiletestclient/testSuite_generatedCodeLocation.js").contains("testSuite_generatedCode.js")),
-				() -> assertNotNull(entry(zip, "mobiletestclient/lineMapping.properties")),
-				() -> assertTrue(!entry(zip, "WEB-INF/web.xml").contains("___DEPLOYED_CONTEXT_NAME___")));
-		}
 	}
 }
