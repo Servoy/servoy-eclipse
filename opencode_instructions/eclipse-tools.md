@@ -73,15 +73,22 @@ This file is loaded through `/install-skills` (global `instructions`).
 - Launch and debug: `eclipse-runner` (`runJavaApplication`, `debugJavaApplication`,
   `launchConfiguration`, breakpoints, `stepInto/Over/Return`, `evaluateExpression`).
 
-## 6. Git through `eclipse-git`
-- Use `eclipse-git` in Eclipse projects: `gitStatus`, `gitDiff`, `gitLog`, `gitShow`, `gitAdd`,
-  `gitRemove` (stage a deletion), `gitCommit`, `gitPush`, and so on. Every call takes
-  `projectName`.
-- `gitAdd` takes `projectName`, `filePattern` (comma-separated, relative to the project) and
-  `repoRelative` (boolean). A wrong parameter name once staged nothing and the next `gitCommit`
-  made an empty commit. So: `gitAdd`, then `gitStatus` in a separate call to confirm exactly what
-  is staged, then `gitCommit`.
-- Check `gitStatus` first and never stage or discard changes you did not make.
+## 6. Git
+- Shell `git` is fine for everything, in any repo, whether or not it is an open Eclipse project.
+  `eclipse-git` (`gitStatus`, `gitDiff`, `gitLog`, `gitShow`, `gitAdd`, `gitRemove`, `gitCommit`,
+  `gitPush`, and so on; every call takes `projectName`) is an option only when the repo is an open,
+  git-mapped project in the workspace. It fails otherwise (closed or unmapped project).
+- Reason to prefer `eclipse-git` for commits: the `commit-lint` plugin checks the subject of
+  `gitCommit` (` [ai]` suffix, 100 characters, Jira key in the SDD skill). Shell `git commit` skips
+  that check, so apply the commit subject rules yourself. Commands that change files on disk
+  (`checkout`, `pull`, `merge`, `rebase`, `stash`) are also better through `eclipse-git`, so the
+  workspace sees the change at once.
+- Always confirm what is staged before committing. With `eclipse-git`, `gitAdd` takes `projectName`,
+  `filePattern` (comma-separated, relative to the project) and `repoRelative` (boolean); a wrong
+  parameter name once staged nothing and the next `gitCommit` made an empty commit. So: add, then
+  `gitStatus` / `git status` in a separate call, then commit. With shell git, add explicit paths,
+  never `git add .`, and use `git commit -F <message file>` for multi-line messages.
+- Check the status first and never stage or discard changes you did not make.
 - Ask before every commit and before every push (separately). Never force-push or amend a pushed
   commit. No new branch unless asked. Commit subjects end with ` [ai]` for AI-generated work and
   contain the Jira key when there is one.
