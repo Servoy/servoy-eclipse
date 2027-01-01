@@ -39,7 +39,7 @@
 	<profiles>
 		<!-- The unit tests run on a flat classpath that Tycho builds from the target platform resolved for ALL environments
 		     (see the root pom), so the SWT fragments of every platform end up on it, win32 first. SWT then loads the win32
-		     Platform class on Linux/mac and calls System.exit (RfbSelectionListenerTest crashed the surefire fork on Jenkins; the notification tests mock SWT widgets too).
+		     Platform class on Linux/mac and calls System.exit (RfbSelectionListenerTest crashed the surefire fork on Jenkins; the notification tests open real SWT popups).
 		     Keep only the fragment of the OS the build runs on: the other four are passed as swt.exclude.1..4 to surefire. -->
 		<profile>
 			<id>swt-win-x64</id>

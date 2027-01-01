@@ -84,7 +84,8 @@ public class Activator extends AbstractUIPlugin
 		return plugin;
 	}
 	
-	private RSSNotificationJob servoyNotificationJob, forumNotificationJob;
+	// package-private for the unit tests
+	RSSNotificationJob servoyNotificationJob, forumNotificationJob;
 	
 	void startNotificationJob()
 	{
