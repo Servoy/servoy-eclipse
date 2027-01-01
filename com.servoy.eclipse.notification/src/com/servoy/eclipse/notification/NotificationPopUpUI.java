@@ -165,12 +165,7 @@ public class NotificationPopUpUI extends AbstractNotificationPopup
 			if (descriptionText != null && !descriptionText.trim().equals("")) //$NON-NLS-1$
 			{
 				Label descriptionLabel = new Label(notificationComposite, SWT.NO_FOCUS);
-				if(this.escapeHtmlTags)
-				{
-					descriptionText = descriptionText.replaceAll("(?s)<[^>]*>(\\s*<[^>]*>)*", " ").trim();
-					if(descriptionText.length() > 50) descriptionText = descriptionText.substring(0, 47) + "...";					
-				}
-				descriptionLabel.setText(descriptionText);
+				descriptionLabel.setText(NotificationText.formatDescription(descriptionText, this.escapeHtmlTags));
 				
 				//descriptionLabel.setBackground(parent.getBackground());
 				GridDataFactory.fillDefaults()

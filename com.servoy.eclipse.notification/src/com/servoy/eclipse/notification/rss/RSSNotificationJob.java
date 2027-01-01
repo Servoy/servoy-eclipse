@@ -35,6 +35,7 @@ import org.eclipse.swt.widgets.Display;
 
 import com.rometools.rome.feed.synd.SyndEntry;
 import com.rometools.rome.feed.synd.SyndFeed;
+import com.rometools.rome.io.FeedException;
 import com.rometools.rome.io.SyndFeedInput;
 import com.rometools.rome.io.XmlReader;
 import com.servoy.eclipse.notification.Activator;
@@ -116,13 +117,21 @@ public class RSSNotificationJob extends Job
 		return Status.OK_STATUS;
 	}
 
-	private ArrayList<INotification> getRSSNotifications()
+	/**
+	 * Reads the RSS feed from the network. Separate method so tests can supply a feed without network access.
+	 */
+	SyndFeed loadFeed() throws IOException, FeedException
+	{
+		return new SyndFeedInput().build(new XmlReader(new URL(this.rss)));
+	}
+
+	ArrayList<INotification> getRSSNotifications()
 	{
 		ArrayList<INotification> rssNotifications = new ArrayList<INotification>();
 		
 		try
 		{
-			SyndFeed feed = new SyndFeedInput().build(new XmlReader(new URL(this.rss)));		
+			SyndFeed feed = loadFeed();		
 			Iterator<SyndEntry> feedEntriesIte = feed.getEntries().iterator();
 			long topNotificationTimestamp = 0;
 			while(feedEntriesIte.hasNext())

@@ -924,6 +924,7 @@
 				<module>com.servoy.eclipse.ngclient.ui.tests</module>
 				<module>com.servoy.eclipse.cypress.tests</module>
 				<module>com.servoy.eclipse.jsunit.tests</module>
+				<module>com.servoy.eclipse.notification.tests</module>
 				<module>com.servoy.eclipse.ngclient.tests</module>
 				<module>com.servoy.eclipse.cypress.integration.tests</module>
 				<module>com.servoy.eclipse.ngclient.ui.integration.tests</module>
