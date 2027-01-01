@@ -12,6 +12,8 @@ At the start of each session, quickly verify that the repo's global skills are i
 
 5. Verify the semantic codebase-search plugin is registered: check that the global config's `plugins` array contains an entry equal to `open-codebase-index` or starting with `open-codebase-index@`. This external package supplies the `codebase_context`/`codebase_search`/`implementation_lookup`/`call_graph`/`find_similar` tools that the `codebase-search` skill uses. If it is missing, tell the user: "The semantic codebase-search plugin (`open-codebase-index`) isn't registered. Run `/install-skills` to add it."
 
+6. Verify the shared instruction files are registered: for every `*.md` file directly in this repo's `opencode_instructions/` directory, check that the global config's `instructions` array contains its absolute path. These files (for example `eclipse-tools.md`, the shared Eclipse MCP tool rules for all Servoy repos) are not copied anywhere: they load in every session once registered. If one is missing, tell the user: "The shared instruction file `<name>` isn't registered. Run `/install-skills` and restart opencode."
+
 This check should be fast — just a directory listing and a file read. Do not block on it.
 
 ## Project Overview
@@ -26,75 +28,7 @@ This is the **Servoy Developer IDE** source code — a large Eclipse RCP applica
 
 ## Tool Usage Policy (MCP Servers)
 
-This project has Eclipse MCP servers configured in `opencode.json`. **Always prefer the MCP server tools over built-in tools** for the operations below.
-
-### ⚠️ Everything runs through Code Mode — READ THIS FIRST
-
-The Eclipse MCP servers (`eclipse-coder`, `eclipse-ide`, `eclipse-git`, `eclipse-pde`, `eclipse-runner`, `eclipse-context`) and the other MCP tools (`memory`, `time`, the graph/search tools) are exposed **only through Code Mode**. There is **no direct top-level tool** for any of them.
-
-- To call any Eclipse/MCP tool you MUST write JavaScript inside the **`execute`** tool and call the tool by its exact catalog `path`, using bracket notation:
-  - `await tools["eclipse-coder"].replaceString({ ... })`
-  - `await tools["eclipse-ide"].getCompilationErrors({ ... })`
-  - `await tools["eclipse-git"].gitStatus({ ... })`
-- **NEVER** call these as if they were plain tools (e.g. `eclipse-coder_replaceString`, `eclipse-ide_getCompilationErrors`, or `tools.eclipse_ide.getCompilationErrors`). Those names do **not** exist in Code Mode; the call fails with *"No tool named ... is currently available."* When that happens, **do not fall back to the built-in `edit`/`write`** — fix the call by wrapping it in `execute` with the bracket form instead.
-- The Code Mode catalog is **partial**. If a tool is not shown, find it with `search(...)` **inside** an `execute` script (it is synchronous — call it without `await`), then call it by the returned `path`. Do not guess tool names.
-- To run a single method, still write a one-line `execute` script that `await`s it and returns the result. There is no shortcut that bypasses `execute`.
-- Throughout the rest of this document, whenever a tool is written as `eclipse-coder_replaceString` or `eclipse-ide_getCompilationErrors`, read it as shorthand for `tools["eclipse-coder"].replaceString(...)` / `tools["eclipse-ide"].getCompilationErrors(...)` called via `execute`.
-
-**The only tools called directly (not through Code Mode):** the built-in `read`, `grep`, `glob`, and `shell`. Use them only for the narrow cases noted below (reading non-workspace files, full Maven builds, etc.). Everything else goes through `execute`.
-
-### This tool list is your index
-
-Under Code Mode the MCP tools are **not** loaded into context up front — the catalog is partial and their names and parameter schemas are hidden until you `search` for them. The lists below are therefore your always-available index of which tools exist and when to use each. Trust these names directly; you only need a `search(...)` inside `execute` to look up a tool's exact **parameter signature** at call time, not to discover that a tool exists. (This list is maintained by hand, so if a call reports an unknown tool, `search` the server's namespace to get the current name.)
-
-### File Operations — MANDATORY
-
-**Every file inside an Eclipse workspace project MUST be edited through the `eclipse-coder` tools**, never the built-in `edit`/`write` tools. The built-in tools write straight to disk behind Eclipse's back, so the open editor, the JDT model, incremental compilation, and local-history undo all drift out of sync. This is a hard rule, not a preference.
-
-- Single targeted replacement → `tools["eclipse-coder"].replaceString`
-- Multi-hunk change → `tools["eclipse-coder"].applyPatch` (or `replaceFileContent` for a full rewrite)
-- Insert / delete lines → `tools["eclipse-coder"].insertIntoFile`, `tools["eclipse-coder"].deleteLinesInFile`
-- New file → `tools["eclipse-coder"].createFile`
-- Delete / rename → `tools["eclipse-coder"].deleteFile`, `tools["eclipse-coder"].renameFile`
-
-The built-in `edit`/`write` are acceptable **only** for files that are NOT inside any Eclipse project — repo-root docs (`AGENTS.md`, `README.md`), CI YAML, `opencode.json`, shell scripts, and the like. **When in doubt** — if the file lives under a `com.servoy.*/`, `j2db*/`, `servoy_*/`, or any other plugin/`*.tests` project — **use `eclipse-coder`.**
-
-- **Reading Java source:** use `tools["eclipse-ide"]` — `readProjectResource`, `getSource`, `getFilteredSource`, `getMethodSource`, `getClassOutline`, `readImageResource` (images), `getMarkdownOutline`/`getMarkdownSection` (large `.md` files).
-- **Searching code:** use `tools["eclipse-ide"]` — `fileSearch`, `fileSearchRegExp`, `findFiles`, `findReferences`. Use the built-in `grep`/`glob` only for non-code files (Dockerfiles, shell scripts, configs) or when the Eclipse search returns nothing.
-- **Understanding relationships:** `tools["eclipse-ide"].getTypeHierarchy`, `getMethodCallHierarchy`, `getJavaDoc`, `explainTypeResolution`, `getImportSuggestions`, `getProjectDependencies`, `getProjectLayout`, `getProjectProperties`.
-- **Code-quality analysis:** `tools["eclipse-ide"].findDeadCode` (methods with zero workspace references, excluding entry points — heuristic *candidates to review*, not proof: reflection, DI, serialization and non-Java callers can still use a "dead" method) and `tools["eclipse-ide"].getMethodMetrics` (fan-in / fan-out connectivity, for finding hubs and refactor candidates). Both read live from JDT, so they replace the old `codebase-memory` graph's dead-code and fan-out queries with always-current results.
-- **Editor / project state:** `tools["eclipse-ide"].getCurrentlyOpenedFile`, `getEditorSelection`, `openFile` (open a file in the editor at a line/column, e.g. to show the user a location), `listProjects`, `openProject`, `closeProject`, `deleteProject` (destructive: ask first; `deleteContents` removes files from disk), `getWorkspaceOverview`.
-- **Edit safety parameters (`eclipse-coder`):** `replaceString`, `applyPatch`, `applyTextEdits`, `insertIntoFile`, `deleteLinesInFile`, `replaceFileContent` and `normalizeLineDelimiters` accept `preview` (show the result without writing it) and `expectedModificationStamp` (the edit is rejected if the file changed since you read it, so it will not overwrite a concurrent edit by the user or another tool). `applyPatch` also accepts `showDialog`. Use `preview` for risky multi-hunk edits and `expectedModificationStamp` when the user may be editing the same file.
-- **Targeting a `replaceString` match:** when `oldString` occurs more than once, narrow it with `startLine`/`endLine` or pick a match with `occurrence`/`occurrenceIndex` instead of padding `oldString` with context.
-- **Rename details:** `refactorRenameJavaElement` locates the element by `filePath` + `line` + `column` (and optional `elementName`), and has `updateReferences`, `updateTextualOccurrences` and `updateGettersAndSetters`. `refactorChangeMethodSignature` can also rename the method (`newMethodName`), change `visibility`, add or remove exceptions, and keep the old method as a delegate (`keepOriginalAsDelegate`).
-- **More `eclipse-coder` edit ops:** `applyTextEdits` (batched edits), `moveResource`, `createDirectories`, `refactorChangeMethodSignature`, `refactorExtractTypeToNewFile`, `refactorRenameJavaElement` (fields/methods/vars), `organizeImportsInPackage`, `undoEdit`, and `normalizeLineDelimiters`/`getLineDelimiterPreference` for line-ending issues.
-
-### Long-running operations (all Eclipse servers)
-
-Builds, tests, launches, refactors and other slow calls run asynchronously. Every Eclipse server exposes `listOperations`, `getOperationStatus`, and `cancelOperation`. When a tool returns an `operationId` instead of a final result, poll `tools["<server>"].getOperationStatus({ operationId })` (via `execute`) until it finishes, or `cancelOperation` to abort. Do not assume a call is done just because `execute` returned.
-
-### Navigation & Discovery Tools
-
-For quick codebase orientation and type/method lookup, use the JDT-powered search tools (all via `execute`):
-
-- **`tools["eclipse-ide"].searchTypes`** — Fuzzy type search via JDT SearchEngine. Supports wildcards (`*Payment*`), CamelCase (`PS` → `PaymentService`), prefix, and package-qualified patterns. Equivalent to Eclipse's Open Type (Ctrl+Shift+T). Use this instead of grep/glob when looking for a class by partial name.
-- **`tools["eclipse-ide"].searchMethods`** — Method name search with the same pattern support, plus optional declaring type filter. Use when you need to find where a method is defined without knowing the full class name.
-- **`tools["eclipse-ide"].getPackageSummary`** — Returns each type's name, kind, Javadoc first sentence, method/field counts, and interfaces for a package — a table-of-contents in one call. Use to quickly understand what a package contains.
-- **`tools["eclipse-ide"].getWorkspaceOverview`** — High-level architectural map of projects → packages → type names for immediate orientation. Use as the first step when exploring an unfamiliar part of the codebase.
-
-### Build, problems and logs (`eclipse-ide`)
-
-- **Build:** `buildWorkspace` (`buildKind`, optional `refreshBeforeBuild`) builds the workspace and reports problems; `cleanProjects` cleans and rebuilds the named projects. Use these instead of a Maven run when you only need the Eclipse (JDT) build.
-- **Only the new problems:** call `markProblems` before your change, then `getCompilationErrors` with `sinceMark: true` to see just the problems introduced since the mark (the workspace has many pre-existing ones).
-- **Eclipse error log:** `getErrorLogStatus` (is anything logged), `markErrorLog` then `getErrorLog` with `sinceMark: true` (entries since the mark; `severity`, `includeStack` filter), `clearErrorLog`. Mark before launching or testing, then read the log to catch exceptions the Developer logged.
-- **Console:** `getConsoleOutput` (`consoleName`, `maxLines`, `includeAllConsoles`) reads Eclipse console output of launched applications and Maven builds.
-- **Export:** `exportJar` (`projectNames`, `outputPath`) exports projects to a jar.
-
-### After Every Code Change
-1. **Always call `tools["eclipse-ide"].getCompilationErrors`** after modifying code to check for compilation errors. Pair it with an earlier `markProblems` and `sinceMark: true` to isolate your own errors.
-2. If errors are found and have quick fixes available, **use `tools["eclipse-ide"].executeQuickFix`** to resolve them automatically.
-3. **Use `tools["eclipse-coder"].organizeImports`** to fix import issues after edits.
-4. **Spotbugs:** Spotbugs errors of the **two highest severity levels** are treated as blocking errors. Always try to fix these in any new or modified code to keep the codebase robust and clean.
+Eclipse MCP tool rules (Code Mode via `execute`, studying Java with the JDT tools, `eclipse-coder` for writes, compile and quick-fix loop, `eclipse-git` usage, build/log/console, running tests, navigation): `servoy-eclipse/opencode_instructions/eclipse-tools.md`, loaded via `/install-skills`; read it if it is not in your instructions. What follows is specific to this repo.
 
 ### Git Operations
 
@@ -109,23 +43,15 @@ For quick codebase orientation and type/method lookup, use the JDT-powered searc
 > - Pushing to a shared branch (`master`, `release`, `lts_2026`, …) always needs its own explicit yes.
 > - Never force-push or rewrite pushed history without the user confirming, in that moment, that it is safe.
 
-- **Use `tools["eclipse-git"]`** instead of command-line git. Available: `gitStatus`, `gitDiff`, `gitAdd`, `gitRemove` (stage a deletion), `gitCommit`, `gitLog`, `gitShow`, `gitReadFile` (read a file at a revision), `gitBranch`, `gitCreateBranch`, `gitCheckout`, `gitDeleteBranch`, `gitMerge`, `gitRebase`, `gitCherryPick`, `gitRevert`, `gitReset`, `gitResetToRevision`, `gitDiscardChanges`, `gitStagePatch`, `gitStash`/`gitStashList`/`gitStashPop`, `gitTag`/`gitTagList`/`gitDeleteTag`, `gitFetch`, `gitPull`, `gitPush`, `gitRemoteList`.
 - **After every `gitCommit`**, display the full commit message (subject line + body) in a formatted block so the user can verify the naming and content before moving on.
 - **Never push directly.** You may create commits (once approved), but never run `git push` until the user has explicitly reviewed and approved the commit(s). Always wait for user confirmation before pushing.
 - **Prefer new commits over `--amend`.** Only amend your own unpushed commits when explicitly asked. If in doubt, make a new commit — it's always safe.
 - **Never create a new branch unless explicitly told to.** Default to committing and pushing on whatever branch is currently checked out (e.g. `master`). Only run `gitCreateBranch`/`gitCheckout` to a new branch when the user explicitly asks for one.
 
-### Running and Debugging
-- **Use `tools["eclipse-runner"]`** for launching, debugging, and testing Java applications: `runJavaApplication`, `debugJavaApplication`, `launchConfiguration`, `listLaunchConfigurations`, `listActiveLaunches`, `stopApplication`.
-- **Debugger control:** `toggleBreakpoint`, `setConditionalBreakpoint`, `listBreakpoints`, `removeAllBreakpoints`, `resumeDebug`, `stepInto`, `stepOver`, `stepReturn`, `getStackTrace`, `evaluateExpression`, `hotCodeReplace`.
-- **Use `tools["eclipse-pde"]`** for PDE-specific operations: `runJUnitPluginTests`, `getActiveTarget`, `setActiveTarget`, `reloadTarget`, `reloadWorkspaceBundle`, `restartMcpServers`.
+### Repo-specific notes for running tests
 
-### Testing
-- **Use `tools["eclipse-ide"].runJUnitTests`** for plain JUnit tests (pass the class/method to scope the run); use `tools["eclipse-ide"].findTestClasses` to discover test classes first.
-- **Past test runs:** `tools["eclipse-ide"].listTestRuns` lists the runs of the session and `getTestRunResults` (`runId` or `file`, optional `showInJUnitView`) returns the results of one, so you can re-read failures without re-running.
-- **TestNG:** `findTestNGTests` and `runTestNGTests` (`suiteFile`, `groups`, `excludeGroups`, `rerunFailed`, `withCoverage`) exist but this repo uses JUnit 6 only.
 - **Coverage while writing tests:** add `withCoverage: "true"` to `runJUnitTests` / `runJUnitPluginTests`. The result's `coverage.report` lists per source file the uncovered and partly covered lines (EclEmma, current workspace source) in seconds; use it to find untested branches and to check that a test reaches the path it claims. It covers only the classes you ran, so its "Overall" figure is not the module coverage: that comes from the Maven JaCoCo run (see "Maven/Tycho wiring").
-- **Use `tools["eclipse-pde"].runJUnitPluginTests`** for plugin integration tests (PDE harness).
+- **TestNG:** `findTestNGTests` and `runTestNGTests` exist but this repo uses JUnit 6 only.
 - Test projects (see "Test types, naming convention & how to Run Tests"): unit-test fragments `com.servoy.eclipse.{core,debug,model,model.exporter.mobile,ui,ui.tweaks,designer,designer.rfb,designer.wpm,ngclient,ngclient.ui,cypress,jsunit}.tests` and `j2db_documentation.tests`; integration projects `com.servoy.eclipse.{core,model,ui,designer,cypress,ngclient.ui,exporter.ngdesktop,exporter.mobile,exporter.war}.integration.tests`
 - **JUnit engine version matters — pass the right `junitVersion`.** The launcher's auto-detect can pick the wrong engine and fail with `Cannot find 'org.junit.platform.commons.annotation.Testable' or report no tests found etc. on project build path.` If that happens, re-run with the explicit `junitVersion` for that project. Per test fragment (from each one's `META-INF/MANIFEST.MF` `org.junit.jupiter.api` import range):
   - all test projects in this repo use → **JUnit 6** (`junitVersion: "6"`, Jupiter `[6.0.0,7.0.0)`)
@@ -133,33 +59,13 @@ For quick codebase orientation and type/method lookup, use the JDT-powered searc
   - when in doubt, read the test fragment's MANIFEST `org.junit.jupiter.api;version="[X.0.0,...)"` range — `X` is the engine version.
   - when you can choose (new projects for example), use the newer one (junit 6)
 
-### Refactoring
-- **Use `tools["eclipse-coder"].refactorRenameJavaType`** to rename classes, interfaces, enums, or records — this updates all references across the workspace.
-- **Use `tools["eclipse-coder"].refactorRenamePackage`** to rename packages — updates all package declarations and references.
-- **Use `tools["eclipse-coder"].refactorMoveJavaType`** to move types between packages.
-- **Use `tools["eclipse-coder"].refactorRenameJavaElement`** to rename methods, fields, and local variables — this updates all references. If you must do it by hand, run `tools["eclipse-ide"].findReferences` first to find every usage, then apply the rename consistently. Prefer Eclipse refactor tools over manual find-and-replace.
-- **Use `tools["eclipse-coder"].refactorChangeMethodSignature`** to change a method's parameters/return type, and `refactorExtractTypeToNewFile` to pull a type into its own file.
+### Spotbugs
 
-### Other Tools
-- **Formatting:** `tools["eclipse-coder"].formatFile` (a specific file) or `tools["eclipse-ide"].formatCode` after editing. `tools["eclipse-ide"].searchAndReplace` does a workspace-wide find/replace when a single-file edit is not enough.
-- **File history / undo:** `tools["eclipse-context"]` — `getFileHistory`, `getFileHistoryContent`, `compareWithHistory`, `restoreFileVersion` (Eclipse local history), plus `listCachedResources`, `getCachedResource`, `getCacheStats` for the resource cache.
-- **Maven / build:** `tools["eclipse-ide"].runMavenBuild`, `getEffectivePom`, `listMavenProjects`, `getProjectDependencies`, `updateMavenProject`, plus `buildWorkspace`/`cleanProjects` (see "Build, problems and logs"). Use the built-in `shell` only for a full reactor `mvn clean verify`.
-- **Use `tools.time`** for time-related operations.
+Spotbugs errors of the **two highest severity levels** are treated as blocking errors. Always try to fix these in any new or modified code to keep the codebase robust and clean.
 
-## Workflow for Code Changes
+### Code-quality note
 
-All Eclipse tool calls below go through the **`execute`** tool using the bracket notation shown (never as direct `eclipse-*_*` tools, never the built-in `edit`/`write`).
-
-```
-1. Read/understand code:      tools["eclipse-ide"].getClassOutline / getMethodSource / getFilteredSource
-2. Make changes:              tools["eclipse-coder"].replaceString / applyPatch / insertIntoFile / createFile
-3. Organize imports:          tools["eclipse-coder"].organizeImports
-4. Format file:               tools["eclipse-coder"].formatFile
-5. Check errors:              tools["eclipse-ide"].getCompilationErrors
-6. If errors have quick fixes: tools["eclipse-ide"].executeQuickFix
-7. If errors remain: fix manually (again via eclipse-coder) and repeat from step 5
-8. Run relevant tests:        tools["eclipse-ide"].runJUnitTests (className/methodName) or tools["eclipse-pde"].runJUnitPluginTests (className/methodName)
-```
+`findDeadCode` and `getMethodMetrics` read live from JDT and replace the old `codebase-memory` graph's dead-code and fan-out queries.
 
 ## Debugging CI-only Failures
 
