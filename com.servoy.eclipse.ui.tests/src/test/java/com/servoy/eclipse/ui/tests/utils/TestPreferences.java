@@ -17,48 +17,99 @@
 
 package com.servoy.eclipse.ui.tests.utils;
 
-import org.eclipse.core.internal.preferences.EclipsePreferences;
+import static org.mockito.Mockito.mock;
+
+import java.util.HashMap;
+import java.util.Map;
+
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
 
 /**
- * A preference node that lives in memory only: {@link EclipsePreferences} without a parent and without storage, so get/put/remove and the
- * listeners work without the OSGi preferences service. flush() and sync() do nothing.
+ * A preference node that lives in memory only, for code that reads or writes {@link IEclipsePreferences} (the real instance scope needs
+ * the OSGi preferences service). Built on the public interface only: the internal EclipsePreferences class is not API, and Tycho fails
+ * the build on that access restriction (Eclipse only warns).
+ * <p>
+ * The typed getters parse the stored string like the real node does and fall back to the given default; every other method does nothing
+ * and answers the Mockito default (flush, sync, listeners, child nodes).
  */
-@SuppressWarnings("restriction")
-public final class TestPreferences extends EclipsePreferences
+public final class TestPreferences
 {
-	public TestPreferences()
+	private TestPreferences()
 	{
-		super(null, "test");
 	}
 
-	@Override
-	protected boolean isAlreadyLoaded(IEclipsePreferences node)
+	public static IEclipsePreferences create()
 	{
-		return true;
+		Map<String, String> values = new HashMap<>();
+		return mock(IEclipsePreferences.class, invocation -> answer(values, invocation));
 	}
 
-	@Override
-	protected void load()
+	private static Object answer(Map<String, String> values, InvocationOnMock invocation) throws Throwable
 	{
-		// nothing is stored
+		Object[] args = invocation.getArguments();
+		String name = invocation.getMethod().getName();
+		synchronized (values)
+		{
+			switch (name)
+			{
+				case "get" :
+				{
+					String value = values.get(args[0]);
+					return value != null ? value : args[1];
+				}
+				case "put" :
+				case "putBoolean" :
+				case "putInt" :
+				case "putLong" :
+				case "putFloat" :
+				case "putDouble" :
+					values.put((String)args[0], String.valueOf(args[1]));
+					return null;
+				case "getBoolean" :
+				{
+					String value = values.get(args[0]);
+					if ("true".equalsIgnoreCase(value)) return Boolean.TRUE;
+					if ("false".equalsIgnoreCase(value)) return Boolean.FALSE;
+					return args[1];
+				}
+				case "getInt" :
+					return parse(values.get(args[0]), args[1], Integer::valueOf);
+				case "getLong" :
+					return parse(values.get(args[0]), args[1], Long::valueOf);
+				case "getFloat" :
+					return parse(values.get(args[0]), args[1], Float::valueOf);
+				case "getDouble" :
+					return parse(values.get(args[0]), args[1], Double::valueOf);
+				case "remove" :
+					values.remove(args[0]);
+					return null;
+				case "clear" :
+					values.clear();
+					return null;
+				case "keys" :
+					return values.keySet().toArray(new String[0]);
+				case "name" :
+					return "test";
+				case "absolutePath" :
+					return "/test";
+				default :
+					return Mockito.RETURNS_DEFAULTS.answer(invocation);
+			}
+		}
 	}
 
-	@Override
-	protected void save()
+	private static Object parse(String value, Object defaultValue, java.util.function.Function<String, Object> parser)
 	{
-		// nothing is stored
-	}
-
-	@Override
-	public void flush()
-	{
-		// nothing is stored
-	}
-
-	@Override
-	public void sync()
-	{
-		// nothing is stored
+		if (value == null) return defaultValue;
+		try
+		{
+			return parser.apply(value.trim());
+		}
+		catch (NumberFormatException e)
+		{
+			return defaultValue;
+		}
 	}
 }

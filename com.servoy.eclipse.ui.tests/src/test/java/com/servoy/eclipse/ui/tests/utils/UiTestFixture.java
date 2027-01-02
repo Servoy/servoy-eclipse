@@ -82,7 +82,7 @@ public final class UiTestFixture implements AutoCloseable
 	private final IDeveloperServoyModel model;
 	private final DialogSettings dialogSettings = new DialogSettings("test");
 	/** the plugin's instance preferences: an in-memory node (the real InstanceScope needs the OSGi preferences service) */
-	private final IEclipsePreferences eclipsePreferences = new TestPreferences();
+	private final IEclipsePreferences eclipsePreferences = TestPreferences.create();
 	private final Map<String, Image> images = new HashMap<>();
 	private final List<String> dialogTitles = new ArrayList<>();
 	private final MockedStatic<Activator> activatorStatics;
