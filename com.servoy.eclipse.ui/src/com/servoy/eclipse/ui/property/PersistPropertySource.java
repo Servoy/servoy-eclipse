@@ -3788,7 +3788,8 @@ public class PersistPropertySource implements ISetterAwarePropertySource, IPrope
 	{
 		ITable forFoundsetTable = null;
 		String forFoundsetName = differentFoundsetDueToProperty(propertyDescription, persistContext);
-		IPersist persistContainingFoundsetProperty = persistContext.getPersist();
+		// no persist context for the sub-properties of a bean property (BeanSubpropertyPropertySource)
+		IPersist persistContainingFoundsetProperty = persistContext != null ? persistContext.getPersist() : null;
 		if (persistContainingFoundsetProperty instanceof WebCustomType)
 		{
 			persistContainingFoundsetProperty = ((WebCustomType)persistContainingFoundsetProperty).getParent();
@@ -3865,7 +3866,8 @@ public class PersistPropertySource implements ISetterAwarePropertySource, IPrope
 		{
 			forFoundsetName = ((ComponentTypeConfig)propertyDescription.getConfig()).forFoundset;
 		}
-		if (persistContext.getPersist() instanceof WebFormComponentChildType)
+		// no persist context for the sub-properties of a bean property (BeanSubpropertyPropertySource)
+		if (persistContext != null && persistContext.getPersist() instanceof WebFormComponentChildType)
 		{
 			WebComponent parentComponent = (WebComponent)persistContext.getPersist().getParent().getAncestor(IRepository.WEBCOMPONENTS);
 			if (parentComponent != null)

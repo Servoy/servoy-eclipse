@@ -131,7 +131,8 @@ public class BasePropertyHandler implements IPropertyHandler
 
 		String name = propertyDescriptor.getName();
 
-		PersistPropertyHandler.applyTooltipFromJavadocOrSpec(name, persistContext.getPersist(), false, null);
+		// no persist context for the sub-properties of a bean property (BeanSubpropertyPropertySource): no persist to take docs from
+		PersistPropertyHandler.applyTooltipFromJavadocOrSpec(name, persistContext != null ? persistContext.getPersist() : null, false, null);
 		// name based
 		if (name.equals("anchors"))
 		{
