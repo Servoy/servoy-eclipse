@@ -356,6 +356,7 @@ public class SecurityModel
 			deletedUsers.clear();
 			editedUserNames.clear();
 			editedPasswords.clear();
+			editedUids.clear();
 			addedGroupsToUser.clear();
 			deletedGroupsFromUser.clear();
 
