@@ -264,7 +264,11 @@ public class ScriptProviderCellEditor extends DialogCellEditor
 
 		public static class ScriptDialogLabelProvider implements IPersistLabelProvider, IFontProvider
 		{
-			private static final Image globalMethodsImage = Activator.getDefault().loadImageFromBundle("global_method.png");
+			// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+			private static Image globalMethodsImage()
+			{
+				return Activator.getDefault().loadImageFromBundle("global_method.png");
+			}
 			private final boolean showPrefix;
 			private final PersistContext persistContext;
 			private final ITable table;
@@ -316,7 +320,7 @@ public class ScriptProviderCellEditor extends DialogCellEditor
 			 */
 			public Image getImage(Object element)
 			{
-				if (ScriptDialog.GLOBAL_METHODS == element) return globalMethodsImage;
+				if (ScriptDialog.GLOBAL_METHODS == element) return globalMethodsImage();
 				return null;
 			}
 

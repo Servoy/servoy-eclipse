@@ -352,7 +352,7 @@ public class LoadRelationsWizard extends Wizard implements INewWizard
 		{
 			if (columnIndex == RelationSelectorWizardPage.CI_CREATE)
 			{
-				return ((RelationSelectorModel)element).isAdd() ? ColumnLabelProvider.TRUE_IMAGE : ColumnLabelProvider.FALSE_IMAGE;
+				return ((RelationSelectorModel)element).isAdd() ? ColumnLabelProvider.trueImage() : ColumnLabelProvider.falseImage();
 			}
 			return null;
 		}

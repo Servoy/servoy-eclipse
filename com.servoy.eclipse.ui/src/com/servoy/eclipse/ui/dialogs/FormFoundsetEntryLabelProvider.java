@@ -30,7 +30,11 @@ import com.servoy.eclipse.ui.Activator;
 public class FormFoundsetEntryLabelProvider extends LabelProvider
 {
 
-	private static final Image FORM_IMAGE = Activator.getDefault().loadImageFromBundle("form.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	private static Image formImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("form.png");
+	}
 
 	@Override
 	public String getText(Object value)
@@ -41,7 +45,7 @@ public class FormFoundsetEntryLabelProvider extends LabelProvider
 	@Override
 	public Image getImage(Object value)
 	{
-		return (value == FormFoundsetEntryContentProvider.FORM_FOUNDSET) ? FORM_IMAGE : null;
+		return (value == FormFoundsetEntryContentProvider.FORM_FOUNDSET) ? formImage() : null;
 	}
 
 }

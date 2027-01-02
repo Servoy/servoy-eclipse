@@ -222,12 +222,20 @@ public class CheckboxPropertyDescriptor extends PropertyDescriptorWithTooltip
 	 */
 	public static class CheckboxLabelProvider extends BaseLabelProvider implements ILabelProvider
 	{
-		public static final Image TRUE_IMAGE = Activator.getDefault().loadImageFromBundle("check_on.png");
-		public static final Image FALSE_IMAGE = Activator.getDefault().loadImageFromBundle("check_off.png");
+		// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+		public static Image trueImage()
+		{
+			return Activator.getDefault().loadImageFromBundle("check_on.png");
+		}
+
+		public static Image falseImage()
+		{
+			return Activator.getDefault().loadImageFromBundle("check_off.png");
+		}
 
 		public Image getImage(Object element)
 		{
-			return Boolean.TRUE.equals(element) ? TRUE_IMAGE : FALSE_IMAGE;
+			return Boolean.TRUE.equals(element) ? trueImage() : falseImage();
 		}
 
 		public String getText(Object element)

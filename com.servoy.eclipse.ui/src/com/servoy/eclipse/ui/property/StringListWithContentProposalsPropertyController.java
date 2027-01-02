@@ -214,7 +214,7 @@ public class StringListWithContentProposalsPropertyController extends PropertyCo
 								}
 
 								openButton = new Button(buttonParent, SWT.FLAT);
-								openButton.setImage(DialogCellEditor.OPEN_IMAGE);
+								openButton.setImage(DialogCellEditor.openImage());
 								return openButton;
 
 							}
@@ -581,7 +581,7 @@ public class StringListWithContentProposalsPropertyController extends PropertyCo
 		protected void addButton(Composite composite)
 		{
 			button = new Button(composite, SWT.FLAT);
-			button.setImage(DialogCellEditor.OPEN_IMAGE);
+			button.setImage(DialogCellEditor.openImage());
 			button.addSelectionListener(new SelectionAdapter()
 			{
 				@Override

@@ -44,10 +44,28 @@ public class ColumnLabelProvider extends LabelProvider implements ITableLabelPro
 	public static final String UUID_MEDIA_16 = "UUID (Media(16))";
 	public static final String UUID_NATIVE = "UUID (DB native)";
 	public static final String VECTOR = "VECTOR";
-	public static final Image TRUE_IMAGE = Activator.getDefault().loadImageFromBundle("check_on.png");
-	public static final Image FALSE_IMAGE = Activator.getDefault().loadImageFromBundle("check_off.png");
-	public static final Image TRUE_RADIO = Activator.getDefault().loadImageFromBundle("radio_on.png");
-	public static final Image FALSE_RADIO = Activator.getDefault().loadImageFromBundle("radio_off.png");
+	// methods instead of static final fields filled at class init: those stayed null for a whole unit test run when the class was loaded
+	// before the test installed an Activator; loadImageFromBundle caches, so every call returns the same image
+
+	public static Image trueImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("check_on.png");
+	}
+
+	public static Image falseImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("check_off.png");
+	}
+
+	public static Image trueRadio()
+	{
+		return Activator.getDefault().loadImageFromBundle("radio_on.png");
+	}
+
+	public static Image falseRadio()
+	{
+		return Activator.getDefault().loadImageFromBundle("radio_off.png");
+	}
 
 	private static final RGB GRAY = new RGB(127, 127, 127);
 	private static final RGB GRAY2 = new RGB(160, 160, 160);
@@ -72,7 +90,7 @@ public class ColumnLabelProvider extends LabelProvider implements ITableLabelPro
 		int deltaForDelete = columnComposite != null && columnComposite.isDataProviderIdDisplayed() ? 5 : 0;
 		if (columnIndex == ColumnComposite.CI_ALLOW_NULL + delta)
 		{
-			return ((Column)element).getAllowNull() ? TRUE_IMAGE : FALSE_IMAGE;
+			return ((Column)element).getAllowNull() ? trueImage() : falseImage();
 		}
 		if (columnIndex == ColumnComposite.CI_DELETE + deltaForDelete)
 		{
@@ -81,12 +99,12 @@ public class ColumnLabelProvider extends LabelProvider implements ITableLabelPro
 		if (columnIndex == ColumnComposite.CI_EX_VALIDATION)
 		{
 			ColumnInfo columnInfo = ((Column)element).getColumnInfo();
-			return columnInfo != null && columnInfo.getValidatorName() != null ? TRUE_IMAGE : FALSE_IMAGE;
+			return columnInfo != null && columnInfo.getValidatorName() != null ? trueImage() : falseImage();
 		}
 		if (columnIndex == ColumnComposite.CI_EX_CONVERSION)
 		{
 			ColumnInfo columnInfo = ((Column)element).getColumnInfo();
-			return columnInfo != null && columnInfo.getConverterName() != null ? TRUE_IMAGE : FALSE_IMAGE;
+			return columnInfo != null && columnInfo.getConverterName() != null ? trueImage() : falseImage();
 		}
 		return null;
 	}

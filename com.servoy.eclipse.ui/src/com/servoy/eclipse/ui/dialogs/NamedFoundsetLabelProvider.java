@@ -29,7 +29,11 @@ import com.servoy.j2db.persistence.Form;
  */
 public class NamedFoundsetLabelProvider extends LabelProvider
 {
-	private static final Image FORM_IMAGE = Activator.getDefault().loadImageFromBundle("designer.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	private static Image formImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("designer.png");
+	}
 
 	@Override
 	public String getText(Object value)
@@ -49,6 +53,6 @@ public class NamedFoundsetLabelProvider extends LabelProvider
 	@Override
 	public Image getImage(Object value)
 	{
-		return (value == NamedFoundsetContentProvider.NAMED_FOUNDSET) ? FORM_IMAGE : null;
+		return (value == NamedFoundsetContentProvider.NAMED_FOUNDSET) ? formImage() : null;
 	}
 }

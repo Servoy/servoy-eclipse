@@ -450,8 +450,8 @@ public class PainterConfiguration extends AbstractRegistryConfiguration
 
 	private void registerRadioColumn(IConfigRegistry configRegistry, PropertyDescription dp)
 	{
-		CheckBoxPainter checkboxPainter = new CheckBoxPainter(com.servoy.eclipse.ui.editors.table.ColumnLabelProvider.TRUE_RADIO,
-			com.servoy.eclipse.ui.editors.table.ColumnLabelProvider.FALSE_RADIO);
+		CheckBoxPainter checkboxPainter = new CheckBoxPainter(com.servoy.eclipse.ui.editors.table.ColumnLabelProvider.trueRadio(),
+			com.servoy.eclipse.ui.editors.table.ColumnLabelProvider.falseRadio());
 		configRegistry.registerConfigAttribute(
 			CellConfigAttributes.CELL_PAINTER,
 			checkboxPainter,

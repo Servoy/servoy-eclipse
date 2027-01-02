@@ -51,7 +51,11 @@ import com.servoy.eclipse.ui.Activator;
 public abstract class DialogCellEditor extends org.eclipse.jface.viewers.DialogCellEditor implements IDialogDirectCellEditor
 {
 	public static final ILabelProvider DEFAULT_LABEL_PROVIDER = new LabelProvider();
-	public static final Image OPEN_IMAGE = Activator.getDefault().loadImageFromBundle("open.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	public static Image openImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("open.png");
+	}
 
 	private Button editorButton;
 	private Control contents;
@@ -195,7 +199,7 @@ public abstract class DialogCellEditor extends org.eclipse.jface.viewers.DialogC
 	protected Button createButton(Composite parent)
 	{
 		Button result = new Button(parent, SWT.FLAT);
-		result.setImage(OPEN_IMAGE);
+		result.setImage(openImage());
 		return result;
 	}
 

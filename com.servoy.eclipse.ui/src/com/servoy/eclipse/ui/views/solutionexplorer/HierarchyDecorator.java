@@ -36,7 +36,11 @@ public class HierarchyDecorator implements ILightweightLabelDecorator
 {
 	public static final String ID = "com.servoy.eclipse.ui.views.solutionexplorer.FormHierarchyView.PersistDecorator";
 	private final ArrayList<ILabelProviderListener> listeners = new ArrayList<ILabelProviderListener>();
-	private static IDialogSettings fDialogSettings = Activator.getDefault().getDialogSettings();
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run
+	private static IDialogSettings dialogSettings()
+	{
+		return Activator.getDefault().getDialogSettings();
+	}
 
 	@Override
 	public void addListener(ILabelProviderListener listener)
@@ -119,7 +123,7 @@ public class HierarchyDecorator implements ILightweightLabelDecorator
 		{
 			decoration.addOverlay(DLTKPluginImages.DESC_OVR_OVERRIDES, IDecoration.BOTTOM_RIGHT);
 		}
-		if (fDialogSettings.getBoolean(FormHierarchyView.DIALOGSTORE_SHOW_ALL_MEMBERS) && element instanceof AbstractBase)
+		if (dialogSettings().getBoolean(FormHierarchyView.DIALOGSTORE_SHOW_ALL_MEMBERS) && element instanceof AbstractBase)
 		{
 			decoration.addSuffix(" [" + ((Form)((AbstractBase)element).getAncestor(IRepository.FORMS)).getName() + "]");
 		}

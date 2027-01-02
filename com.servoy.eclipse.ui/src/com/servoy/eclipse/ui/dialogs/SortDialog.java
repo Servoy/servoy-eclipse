@@ -293,11 +293,11 @@ public class SortDialog extends Dialog
 			{
 				if (columnIndex == CI_ASCENDING)
 				{
-					return ((SortColumn)element).getSortOrder() == SortColumn.ASCENDING ? ColumnLabelProvider.TRUE_RADIO : ColumnLabelProvider.FALSE_RADIO;
+					return ((SortColumn)element).getSortOrder() == SortColumn.ASCENDING ? ColumnLabelProvider.trueRadio() : ColumnLabelProvider.falseRadio();
 				}
 				if (columnIndex == CI_DESCENDING)
 				{
-					return ((SortColumn)element).getSortOrder() == SortColumn.ASCENDING ? ColumnLabelProvider.FALSE_RADIO : ColumnLabelProvider.TRUE_RADIO;
+					return ((SortColumn)element).getSortOrder() == SortColumn.ASCENDING ? ColumnLabelProvider.falseRadio() : ColumnLabelProvider.trueRadio();
 				}
 				return null;
 			}

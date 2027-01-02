@@ -248,7 +248,14 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 	public static Set<String> ignoreMethodsFromPrefixedConstants = new TreeSet<String>();
 
-	private final static com.servoy.eclipse.ui.Activator uiActivator = com.servoy.eclipse.ui.Activator.getDefault();
+	/**
+	 * The ui plugin, looked up at each use: a static field filled at class init stays null for a whole unit test run when the class is
+	 * loaded before the test installs an Activator.
+	 */
+	private static com.servoy.eclipse.ui.Activator uiActivator()
+	{
+		return com.servoy.eclipse.ui.Activator.getDefault();
+	}
 
 	private final Image propertiesIcon;
 	private final Image specialPropertiesIcon;
@@ -308,7 +315,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 		view = v;
 		propertiesIcon = loadImage("properties.png");
 		specialPropertiesIcon = loadImage("special_properties.png");
-		functionIcon = uiActivator.loadImageFromBundle("function.png");
+		functionIcon = uiActivator().loadImageFromBundle("function.png");
 	}
 
 	public void dispose()
@@ -327,10 +334,10 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 	public Image loadImage(String name)
 	{
-		Image img = uiActivator.loadImageFromBundle(name);
+		Image img = uiActivator().loadImageFromBundle(name);
 		if (img == null)
 		{
-			img = uiActivator.loadImageFromOldLocation(name);
+			img = uiActivator().loadImageFromOldLocation(name);
 		}
 		return img;
 	}
@@ -1000,18 +1007,18 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			String suffix = name.substring(name.lastIndexOf("."));
 			if (suffix.toLowerCase().endsWith("js"))
 			{
-				return uiActivator.loadImageFromBundle("js_file.png");
+				return uiActivator().loadImageFromBundle("js_file.png");
 			}
 			if (suffix.toLowerCase().endsWith("css"))
 			{
-				return uiActivator.loadImageFromBundle("style.png");
+				return uiActivator().loadImageFromBundle("style.png");
 			}
 			if (suffix.toLowerCase().endsWith("png") || suffix.toLowerCase().endsWith("jpeg") || suffix.toLowerCase().endsWith("gif"))
 			{
-				return uiActivator.loadImageFromBundle("media.png");
+				return uiActivator().loadImageFromBundle("media.png");
 			}
 		}
-		return uiActivator.loadImageFromBundle("file_obj.png");
+		return uiActivator().loadImageFromBundle("file_obj.png");
 	}
 
 	private SimpleUserNode[] createWebObjectFileList(SimpleUserNode un)
@@ -1157,7 +1164,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 		for (IRootObject style : styles)
 		{
-			UserNode node = new UserNode(style.getName(), UserNodeType.STYLE_ITEM, style, uiActivator.loadImageFromBundle("style.png"));
+			UserNode node = new UserNode(style.getName(), UserNodeType.STYLE_ITEM, style, uiActivator().loadImageFromBundle("style.png"));
 			dlm.add(node);
 		}
 		return dlm.toArray();
@@ -1229,7 +1236,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 						else
 						{
 							dlm.add(
-								new UserNode(name, UserNodeType.VIEW, new TableWrapper(s.getName(), name, true), uiActivator.loadImageFromBundle("view.png")));
+								new UserNode(name, UserNodeType.VIEW, new TableWrapper(s.getName(), name, true), uiActivator().loadImageFromBundle("view.png")));
 						}
 					}
 					if (hiddenViews != null)
@@ -1238,7 +1245,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 						for (String name : hiddenViews)
 						{
 							UserNode node = new UserNode(name, UserNodeType.VIEW, new TableWrapper(s.getName(), name, true),
-								uiActivator.loadImageFromBundle("view.png", true));
+								uiActivator().loadImageFromBundle("view.png", true));
 							node.setAppearenceFlags(SimpleUserNode.TEXT_GRAYED_OUT);
 							node.setToolTipText(Messages.SolutionExplorerListContentProvider_hidden);
 							dlm.add(node);
@@ -1356,7 +1363,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 					{
 						String dataSource = server.getTableDatasource(name);
 						UserNode node = new UserNode(name, type, DataSourceWrapperFactory.getWrapper(dataSource),
-							uiActivator.loadImageFromBundle("portal.png", true));
+							uiActivator().loadImageFromBundle("portal.png", true));
 						node.setFlags(SimpleUserNode.FLAG_HIDDEN);
 						node.setAppearenceFlags(SimpleUserNode.TEXT_GRAYED_OUT);
 						node.setToolTipText(Messages.SolutionExplorerListContentProvider_hidden);
@@ -1414,7 +1421,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			return applyDecoratorAndCache("table.png", "partitioned_table_dec.svg", IDecoration.TOP_RIGHT, "partitioned_table.png");
 		}
 		if (partition) return applyDecoratorAndCache("table.png", "partition_table_dec.svg", IDecoration.TOP_RIGHT, "partition_table.png");
-		return uiActivator.loadImageFromBundle("table.png");
+		return uiActivator().loadImageFromBundle("table.png");
 	}
 
 	private static Image applyDecoratorAndCache(Image img, String decoratorImageName, int decoratorPosition, String cachedImageName)
@@ -1427,15 +1434,15 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 		// the image is always cached under a name (the cache owns and disposes it), an uncached decorated image would never be disposed
 		if (cachedImageName == null) throw new IllegalArgumentException("cachedImageName is required, an uncached decorated image would leak");
-		return uiActivator.loadImageFromBundleOrGenerateCachedImg(cachedImageName, decoratedImageCreator);
+		return uiActivator().loadImageFromBundleOrGenerateCachedImg(cachedImageName, decoratedImageCreator);
 	}
 
 	private static Image applyDecoratorAndCache(String imgName, String decoratorImageName, int decoratorPosition, String cachedImageName)
 	{
-		Image cachedImage = cachedImageName != null ? uiActivator.loadImageFromBundle(cachedImageName) : null;
+		Image cachedImage = cachedImageName != null ? uiActivator().loadImageFromBundle(cachedImageName) : null;
 
 		return cachedImage != null ? cachedImage
-			: applyDecoratorAndCache(uiActivator.loadImageFromBundle(imgName), decoratorImageName, decoratorPosition, cachedImageName);
+			: applyDecoratorAndCache(uiActivator().loadImageFromBundle(imgName), decoratorImageName, decoratorPosition, cachedImageName);
 	}
 
 	private static boolean isPartitioned(IServerInternal server, String tableName)
@@ -1537,7 +1544,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			for (Procedure procedure : procedures)
 			{
 				ProcedureFeedback procedureFeedback = new ProcedureFeedback(procedure, s.getName());
-				UserNode node = new UserNode(procedureFeedback.getCall(), type, procedureFeedback, procedure, uiActivator.loadImageFromBundle("function.png"));
+				UserNode node = new UserNode(procedureFeedback.getCall(), type, procedureFeedback, procedure, uiActivator().loadImageFromBundle("function.png"));
 				node.setClientSupport(ClientSupport.All);
 				dlm.add(node);
 			}
@@ -1570,7 +1577,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 			SimpleUserNode node = new SimpleUserNode(menu.getName(), UserNodeType.MENU_FOUNDSET,
 				new DataSourceFeedback(DataSourceUtils.createMenuDataSource(menu.getName()), false), (Object)menu,
-				uiActivator.loadImageFromBundle("column.png"));
+				uiActivator().loadImageFromBundle("column.png"));
 			menuNodes.add(node);
 		}
 		return menuNodes.toArray(new SimpleUserNode[menuNodes.size()]);
@@ -1666,7 +1673,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 				continue;
 			}
 			Object real = relation == null ? c : new ColumnWrapper(c, new Relation[] { relation });
-			dlm.add(new UserNode(c.getDataProviderID(), type, new ColumnFeedback(prefix, c), real, uiActivator.loadImageFromBundle("column.png")));
+			dlm.add(new UserNode(c.getDataProviderID(), type, new ColumnFeedback(prefix, c), real, uiActivator().loadImageFromBundle("column.png")));
 		}
 		Iterator<Solution> modules = modulesOfSolution.values().iterator();
 		SortedList<UserNode> sl = new SortedList<UserNode>(NameComparator.INSTANCE);
@@ -1678,7 +1685,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			{
 				AggregateVariable av = aggs.next();
 				Object real = relation == null ? av : new ColumnWrapper(av, relation);
-				sl.add(new UserNode(av.getDataProviderID(), type, new ColumnFeedback(prefix, av), real, uiActivator.loadImageFromBundle("columnaggr.png")));
+				sl.add(new UserNode(av.getDataProviderID(), type, new ColumnFeedback(prefix, av), real, uiActivator().loadImageFromBundle("columnaggr.png")));
 			}
 		}
 		dlm.addAll(sl);
@@ -1693,7 +1700,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 				ScriptCalculation sc = calcs.next();
 				Object real = relation == null ? sc : new ColumnWrapper(sc, relation);
 				sl.add(new UserNode(sc.getDataProviderID(), UserNodeType.CALCULATIONS_ITEM, new ColumnFeedback(prefix, sc), real,
-					uiActivator.loadImageFromBundle("columncalc.png")));
+					uiActivator().loadImageFromBundle("columncalc.png")));
 			}
 		}
 		dlm.addAll(sl);
@@ -1751,7 +1758,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			dlm.add(
 				new UserNode(form.getName(), UserNodeType.FORM_FOUNDSET, form.getName(), form.getName(), form, ElementUtil.getImageForFormEncapsulation(form)));
 			TreeBuilder.docToOneNode(com.servoy.j2db.documentation.scripting.docs.Form.class, this, UserNodeType.FOUNDSET_ITEM, null, dlm, "foundset", form,
-				uiActivator.loadImageFromBundle("foundset.png"));
+				uiActivator().loadImageFromBundle("foundset.png"));
 			FlattenedSolution flatSolution = ServoyModelManager.getServoyModelManager().getServoyModel().getFlattenedSolution();
 			if (flatSolution != null)
 			{
@@ -1845,16 +1852,16 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 	private Image getImageForVariableEncapsulation(ScriptVariable sv)
 	{
-		if (sv.isPrivate()) return uiActivator.loadImageFromBundle("variable_private.png");
-		if (sv.isPublic()) uiActivator.loadImageFromBundle("variable_public.png");
-		return uiActivator.loadImageFromBundle("variable_default.png");
+		if (sv.isPrivate()) return uiActivator().loadImageFromBundle("variable_private.png");
+		if (sv.isPublic()) uiActivator().loadImageFromBundle("variable_public.png");
+		return uiActivator().loadImageFromBundle("variable_default.png");
 	}
 
 	private Image getImageForMethodEncapsulation(ScriptMethod sm)
 	{
-		if (sm.isPrivate()) return uiActivator.loadImageFromBundle("method_private.png");
-		if (sm.isProtected()) return uiActivator.loadImageFromBundle("method_protected.png");
-		return uiActivator.loadImageFromBundle("method_public.png");
+		if (sm.isPrivate()) return uiActivator().loadImageFromBundle("method_private.png");
+		if (sm.isProtected()) return uiActivator().loadImageFromBundle("method_protected.png");
+		return uiActivator().loadImageFromBundle("method_public.png");
 	}
 
 	private Object[] createGlobalScripts(SimpleUserNode un)
@@ -1893,7 +1900,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 		{
 			ValueList var = (ValueList)persist;
 			SimpleUserNode node = new UserNode(getDisplayName(var, s), UserNodeType.VALUELIST_ITEM, null, var.getName(), var,
-				uiActivator.loadImageFromBundle(PersistEncapsulation.isModuleScope(var, null) ? "valuelist_protected.png" : "valuelist.png"));
+				uiActivator().loadImageFromBundle(PersistEncapsulation.isModuleScope(var, null) ? "valuelist_protected.png" : "valuelist.png"));
 			dlm.add(node);
 		}
 		return dlm.toArray();
@@ -1916,7 +1923,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 			if (mediaFolder != null)
 			{
-				return view.createMediaFolderChildrenNodes(mediaFolder, uiActivator, EnumSet.of(MediaNode.TYPE.IMAGE));
+				return view.createMediaFolderChildrenNodes(mediaFolder, uiActivator(), EnumSet.of(MediaNode.TYPE.IMAGE));
 			}
 		}
 
@@ -1937,7 +1944,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 			{
 				exludeMethods = new String[] { "clearFoundSet", "clear", "addFoundSetFilterParam" };
 			}
-			dlm.add(new UserNode(r.getName(), UserNodeType.RELATION, r.getName(), r.getName(), r, uiActivator.loadImageFromBundle("foundset.png")));
+			dlm.add(new UserNode(r.getName(), UserNodeType.RELATION, r.getName(), r.getName(), r, uiActivator().loadImageFromBundle("foundset.png")));
 			SimpleUserNode[] methods = getJSMethods(RelatedFoundSet.class, r.getName(), null, UserNodeType.RELATION_METHODS, null, exludeMethods);
 
 			genTableColumns(ServoyModelFinder.getServoyModel().getDataSourceManager().getDataSource(r.getForeignDataSource()), dlm,
@@ -2606,7 +2613,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 
 					node = new UserNode((String)element, actionType,
 						new FieldFeedback((String)element, constantsElementName, resolver, scriptObject, ijm, originalClass),
-						real, uiActivator.loadImageFromBundle("constant.png"));
+						real, uiActivator().loadImageFromBundle("constant.png"));
 
 					// this field is a constant
 					NativeJavaField field = (NativeJavaField)ijm.getField((String)element, true);
@@ -2615,7 +2622,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 				else
 				{
 					node = new UserNode((String)element, actionType, constantsElementName + element, null, null, real,
-						uiActivator.loadImageFromBundle("constant.png"));
+						uiActivator().loadImageFromBundle("constant.png"));
 				}
 				dlm.add(node);
 			}
@@ -3096,7 +3103,7 @@ public class SolutionExplorerListContentProvider implements IStructuredContentPr
 				nodes = customTypes.entrySet().stream()
 					.map(entry -> {
 						UserNode node = new UserNode(entry.getKey(), UserNodeType.CUSTOM_TYPE, entry.getValue(),
-							uiActivator.loadImageFromBundle("js.png"));
+							uiActivator().loadImageFromBundle("js.png"));
 						node.setDeveloperFeedback(new IDeveloperFeedback()
 						{
 

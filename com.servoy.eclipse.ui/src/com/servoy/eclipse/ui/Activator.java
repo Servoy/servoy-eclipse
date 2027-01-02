@@ -780,6 +780,15 @@ public class Activator extends AbstractUIPlugin
 	}
 
 	/**
+	 * Replaces the shared instance. Only for the unit tests, which run without OSGi, so {@link #start(BundleContext)} never sets it;
+	 * pass null to restore the state without a plugin.
+	 */
+	public static void setDefaultForTests(Activator instance)
+	{
+		plugin = instance;
+	}
+
+	/**
 	 * Global (workspace) preferences
 	 */
 	public IEclipsePreferences getEclipsePreferences()

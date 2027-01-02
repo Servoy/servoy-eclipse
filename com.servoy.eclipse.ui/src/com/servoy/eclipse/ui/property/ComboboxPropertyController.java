@@ -121,7 +121,7 @@ public class ComboboxPropertyController<T> extends PropertyController<T, Integer
 					composite = new Composite(parent, SWT.None);
 					combo = (CCombo)super.createControl(composite);
 					editorButton = new Button(composite, SWT.FLAT);
-					editorButton.setImage(DialogCellEditor.OPEN_IMAGE);
+					editorButton.setImage(DialogCellEditor.openImage());
 					editorButton.addMouseListener(new MouseAdapter()
 					{
 						@Override

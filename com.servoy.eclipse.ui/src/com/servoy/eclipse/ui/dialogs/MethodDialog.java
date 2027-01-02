@@ -75,10 +75,26 @@ public class MethodDialog extends TreeSelectDialog
 	public static final Object FORM_METHODS = new Object();
 	public static final Object SCOPE_METHODS = new Object();
 
-	private static final Image solutionImage = Activator.getDefault().loadImageFromBundle("solution.png");
-	private static final Image formMethodsImage = Activator.getDefault().loadImageFromBundle("designer.png");
-	private static final Image scopeMethodsImage = Activator.getDefault().loadImageFromBundle("scopes.png");
-	private static final Image foundsetMethodsImage = Activator.getDefault().loadImageFromBundle("foundset_method.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	private static Image solutionImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("solution.png");
+	}
+
+	private static Image formMethodsImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("designer.png");
+	}
+
+	private static Image scopeMethodsImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("scopes.png");
+	}
+
+	private static Image foundsetMethodsImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("foundset_method.png");
+	}
 
 	/**
 	 * Creates a new method cell dialog parented under the given shell.
@@ -487,11 +503,11 @@ public class MethodDialog extends TreeSelectDialog
 
 		protected Image getMethodDialogImage(Object value)
 		{
-			if (value instanceof Solution) return solutionImage;
-			if (FORM_METHODS == value || value instanceof Form) return formMethodsImage;
-			if (SCOPE_METHODS == value) return scopeMethodsImage;
-			if (value instanceof ScopeWithContext) return scopeMethodsImage;
-			if (value instanceof ITable) return foundsetMethodsImage;
+			if (value instanceof Solution) return solutionImage();
+			if (FORM_METHODS == value || value instanceof Form) return formMethodsImage();
+			if (SCOPE_METHODS == value) return scopeMethodsImage();
+			if (value instanceof ScopeWithContext) return scopeMethodsImage();
+			if (value instanceof ITable) return foundsetMethodsImage();
 			return null;
 		}
 

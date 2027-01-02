@@ -91,7 +91,11 @@ public class TutorialView extends ViewPart
 	private static final String SWT_CSS_ID_KEY = "org.eclipse.e4.ui.css.id";//did not import it to avoid adding dependencies for using one constant from CSSSWTConstants
 	private static final String SVY_BACKGROUND = "svybackground";
 	private static final Pattern imgPattern = Pattern.compile("<img\\s+src=(.+?)(\\s+alt=(.+?))?/>");
-	private final static com.servoy.eclipse.ui.Activator uiActivator = com.servoy.eclipse.ui.Activator.getDefault();
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run
+	private static com.servoy.eclipse.ui.Activator uiActivator()
+	{
+		return com.servoy.eclipse.ui.Activator.getDefault();
+	}
 
 	private JSONObject dataModel;
 	private JSONArray dataTutorialsList;
@@ -359,7 +363,7 @@ public class TutorialView extends ViewPart
 			row.setLayout(rowLayout);
 
 			Button listButton = new Button(row, SWT.BUTTON1);
-			Image image = uiActivator.loadImageFromBundle("list_orange_24px.png", false);
+			Image image = uiActivator().loadImageFromBundle("list_orange_24px.png", false);
 			listButton.setData(SWT_CSS_ID_KEY, SVY_BACKGROUND);
 			listButton.setToolTipText("Go back to tutorials list");
 			Cursor handCursor = mainContainer.getDisplay().getSystemCursor(SWT.CURSOR_HAND);
@@ -380,7 +384,7 @@ public class TutorialView extends ViewPart
 			});
 
 			Button currentTutorial = new Button(row, SWT.BUTTON1);
-			image = uiActivator.loadImageFromBundle("play_orange_24px.png", false);
+			image = uiActivator().loadImageFromBundle("play_orange_24px.png", false);
 			currentTutorial.setData(SWT_CSS_ID_KEY, SVY_BACKGROUND);
 			currentTutorial.setToolTipText("Play the video for this tutorial.");
 			currentTutorial.setCursor(handCursor);
@@ -408,7 +412,7 @@ public class TutorialView extends ViewPart
 			{
 				Integer id = (Integer)nextTutorialID;
 				Button nextTutorial = new Button(row, SWT.BUTTON1);
-				image = uiActivator.loadImageFromBundle("arrow_orange_24px.png", false);
+				image = uiActivator().loadImageFromBundle("arrow_orange_24px.png", false);
 				nextTutorial.setData(SWT_CSS_ID_KEY, SVY_BACKGROUND);
 				nextTutorial.setImage(image);
 				nextTutorial.setSize(40, 40);

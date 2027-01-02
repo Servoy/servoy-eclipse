@@ -117,7 +117,11 @@ public class LessPropertiesComposite extends Composite
 	}
 
 	private static final Pattern pattern = Pattern.compile("[@\\w]([\\w-]*)");
-	private final static com.servoy.eclipse.ui.Activator uiActivator = com.servoy.eclipse.ui.Activator.getDefault();
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run
+	private static com.servoy.eclipse.ui.Activator uiActivator()
+	{
+		return com.servoy.eclipse.ui.Activator.getDefault();
+	}
 	private static final String SWT_CSS_ID_KEY = "org.eclipse.e4.ui.css.id";
 	private static final String SVY_BACKGROUND = "svybackground";
 
@@ -271,7 +275,7 @@ public class LessPropertiesComposite extends Composite
 				expandComposite.setData(SWT_CSS_ID_KEY, SVY_BACKGROUND);
 
 				ImageHyperlink image = new ImageHyperlink(excomposite, SWT.None);
-				image.setImage(uiActivator.loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
+				image.setImage(uiActivator().loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
 				excomposite.setClient(expandComposite);
 				excomposite.setTextClient(image);
 
@@ -286,7 +290,7 @@ public class LessPropertiesComposite extends Composite
 					@Override
 					public void expansionStateChanged(ExpansionEvent e)
 					{
-						image.setImage(uiActivator.loadImageFromBundle(e.getState() ? "collapse_tree.png" : "expandall.png"));
+						image.setImage(uiActivator().loadImageFromBundle(e.getState() ? "collapse_tree.png" : "expandall.png"));
 						sc.setMinSize(area.computeSize(SWT.DEFAULT, SWT.DEFAULT));
 						sc.layout(true, true);
 					}

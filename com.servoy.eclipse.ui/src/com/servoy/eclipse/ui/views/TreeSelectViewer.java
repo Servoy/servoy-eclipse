@@ -278,7 +278,7 @@ public class TreeSelectViewer extends StructuredViewer implements IStatusProvide
 	protected Button createOpenButton(Composite parent)
 	{
 		Button b = new Button(parent, SWT.NONE);
-		b.setImage(DialogCellEditor.OPEN_IMAGE);
+		b.setImage(DialogCellEditor.openImage());
 		return b;
 	}
 

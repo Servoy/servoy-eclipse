@@ -109,7 +109,11 @@ public class GenerateSolutionWizardPage extends WizardPage implements ICheckBoxV
 	private static final String NAVIGATION = "navigation";
 
 	private static String[] toImport = new String[] { UTILS, SEARCH };
-	private final static com.servoy.eclipse.ui.Activator uiActivator = com.servoy.eclipse.ui.Activator.getDefault();
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run
+	private static com.servoy.eclipse.ui.Activator uiActivator()
+	{
+		return com.servoy.eclipse.ui.Activator.getDefault();
+	}
 
 //	private final IEclipsePreferences preferences = Activator.getDefault().getEclipsePreferences();
 
@@ -258,7 +262,7 @@ public class GenerateSolutionWizardPage extends WizardPage implements ICheckBoxV
 		expandComposite.setBackground(topLevel.getBackground());
 
 		ImageHyperlink image = new ImageHyperlink(excomposite, SWT.None);
-		image.setImage(uiActivator.loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
+		image.setImage(uiActivator().loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
 		excomposite.setClient(expandComposite);
 		excomposite.setTextClient(image);
 
@@ -275,7 +279,7 @@ public class GenerateSolutionWizardPage extends WizardPage implements ICheckBoxV
 			public void expansionStateChanged(ExpansionEvent e)
 			{
 				excomposite.setText(excomposite.isExpanded() ? "Hide advanced solution settings" : "Show advanced solution settings");
-				image.setImage(uiActivator.loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
+				image.setImage(uiActivator().loadImageFromBundle(excomposite.isExpanded() ? "collapse_tree.png" : "expandall.png"));
 				resizeDialog();
 
 			}
@@ -326,13 +330,13 @@ public class GenerateSolutionWizardPage extends WizardPage implements ICheckBoxV
 			TableViewerColumn col = new TableViewerColumn(checkboxTableViewer, SWT.LEAD);
 			checkboxTableViewer.getTable().setHeaderBackground(topLevel.getBackground());
 			col.getColumn().setText("Select/Deselect All");
-			col.getColumn().setImage(uiActivator.loadImageFromBundle(allChecked ? "check_on.png" : "check_off.png"));
+			col.getColumn().setImage(uiActivator().loadImageFromBundle(allChecked ? "check_on.png" : "check_off.png"));
 			col.getColumn().setToolTipText(allChecked ? "Deselect all" : "Select all");
 			col.getColumn().pack();
 
 			col.getColumn().addListener(SWT.Selection, e -> {
 				allChecked = !allChecked;
-				col.getColumn().setImage(uiActivator.loadImageFromBundle(allChecked ? "check_on.png" : "check_off.png"));
+				col.getColumn().setImage(uiActivator().loadImageFromBundle(allChecked ? "check_on.png" : "check_off.png"));
 				col.getColumn().setToolTipText(allChecked ? "Deselect all" : "Select all");
 				checkboxTableViewer.setAllChecked(allChecked);
 				setPageComplete(validatePage());

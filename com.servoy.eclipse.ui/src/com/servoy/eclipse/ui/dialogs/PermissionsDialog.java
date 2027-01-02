@@ -150,12 +150,12 @@ public class PermissionsDialog extends Dialog
 				if (columnIndex == CI_VIEWABLE)
 				{
 					boolean isViewable = (((Pair<String, Integer>)element).getRight() & MenuItem.VIEWABLE) > 0;
-					return isViewable ? ColumnLabelProvider.TRUE_RADIO : ColumnLabelProvider.FALSE_RADIO;
+					return isViewable ? ColumnLabelProvider.trueRadio() : ColumnLabelProvider.falseRadio();
 				}
 				if (columnIndex == CI_ENABLED)
 				{
 					boolean isEnabled = (((Pair<String, Integer>)element).getRight() & MenuItem.ENABLED) > 0;
-					return isEnabled ? ColumnLabelProvider.TRUE_RADIO : ColumnLabelProvider.FALSE_RADIO;
+					return isEnabled ? ColumnLabelProvider.trueRadio() : ColumnLabelProvider.falseRadio();
 				}
 				return null;
 			}

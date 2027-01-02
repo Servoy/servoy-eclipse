@@ -39,12 +39,36 @@ public class RelationLabelProvider extends SupportNameLabelProvider implements I
 	public static final RelationLabelProvider INSTANCE_LAST_NAME_ONLY = new RelationLabelProvider(Messages.LabelNone, true, true);
 	public static final RelationLabelProvider INSTANCE_ALL = new RelationLabelProvider(Messages.LabelNone, true, false);
 
-	private static final Image RELATION_IMAGE = Activator.getDefault().loadImageFromBundle("relation.png");
-	private static final Image GLOBAL_RELATION_IMAGE = Activator.getDefault().loadImageFromBundle("global_relation.png");
-	private static final Image RELATION_PROTECTED_IMAGE = Activator.getDefault().loadImageFromBundle("relation_protected.png");
-	private static final Image GLOBAL_RELATION_PROTECTED_IMAGE = Activator.getDefault().loadImageFromBundle("global_relation_protected.png");
-	private static final Image RELATION_PRIVATE_IMAGE = Activator.getDefault().loadImageFromBundle("relation_private.png");
-	private static final Image GLOBAL_RELATION_PRIVATE_IMAGE = Activator.getDefault().loadImageFromBundle("global_relation_private.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	private static Image relationImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("relation.png");
+	}
+
+	private static Image globalRelationImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("global_relation.png");
+	}
+
+	private static Image relationProtectedImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("relation_protected.png");
+	}
+
+	private static Image globalRelationProtectedImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("global_relation_protected.png");
+	}
+
+	private static Image relationPrivateImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("relation_private.png");
+	}
+
+	private static Image globalRelationPrivateImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("global_relation_private.png");
+	}
 
 	private final boolean lastNameOnly;
 	private final boolean showImage;
@@ -104,7 +128,7 @@ public class RelationLabelProvider extends SupportNameLabelProvider implements I
 	{
 //		if (showImage)
 //		{
-		return RELATION_IMAGE;
+		return relationImage();
 //		}
 //		return null;
 	}
@@ -118,13 +142,13 @@ public class RelationLabelProvider extends SupportNameLabelProvider implements I
 			{
 				if (PersistEncapsulation.hasEncapsulation((Relation)element, PersistEncapsulation.HIDE_IN_SCRIPTING_MODULE_SCOPE))
 				{
-					return ((Relation)element).isGlobal() ? GLOBAL_RELATION_PRIVATE_IMAGE : RELATION_PRIVATE_IMAGE;
+					return ((Relation)element).isGlobal() ? globalRelationPrivateImage() : relationPrivateImage();
 				}
 				if (PersistEncapsulation.isModuleScope((Relation)element, null))
 				{
-					return ((Relation)element).isGlobal() ? GLOBAL_RELATION_PROTECTED_IMAGE : RELATION_PROTECTED_IMAGE;
+					return ((Relation)element).isGlobal() ? globalRelationProtectedImage() : relationProtectedImage();
 				}
-				return ((Relation)element).isGlobal() ? GLOBAL_RELATION_IMAGE : RELATION_IMAGE;
+				return ((Relation)element).isGlobal() ? globalRelationImage() : relationImage();
 			}
 			if (element instanceof Relation[] && ((Relation[])element).length > 0)
 			{

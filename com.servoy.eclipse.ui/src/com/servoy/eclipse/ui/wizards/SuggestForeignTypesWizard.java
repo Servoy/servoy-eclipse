@@ -1167,7 +1167,7 @@ public class SuggestForeignTypesWizard extends Wizard
 			}
 			else if (columnIndex == SAVE_INDEX)
 			{
-				if (!row.isGrouping && row.isChanged()) return row.isDoSave() ? ColumnLabelProvider.TRUE_IMAGE : ColumnLabelProvider.FALSE_IMAGE;
+				if (!row.isGrouping && row.isChanged()) return row.isDoSave() ? ColumnLabelProvider.trueImage() : ColumnLabelProvider.falseImage();
 			}
 			return null;
 		}

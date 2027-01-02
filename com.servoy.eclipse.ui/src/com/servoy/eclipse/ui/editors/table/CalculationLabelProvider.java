@@ -52,11 +52,11 @@ public class CalculationLabelProvider extends LabelProvider implements ITableLab
 				IColumn c = table.getColumn(((ScriptCalculation)element).getName());
 				if (c != null)
 				{
-					return ColumnLabelProvider.TRUE_IMAGE;
+					return ColumnLabelProvider.trueImage();
 				}
 				else
 				{
-					return ColumnLabelProvider.FALSE_IMAGE;
+					return ColumnLabelProvider.falseImage();
 				}
 			}
 		}

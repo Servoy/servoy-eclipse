@@ -38,9 +38,21 @@ public class DatasourceLabelProvider extends LabelProvider implements IDefaultIm
 	public static final DatasourceLabelProvider INSTANCE_IMAGE_NAMEONLY = new DatasourceLabelProvider(Messages.LabelNone, true, false);
 //	public static final DatasourceLabelProvider INSTANCE_NO_IMAGE_NAMEONLY = new DatasourceLabelProvider(Messages.LabelNone, false, false);
 
-	private static final Image SERVER_IMAGE = Activator.getDefault().loadImageFromBundle("server.png");
-	private static final Image TABLE_IMAGE = Activator.getDefault().loadImageFromBundle("portal.png");
-	private static final Image VIEW_IMAGE = Activator.getDefault().loadImageFromBundle("view.png");
+	// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+	private static Image serverImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("server.png");
+	}
+
+	private static Image tableImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("portal.png");
+	}
+
+	private static Image viewImage()
+	{
+		return Activator.getDefault().loadImageFromBundle("view.png");
+	}
 
 	private final String defaultText;
 	private final boolean showImage;
@@ -100,19 +112,19 @@ public class DatasourceLabelProvider extends LabelProvider implements IDefaultIm
 				if (tw.getTableName() == null)
 				{
 					// server
-					return SERVER_IMAGE;
+					return serverImage();
 				}
-				if (tw.isView()) return VIEW_IMAGE;
-				return TABLE_IMAGE;
+				if (tw.isView()) return viewImage();
+				return tableImage();
 			}
 			else if (element instanceof AbstractMemServerWrapper)
 			{
 				if (((AbstractMemServerWrapper)element).getTableName() == null)
 				{
 					// server
-					return SERVER_IMAGE;
+					return serverImage();
 				}
-				return TABLE_IMAGE;
+				return tableImage();
 			}
 		}
 		return super.getImage(element);
@@ -121,6 +133,6 @@ public class DatasourceLabelProvider extends LabelProvider implements IDefaultIm
 	@Override
 	public Image getDefaultImage()
 	{
-		return TABLE_IMAGE;
+		return tableImage();
 	}
 }

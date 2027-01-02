@@ -210,14 +210,26 @@ public class TreeStateCheckboxPropertyDescriptor extends PropertyDescriptorWithT
 	 */
 	public static class CheckboxLabelProvider extends BaseLabelProvider implements ILabelProvider
 	{
-		public static final Image NULL_IMAGE = Activator.getDefault().loadImageFromBundle("check_null.png");
-		public static final Image TRUE_IMAGE = Activator.getDefault().loadImageFromBundle("check_on.png");
-		public static final Image FALSE_IMAGE = Activator.getDefault().loadImageFromBundle("check_off.png");
+		// looked up at each use instead of at class init: without OSGi (the unit tests) a class-init lookup stays null for the whole run; loadImageFromBundle caches, so every call returns the same image
+		public static Image nullImage()
+		{
+			return Activator.getDefault().loadImageFromBundle("check_null.png");
+		}
+
+		public static Image trueImage()
+		{
+			return Activator.getDefault().loadImageFromBundle("check_on.png");
+		}
+
+		public static Image falseImage()
+		{
+			return Activator.getDefault().loadImageFromBundle("check_off.png");
+		}
 
 		public Image getImage(Object element)
 		{
-			if (element == null) return NULL_IMAGE;
-			return Boolean.TRUE.equals(element) ? TRUE_IMAGE : FALSE_IMAGE;
+			if (element == null) return nullImage();
+			return Boolean.TRUE.equals(element) ? trueImage() : falseImage();
 		}
 
 		public String getText(Object element)

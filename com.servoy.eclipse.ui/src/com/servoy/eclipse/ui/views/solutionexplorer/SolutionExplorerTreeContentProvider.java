@@ -287,7 +287,14 @@ public class SolutionExplorerTreeContentProvider
 
 	private final List<String> unreachableServers = new ArrayList<String>();
 
-	private final static com.servoy.eclipse.ui.Activator uiActivator = com.servoy.eclipse.ui.Activator.getDefault();
+	/**
+	 * The ui plugin, looked up at each use: a static field filled at class init stays null for a whole unit test run when the class is
+	 * loaded before the test installs an Activator.
+	 */
+	private static com.servoy.eclipse.ui.Activator uiActivator()
+	{
+		return com.servoy.eclipse.ui.Activator.getDefault();
+	}
 
 	private final List<Image> pluginImages = new ArrayList<Image>();
 
@@ -321,7 +328,7 @@ public class SolutionExplorerTreeContentProvider
 		invisibleRootNode = new PlatformSimpleUserNode("root", UserNodeType.ARRAY);
 
 		apiexplorer = new PlatformSimpleUserNode(Messages.TreeStrings_APIExplorer, UserNodeType.APIEXPLORER, null,
-			uiActivator.loadImageFromBundle("api_explorer.png"));
+			uiActivator().loadImageFromBundle("api_explorer.png"));
 		apiexplorer.parent = invisibleRootNode;
 
 		PlatformSimpleUserNode jslib = createTypeNode(Messages.TreeStrings_JSLib, UserNodeType.JSLIB, JSLib.class, apiexplorer, true);
@@ -366,20 +373,20 @@ public class SolutionExplorerTreeContentProvider
 		arr = list.toArray(arr);
 		addReturnTypeNodesPlaceHolder(application, Utils.arrayJoin(arr, new ServoyException(0).getAllReturnedTypes()));
 
-		resources = new PlatformSimpleUserNode(Messages.TreeStrings_Resources, UserNodeType.RESOURCES, null, uiActivator.loadImageFromBundle("resources.png"));
+		resources = new PlatformSimpleUserNode(Messages.TreeStrings_Resources, UserNodeType.RESOURCES, null, uiActivator().loadImageFromBundle("resources.png"));
 		resources.parent = invisibleRootNode;
 
-		stylesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Styles, UserNodeType.STYLES, null, uiActivator.loadImageFromBundle("styles.png"));
+		stylesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Styles, UserNodeType.STYLES, null, uiActivator().loadImageFromBundle("styles.png"));
 		stylesNode.setClientSupport(ClientSupport.wc_sc);
 		stylesNode.parent = resources;
 
 		componentsFromResourcesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Components, UserNodeType.COMPONENTS_FROM_RESOURCES,
-			SolutionSerializer.COMPONENTS_DIR_NAME, uiActivator.loadImageFromBundle("ng_components.png"));
+			SolutionSerializer.COMPONENTS_DIR_NAME, uiActivator().loadImageFromBundle("ng_components.png"));
 		componentsFromResourcesNode.setClientSupport(ClientSupport.ng_wc_sc);
 		componentsFromResourcesNode.parent = resources;
 
 		servicesFromResourcesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Services, UserNodeType.SERVICES_FROM_RESOURCES,
-			SolutionSerializer.SERVICES_DIR_NAME, uiActivator.loadImageFromBundle("ng_services.png"));
+			SolutionSerializer.SERVICES_DIR_NAME, uiActivator().loadImageFromBundle("ng_services.png"));
 		servicesFromResourcesNode.setClientSupport(ClientSupport.ng_wc_sc);
 		servicesFromResourcesNode.parent = resources;
 
@@ -387,20 +394,20 @@ public class SolutionExplorerTreeContentProvider
 			"Users and groups are stored in workspace file, under resources project. " +
 			"You can open <a href=\"https://docs.servoy.com/reference/servoy-developer/object-editors/security-editor\">Security Editor</a> to modify them.";
 		userGroupSecurityNode = new PlatformSimpleUserNode(Messages.TreeStrings_UserGroupSecurity, UserNodeType.USER_GROUP_SECURITY,
-			"", userGroupSecurityTooltip, null, uiActivator.loadImageFromBundle("userandgroupsecurity.png"));
+			"", userGroupSecurityTooltip, null, uiActivator().loadImageFromBundle("userandgroupsecurity.png"));
 		userGroupSecurityNode.setClientSupport(ClientSupport.ng_wc_sc);
 		userGroupSecurityNode.parent = resources;
 
-		i18nFilesNode = new PlatformSimpleUserNode(Messages.TreeStrings_I18NFiles, UserNodeType.I18N_FILES, null, uiActivator.loadImageFromBundle("i18n.png"));
+		i18nFilesNode = new PlatformSimpleUserNode(Messages.TreeStrings_I18NFiles, UserNodeType.I18N_FILES, null, uiActivator().loadImageFromBundle("i18n.png"));
 		i18nFilesNode.parent = resources;
 
 		templatesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Templates, UserNodeType.TEMPLATES, null,
-			uiActivator.loadImageFromBundle("template.png"));
+			uiActivator().loadImageFromBundle("template.png"));
 		templatesNode.setClientSupport(ClientSupport.ng_wc_sc);
 		templatesNode.parent = resources;
 
 		activeSolutionNode = new PlatformSimpleUserNode(Messages.TreeStrings_NoActiveSolution, UserNodeType.SOLUTION, null,
-			Messages.SolutionExplorerView_activeSolution, null, uiActivator.loadImageFromBundle("solution.png"));
+			Messages.SolutionExplorerView_activeSolution, null, uiActivator().loadImageFromBundle("solution.png"));
 		activeSolutionNode.parent = invisibleRootNode;
 
 		final String modulesTooltip = "The modules node shows all modules of active solution. Any solution can also be a module to another solution or have its own sub-modules. " +
@@ -414,11 +421,11 @@ public class SolutionExplorerTreeContentProvider
 			"<li>" + "Expanding this node will show a list of all modules available for the active solution." + "</li></ul>";
 
 		modulesOfActiveSolution = new PlatformSimpleUserNode(Messages.TreeStrings_Modules, UserNodeType.MODULES,
-			"", modulesTooltip, null, uiActivator.loadImageFromBundle("modules.png"));
+			"", modulesTooltip, null, uiActivator().loadImageFromBundle("modules.png"));
 		modulesOfActiveSolution.parent = activeSolutionNode;
 
 		devSolutionOfActiveSolution = new PlatformSimpleUserNode(Messages.TreeStrings_DeveloperSolutions, UserNodeType.DEVELOPER_SOLUTIONS,
-			null, uiActivator.loadImageFromBundle("modules.png"));
+			null, uiActivator().loadImageFromBundle("modules.png"));
 		devSolutionOfActiveSolution.parent = activeSolutionNode;
 
 		final String allSolutionsTooltip = "The All Solutions node in the " +
@@ -427,11 +434,11 @@ public class SolutionExplorerTreeContentProvider
 			"<a href=\"https://docs.servoy.com/reference/servoy-developer/solution-explorer/all-solutions/solution\">solutions</a> in the workspace.";
 
 		allSolutionsNode = new PlatformSimpleUserNode(Messages.TreeStrings_AllSolutions, UserNodeType.ALL_SOLUTIONS,
-			"", allSolutionsTooltip, null, uiActivator.loadImageFromBundle("solutions.png"));
+			"", allSolutionsTooltip, null, uiActivator().loadImageFromBundle("solutions.png"));
 		allSolutionsNode.parent = invisibleRootNode;
 
 		allWebPackagesNode = new PlatformSimpleUserNode(Messages.TreeStrings_AllWebPackageProjects, UserNodeType.ALL_WEB_PACKAGE_PROJECTS, null,
-			uiActivator.loadImageFromBundle("all_packages.png"));
+			uiActivator().loadImageFromBundle("all_packages.png"));
 		allWebPackagesNode.parent = invisibleRootNode;
 
 		databaseManager = createTypeNode(Messages.TreeStrings_DatabaseManager, UserNodeType.FOUNDSET_MANAGER, JSDatabaseManager.class, apiexplorer, false);
@@ -462,10 +469,10 @@ public class SolutionExplorerTreeContentProvider
 		i18n = createTypeNode(Messages.TreeStrings_i18n, UserNodeType.I18N, JSI18N.class, apiexplorer, false);
 		addReturnTypeNodesPlaceHolder(i18n, ScriptObjectRegistry.getScriptObjectForClass(JSI18N.class).getAllReturnedTypes());
 
-		servers = new PlatformSimpleUserNode(Messages.TreeStrings_DBServers, UserNodeType.SERVERS, null, uiActivator.loadImageFromBundle("database_srv.png"));
+		servers = new PlatformSimpleUserNode(Messages.TreeStrings_DBServers, UserNodeType.SERVERS, null, uiActivator().loadImageFromBundle("database_srv.png"));
 		servers.parent = resources;
 
-		plugins = new PlatformSimpleUserNode(Messages.TreeStrings_Plugins, UserNodeType.PLUGINS, null, uiActivator.loadImageFromBundle("plugins.png"));
+		plugins = new PlatformSimpleUserNode(Messages.TreeStrings_Plugins, UserNodeType.PLUGINS, null, uiActivator().loadImageFromBundle("plugins.png"));
 		plugins.parent = apiexplorer;
 
 
@@ -754,7 +761,7 @@ public class SolutionExplorerTreeContentProvider
 			}
 		}
 
-		return uiActivator.loadImageFromBundle(imgName, disabled);
+		return uiActivator().loadImageFromBundle(imgName, disabled);
 	}
 
 	private void addSolutionProjects(ServoyProject[] projects)
@@ -762,7 +769,7 @@ public class SolutionExplorerTreeContentProvider
 		if (projects.length == 0)
 		{
 			activeSolutionNode.children = new PlatformSimpleUserNode[0];
-			activeSolutionNode.setIcon(uiActivator.loadImageFromBundle(IMG_SOLUTION, true));
+			activeSolutionNode.setIcon(uiActivator().loadImageFromBundle(IMG_SOLUTION, true));
 			activeSolutionNode.setDisplayName(Messages.TreeStrings_NoActiveSolution);
 			activeSolutionNode.setRealObject(null);
 			allSolutionsNode.children = new PlatformSimpleUserNode[0];
@@ -901,7 +908,7 @@ public class SolutionExplorerTreeContentProvider
 			servoyModel.getActiveProject().getDeveloperProjects().forEach((project) -> {
 				String displayValue = project.getProject().getName();
 				PlatformSimpleUserNode node = new PlatformSimpleUserNode(displayValue, UserNodeType.DEVELOPER_SOLUTION, project,
-					uiActivator.loadImageFromBundle(IMG_SOLUTION_MODULE, false));
+					uiActivator().loadImageFromBundle(IMG_SOLUTION_MODULE, false));
 				node.setEnabled(true);
 				developerSolutionNodeChildren.add(node);
 				node.parent = devSolutionOfActiveSolution;
@@ -987,7 +994,7 @@ public class SolutionExplorerTreeContentProvider
 							{
 								List<SimpleUserNode> activeSolutionChildren = new ArrayList<>(Arrays.asList(un.children));
 								activeSolutionChildren.add(modulesOfActiveSolution);
-								if (uiActivator.getDialogSettings().getBoolean(SolutionExplorerView.INCLUDE_DEVELOPER_SOLUTION))
+								if (uiActivator().getDialogSettings().getBoolean(SolutionExplorerView.INCLUDE_DEVELOPER_SOLUTION))
 									activeSolutionChildren.add(devSolutionOfActiveSolution);
 
 								un.children = activeSolutionChildren.toArray(new PlatformSimpleUserNode[activeSolutionChildren.size()]);
@@ -1063,8 +1070,8 @@ public class SolutionExplorerTreeContentProvider
 						SpecProviderState componentsSpecProviderState = getComponentsSpecProviderState();
 						if (componentsSpecProviderState != null) // the package management system might not yet be initialized at developer startup
 						{
-							Image packageIcon = uiActivator.loadImageFromBundle("components_package.png");
-							Image zipPackageIcon = uiActivator.loadImageFromBundle("zip_package.png");
+							Image packageIcon = uiActivator().loadImageFromBundle("components_package.png");
+							Image zipPackageIcon = uiActivator().loadImageFromBundle("zip_package.png");
 							IPackageReader[] packages = componentsSpecProviderState.getAllPackageReaders();
 							List<PlatformSimpleUserNode> children = new ArrayList<PlatformSimpleUserNode>();
 							for (IPackageReader entry : packages)
@@ -1116,7 +1123,7 @@ public class SolutionExplorerTreeContentProvider
 						if (components.size() > 0)
 						{
 							Collections.sort(components);
-							Image componentIcon = uiActivator.loadImageFromBundle("ng_component.png");
+							Image componentIcon = uiActivator().loadImageFromBundle("ng_component.png");
 							for (String component : components)
 							{
 								WebObjectSpecification spec = getComponentsSpecProviderState().getWebObjectSpecification(component);
@@ -1132,7 +1139,7 @@ public class SolutionExplorerTreeContentProvider
 						if (layouts.size() > 0)
 						{
 							Collections.sort(layouts);
-							Image componentIcon = uiActivator.loadImageFromBundle("layout.png");
+							Image componentIcon = uiActivator().loadImageFromBundle("layout.png");
 							for (String layout : layouts)
 							{
 								WebLayoutSpecification spec = getComponentsSpecProviderState().getLayoutSpecifications().get(packageName).getSpecification(
@@ -1157,13 +1164,13 @@ public class SolutionExplorerTreeContentProvider
 						{
 							Collections.sort(components);
 							createWebPackageProjectChildren(un, getComponentsSpecProviderState(), UserNodeType.COMPONENT, folderNames, children, components,
-								uiActivator.loadImageFromBundle("ng_component.png"));
+								uiActivator().loadImageFromBundle("ng_component.png"));
 						}
 						List<String> layouts = new ArrayList<>(getComponentsSpecProviderState().getLayoutsInPackage(packageName));
 						if (layouts.size() > 0)
 						{
 							Collections.sort(layouts);
-							Image componentIcon = uiActivator.loadImageFromBundle("layout.png");
+							Image componentIcon = uiActivator().loadImageFromBundle("layout.png");
 							for (String layout : layouts)
 							{
 								WebLayoutSpecification spec = getComponentsSpecProviderState().getLayoutSpecifications().get(packageName).getSpecification(
@@ -1195,8 +1202,8 @@ public class SolutionExplorerTreeContentProvider
 						{
 							IPackageReader[] packages = provider.getAllPackageReaders();
 							List<PlatformSimpleUserNode> children = new ArrayList<PlatformSimpleUserNode>();
-							Image packageIcon = uiActivator.loadImageFromBundle("services_package.png");
-							Image zipPackageIcon = uiActivator.loadImageFromBundle("zip_package.png");
+							Image packageIcon = uiActivator().loadImageFromBundle("services_package.png");
+							Image zipPackageIcon = uiActivator().loadImageFromBundle("zip_package.png");
 							for (IPackageReader entry : packages)
 							{
 								IResource resource = getResource(entry);
@@ -1228,7 +1235,7 @@ public class SolutionExplorerTreeContentProvider
 							{
 								List<String> services = new ArrayList<>(servicesPackage.getSpecifications().keySet());
 								Collections.sort(services);
-								Image serviceDefaultIcon = uiActivator.loadImageFromBundle("service.png");
+								Image serviceDefaultIcon = uiActivator().loadImageFromBundle("service.png");
 								for (String component : services)
 								{
 									WebObjectSpecification spec = provider.getWebObjectSpecification(component);
@@ -1256,7 +1263,7 @@ public class SolutionExplorerTreeContentProvider
 							{
 								List<String> services = new ArrayList<>(servicesPackage.getSpecifications().keySet());
 								Collections.sort(services);
-								Image defaultIcon = uiActivator.loadImageFromBundle("service.png");
+								Image defaultIcon = uiActivator().loadImageFromBundle("service.png");
 								createWebPackageProjectChildren(un, provider, UserNodeType.SERVICE, folderNames, children, services, defaultIcon);
 							}
 							children.addAll(addOtherPackageResources(un, folderNames));
@@ -1269,7 +1276,7 @@ public class SolutionExplorerTreeContentProvider
 						// the package reader is not loaded/created.
 						List<PlatformSimpleUserNode> children = new ArrayList<PlatformSimpleUserNode>();
 						IProject[] projects = ResourcesPlugin.getWorkspace().getRoot().getProjects();
-						Image packageIcon = uiActivator.loadImageFromBundle("components_package.png");
+						Image packageIcon = uiActivator().loadImageFromBundle("components_package.png");
 						ServoyProject activeSolution = ServoyModelFinder.getServoyModel().getActiveProject();
 						List<IProject> solutionAndModuleReferencedProjects = (activeSolution != null ? activeSolution.getSolutionAndModuleReferencedProjects()
 							: null);
@@ -1403,7 +1410,7 @@ public class SolutionExplorerTreeContentProvider
 		for (IResource res : folders)
 		{
 			PlatformSimpleUserNode node = new PlatformSimpleUserNode(res.getName(), UserNodeType.WEB_OBJECT_FOLDER, res,
-				uiActivator.loadImageFromBundle("folder.png"));
+				uiActivator().loadImageFromBundle("folder.png"));
 			node.parent = un;
 			children.add(node);
 		}
@@ -1463,7 +1470,7 @@ public class SolutionExplorerTreeContentProvider
 			{
 				if (res instanceof IFolder)
 				{
-					children.add(new PlatformSimpleUserNode(res.getName(), UserNodeType.WEB_OBJECT_FOLDER, res, uiActivator.loadImageFromBundle("folder.png")));
+					children.add(new PlatformSimpleUserNode(res.getName(), UserNodeType.WEB_OBJECT_FOLDER, res, uiActivator().loadImageFromBundle("folder.png")));
 				}
 			}
 			un.children = children.toArray(new PlatformSimpleUserNode[children.size()]);
@@ -1490,7 +1497,7 @@ public class SolutionExplorerTreeContentProvider
 			Solution servoySolution = (Solution)realObject;
 			ServoyProject servoyProject = ServoyModelFinder.getServoyModel().getServoyProject(servoySolution.getName());
 			IProject eclipseProject = servoyProject.getProject();
-			Image packageIcon = uiActivator.loadImageFromBundle("zip_package.png");
+			Image packageIcon = uiActivator().loadImageFromBundle("zip_package.png");
 
 
 			List<IProject> allReferencedProjects;
@@ -1602,7 +1609,7 @@ public class SolutionExplorerTreeContentProvider
 		String type)
 	{
 		List<PlatformSimpleUserNode> children = new ArrayList<PlatformSimpleUserNode>();
-		Image packageIcon = uiActivator.loadImageFromBundle(imageFileName);
+		Image packageIcon = uiActivator().loadImageFromBundle(imageFileName);
 		Object realObject = un.getRealObject();
 		if (realObject instanceof Solution)
 		{
@@ -2187,7 +2194,7 @@ public class SolutionExplorerTreeContentProvider
 			}
 
 			PlatformSimpleUserNode node = new PlatformSimpleUserNode(menu.getName(), childType, "", tooltip, menu,
-				uiActivator.loadImageFromBundle("column.png"));
+				uiActivator().loadImageFromBundle("column.png"));
 			menuNodes.add(node);
 			node.parent = menusNode;
 			if (addChildren)
@@ -2206,7 +2213,7 @@ public class SolutionExplorerTreeContentProvider
 			if (persist instanceof MenuItem menuItem)
 			{
 				PlatformSimpleUserNode node = new PlatformSimpleUserNode(menuItem.getName(), UserNodeType.MENU_ITEM, "", "Menu item", menuItem,
-					uiActivator.loadImageFromBundle("class.png"));
+					uiActivator().loadImageFromBundle("class.png"));
 				menuNodes.add(node);
 				node.parent = parentNode;
 				addMenuItemsChildren(node, menuItem);
@@ -2280,18 +2287,18 @@ public class SolutionExplorerTreeContentProvider
 				String imgName = SERVER_IMAGE;
 				if (!server.isValid())
 				{
-					result[0] = uiActivator.loadImageFromCache(SERVER_ERROR_IMAGE);
+					result[0] = uiActivator().loadImageFromCache(SERVER_ERROR_IMAGE);
 					if (result[0] == null)
 					{
 						Image IMG_ERROR = FieldDecorationRegistry.getDefault().getFieldDecoration(FieldDecorationRegistry.DEC_ERROR).getImage();
 						if (IMG_ERROR != null)
 						{
 							final Supplier<Image> decoratedImageCreator = () -> {
-								return new DecorationOverlayIcon(uiActivator.loadImageFromBundle("server.png"), ImageDescriptor.createFromImage(IMG_ERROR),
+								return new DecorationOverlayIcon(uiActivator().loadImageFromBundle("server.png"), ImageDescriptor.createFromImage(IMG_ERROR),
 									IDecoration.BOTTOM_LEFT).createImage();
 							};
 
-							result[0] = uiActivator.loadImageFromBundleOrGenerateCachedImg(SERVER_ERROR_IMAGE, decoratedImageCreator);
+							result[0] = uiActivator().loadImageFromBundleOrGenerateCachedImg(SERVER_ERROR_IMAGE, decoratedImageCreator);
 						}
 						else
 						{
@@ -2306,7 +2313,7 @@ public class SolutionExplorerTreeContentProvider
 					imgName = SERVER_DUPLICATE_IMAGE;
 				}
 
-				result[0] = uiActivator.loadImageFromBundle(imgName, !server.getConfig().isEnabled());
+				result[0] = uiActivator().loadImageFromBundle(imgName, !server.getConfig().isEnabled());
 			}
 		});
 		return result[0];
@@ -2322,7 +2329,7 @@ public class SolutionExplorerTreeContentProvider
 
 				PlatformSimpleUserNode storedProceduresDataSources = new PlatformSimpleUserNode(Messages.TreeStrings_procedures, UserNodeType.PROCEDURES,
 					null, "This node list the stored procedures of server that have this property enabled (see server editor)", serverObj,
-					uiActivator.loadImageFromBundle("function.png"));
+					uiActivator().loadImageFromBundle("function.png"));
 				storedProceduresDataSources.parent = node;
 				nodes.add(storedProceduresDataSources);
 
@@ -2382,7 +2389,7 @@ public class SolutionExplorerTreeContentProvider
 			if (spec.getApiFunctions().size() != 0 || spec.getAllPropertiesNames().size() != 0)
 			{
 				Image icon = getIconFromSpec(spec, true);
-				if (icon == null) icon = uiActivator.loadImageFromBundle("plugin.png");
+				if (icon == null) icon = uiActivator().loadImageFromBundle("plugin.png");
 				PlatformSimpleUserNode node = new PlatformSimpleUserNode(spec.getScriptingName(), UserNodeType.PLUGIN, spec,
 					icon, WebServiceScriptable.class, new WebServiceFeedback(spec));
 				allPluginNodes.add(node);
@@ -2468,7 +2475,7 @@ public class SolutionExplorerTreeContentProvider
 										if (image != null) pluginImages.add(image); // keeping a list so we can dispose them when they are not needed anymore
 										if (image == null)
 										{
-											image = uiActivator.loadImageFromBundle("plugin.png");
+											image = uiActivator().loadImageFromBundle("plugin.png");
 										}
 										setIcon(image);
 										image = super.getIcon();
@@ -2501,7 +2508,7 @@ public class SolutionExplorerTreeContentProvider
 							{
 								// we could give this image directly in constructor but as this call can do a Display.syncExec(...) and the constructor is
 								// called inside a sync block that can happen on a separate load plugins thread - there is a risk of deadlock - so get this image later
-								return uiActivator.loadImageFromBundle("warning.png");
+								return uiActivator().loadImageFromBundle("warning.png");
 							}
 
 						};
@@ -2611,12 +2618,12 @@ public class SolutionExplorerTreeContentProvider
 			if (customTypes.size() > 0)
 			{
 				PlatformSimpleUserNode customTypesNode = new PlatformSimpleUserNode("CustomTypes", UserNodeType.CUSTOM_TYPE, spec, originalForm,
-					uiActivator.loadImageFromBundle("components_package.png"));
+					uiActivator().loadImageFromBundle("components_package.png"));
 				node.children = new SimpleUserNode[] { customTypesNode };
 
 				List<SimpleUserNode> nodes = customTypes.entrySet().stream()
 					.map(entry -> new PlatformSimpleUserNode(entry.getKey(), UserNodeType.CUSTOM_TYPE, entry.getValue(), originalForm,
-						uiActivator.loadImageFromBundle("js.png")))
+						uiActivator().loadImageFromBundle("js.png")))
 					.sorted((node1, node2) -> node1.getName().compareTo(node2.getName()))
 					.collect(Collectors.toList());
 
@@ -2652,14 +2659,14 @@ public class SolutionExplorerTreeContentProvider
 						}
 						nodeName = cls.getName().substring(index + 1);
 					}
-					PlatformSimpleUserNode n = new PlatformSimpleUserNode(nodeName, UserNodeType.RETURNTYPE, cls, uiActivator.loadImageFromBundle("class.png"),
+					PlatformSimpleUserNode n = new PlatformSimpleUserNode(nodeName, UserNodeType.RETURNTYPE, cls, uiActivator().loadImageFromBundle("class.png"),
 						cls, new ScriptObjectFeedback(null, cls));
 					JavaMembers javaMembers = ScriptObjectRegistry.getJavaMembers(cls, null);
 					if (IConstantsObject.class.isAssignableFrom(cls) &&
 						!(javaMembers instanceof InstanceJavaMembers && javaMembers.getMethodIds(false).size() > 0))
 					{
 						constantsChildren.add(n);
-						n.setIcon(uiActivator.loadImageFromBundle("constant.png"));
+						n.setIcon(uiActivator().loadImageFromBundle("constant.png"));
 					}
 					else if (ServoyException.class.isAssignableFrom(cls))
 					{
@@ -2692,7 +2699,7 @@ public class SolutionExplorerTreeContentProvider
 			{
 				PlatformSimpleUserNode constants = null;
 				children.add(0, constants = new PlatformSimpleUserNode("Constants", UserNodeType.RETURNTYPE_CONSTANT, null,
-					uiActivator.loadImageFromBundle("constant.png")));
+					uiActivator().loadImageFromBundle("constant.png")));
 				constants.parent = node;
 				Collections.sort(constantsChildren, (o1, o2) -> o1.getName().compareToIgnoreCase(o2.getName()));
 				constants.children = constantsChildren.toArray(new PlatformSimpleUserNode[constantsChildren.size()]);
@@ -2721,7 +2728,7 @@ public class SolutionExplorerTreeContentProvider
 
 			PlatformSimpleUserNode scopesFolder = new PlatformSimpleUserNode(Messages.TreeStrings_Scopes,
 				solutionOfCalculation == null ? UserNodeType.SCOPES_ITEM : UserNodeType.SCOPES_ITEM_CALCULATION_MODE, "", toolTip, solution,
-				uiActivator.loadImageFromBundle("scopes.png"));
+				uiActivator().loadImageFromBundle("scopes.png"));
 			scopesFolder.parent = projectNode;
 			addScopesNodeChildren(scopesFolder);
 
@@ -2733,20 +2740,20 @@ public class SolutionExplorerTreeContentProvider
 			}
 
 			PlatformSimpleUserNode forms = new PlatformSimpleUserNode(Messages.TreeStrings_Forms, UserNodeType.FORMS, "", formToolTip, solution,
-				uiActivator.loadImageFromBundle("forms.png"));
+				uiActivator().loadImageFromBundle("forms.png"));
 			forms.parent = projectNode;
 
 			// the "Tests" node is always shown (it is the place of the create test scope/form actions)
 			PlatformSimpleUserNode testsNode = new PlatformSimpleUserNode(Messages.TreeStrings_Tests, UserNodeType.TESTS, "",
 				"Test scopes and test forms of this solution (the 'tests' folder). They are never exported.", solution,
-				uiActivator.loadImageFromBundle("jsunit.png"));
+				uiActivator().loadImageFromBundle("jsunit.png"));
 			testsNode.parent = projectNode;
 			PlatformSimpleUserNode testScopesNode = new PlatformSimpleUserNode(Messages.TreeStrings_Scopes, UserNodeType.TEST_SCOPES, "", toolTip, solution,
-				uiActivator.loadImageFromBundle("scopes.png"));
+				uiActivator().loadImageFromBundle("scopes.png"));
 			testScopesNode.parent = testsNode;
 			addScopesNodeChildren(testScopesNode);
 			PlatformSimpleUserNode testFormsNode = new PlatformSimpleUserNode(Messages.TreeStrings_Forms, UserNodeType.TEST_FORMS, "", formToolTip, solution,
-				uiActivator.loadImageFromBundle("forms.png"));
+				uiActivator().loadImageFromBundle("forms.png"));
 			testFormsNode.parent = testsNode;
 			testsNode.children = new PlatformSimpleUserNode[] { testScopesNode, testFormsNode };
 
@@ -2754,7 +2761,7 @@ public class SolutionExplorerTreeContentProvider
 			{
 				String formComponentToolTip = "This node contains all the form components created in the active solution, which appear as a list when expanding the Form Components node.";
 				PlatformSimpleUserNode formReferences = new PlatformSimpleUserNode(Messages.TreeStrings_FormComponents, UserNodeType.COMPONENT_FORMS, "",
-					formComponentToolTip, solution, uiActivator.loadImageFromBundle("form_component.png"));
+					formComponentToolTip, solution, uiActivator().loadImageFromBundle("form_component.png"));
 				formReferences.parent = projectNode;
 
 				PlatformSimpleUserNode allRelations = null;
@@ -2768,7 +2775,7 @@ public class SolutionExplorerTreeContentProvider
 						relationToolTip = persistDocs.getDescription(clientSupport);
 					}
 					allRelations = new PlatformSimpleUserNode(Messages.TreeStrings_Relations, UserNodeType.ALL_RELATIONS, "relation", relationToolTip,
-						solution, uiActivator.loadImageFromBundle("relations.png"));
+						solution, uiActivator().loadImageFromBundle("relations.png"));
 					allRelations.parent = projectNode;
 				}
 
@@ -2779,7 +2786,7 @@ public class SolutionExplorerTreeContentProvider
 					valueListToolTip = persistDocs.getDescription(clientSupport);
 				}
 				PlatformSimpleUserNode valuelists = new PlatformSimpleUserNode(Messages.TreeStrings_ValueLists, UserNodeType.VALUELISTS, "valueList",
-					valueListToolTip, solution, uiActivator.loadImageFromBundle("valuelists.png"));
+					valueListToolTip, solution, uiActivator().loadImageFromBundle("valuelists.png"));
 				valuelists.parent = projectNode;
 
 				String menuToolTip = null;
@@ -2789,7 +2796,7 @@ public class SolutionExplorerTreeContentProvider
 					menuToolTip = persistDocs.getDescription(clientSupport);
 				}
 				PlatformSimpleUserNode menus = new PlatformSimpleUserNode(Messages.TreeStrings_Menus, UserNodeType.MENUS, "menu",
-					menuToolTip, solution, uiActivator.loadImageFromBundle("column.png"));
+					menuToolTip, solution, uiActivator().loadImageFromBundle("column.png"));
 				menus.parent = projectNode;
 
 				String mediaToolTip = null;
@@ -2799,7 +2806,7 @@ public class SolutionExplorerTreeContentProvider
 					mediaToolTip = persistDocs.getDescription(clientSupport);
 				}
 				PlatformSimpleUserNode media = new PlatformSimpleUserNode(Messages.TreeStrings_Media, UserNodeType.MEDIA, "media",
-					mediaToolTip, solution, uiActivator.loadImageFromBundle("media.png"));
+					mediaToolTip, solution, uiActivator().loadImageFromBundle("media.png"));
 				media.parent = projectNode;
 				addMediaFolderChildrenNodes(media, solution);
 
@@ -2828,16 +2835,16 @@ public class SolutionExplorerTreeContentProvider
 
 				PlatformSimpleUserNode solutionWebPackages = new PlatformSimpleUserNode(Messages.TreeStrings_Web_Packages,
 					UserNodeType.SOLUTION_CONTAINED_AND_REFERENCED_WEB_PACKAGES, "", servoyProjectsToolTip, solution,
-					uiActivator.loadImageFromBundle("all_packages.png"));
+					uiActivator().loadImageFromBundle("all_packages.png"));
 				solutionWebPackages.parent = projectNode;
 
 				if (solutionOfCalculation != null)
 				{
 					// in case of calculation editor
 					PlatformSimpleUserNode dataProvidersNode = new PlatformSimpleUserNode(Messages.TreeStrings_DataProviders, UserNodeType.TABLE_COLUMNS,
-						tableOfCalculation, solution, uiActivator.loadImageFromBundle("selected_record.png"));
+						tableOfCalculation, solution, uiActivator().loadImageFromBundle("selected_record.png"));
 					allRelations = new PlatformSimpleUserNode(Messages.TreeStrings_Relations, UserNodeType.RELATIONS, tableOfCalculation,
-						uiActivator.loadImageFromBundle("relations.png"));
+						uiActivator().loadImageFromBundle("relations.png"));
 					addRelationsNodeChildren(allRelations, solution, tableOfCalculation, UserNodeType.CALC_RELATION);
 
 					dataProvidersNode.parent = projectNode;
@@ -2872,7 +2879,7 @@ public class SolutionExplorerTreeContentProvider
 			MediaNode folderNode = (mediaFolder.getType() == UserNodeType.MEDIA_FOLDER) ? (MediaNode)mediaFolder.getRealObject()
 				: new MediaNode(null, null, MediaNode.TYPE.FOLDER, mediaProvider);
 
-			mediaFolder.children = view.createMediaFolderChildrenNodes(folderNode, uiActivator, EnumSet.of(MediaNode.TYPE.FOLDER));
+			mediaFolder.children = view.createMediaFolderChildrenNodes(folderNode, uiActivator(), EnumSet.of(MediaNode.TYPE.FOLDER));
 			for (SimpleUserNode n : mediaFolder.children)
 			{
 				n.parent = mediaFolder;
@@ -2900,7 +2907,7 @@ public class SolutionExplorerTreeContentProvider
 				if (PersistHelper.isTestScope(solution, scopeName) != testScopes) continue;
 				Pair<Solution, String> solutionAndScope = new Pair<Solution, String>(solution, scopeName);
 				PlatformSimpleUserNode globalsFolder = new PlatformSimpleUserNode(scopeName, UserNodeType.GLOBALS_ITEM, solutionAndScope,
-					uiActivator.loadImageFromBundle("globals.png"));
+					uiActivator().loadImageFromBundle("globals.png"));
 				globalsFolder.parent = parent;
 				nodes.add(globalsFolder);
 				addGlobalsNodeChildren(globalsFolder, solutionAndScope);
@@ -2913,11 +2920,11 @@ public class SolutionExplorerTreeContentProvider
 	private void addGlobalsNodeChildren(PlatformSimpleUserNode globalsFolder, Pair<Solution, String> solutionAndScope)
 	{
 		PlatformSimpleUserNode globalVariables = new PlatformSimpleUserNode(Messages.TreeStrings_variables, UserNodeType.GLOBAL_VARIABLES, solutionAndScope,
-			uiActivator.loadImageFromBundle("variable_global.png"));
+			uiActivator().loadImageFromBundle("variable_global.png"));
 		globalVariables.parent = globalsFolder;
 
 		PlatformSimpleUserNode globalRelations = new PlatformSimpleUserNode(Messages.TreeStrings_relations, UserNodeType.GLOBALRELATIONS, solutionAndScope,
-			uiActivator.loadImageFromBundle("relations.png"));
+			uiActivator().loadImageFromBundle("relations.png"));
 		addGlobalRelationsNodeChildren(globalRelations);
 		globalRelations.parent = globalsFolder;
 		globalsFolder.children = new PlatformSimpleUserNode[] { globalVariables, globalRelations };
@@ -2984,7 +2991,7 @@ public class SolutionExplorerTreeContentProvider
 								new String[] { solution.getName() }, true))))
 					{
 						PlatformSimpleUserNode node = new PlatformSimpleUserNode(workingSet, UserNodeType.WORKING_SET, (String)null, solution,
-							uiActivator.loadImageFromBundle("servoy_workingset.png"));
+							uiActivator().loadImageFromBundle("servoy_workingset.png"));
 						nodes.add(node);
 						node.parent = formsNode;
 					}
@@ -3017,17 +3024,17 @@ public class SolutionExplorerTreeContentProvider
 
 		List<PlatformSimpleUserNode> node = new ArrayList<>();
 		PlatformSimpleUserNode functionsNode = new PlatformSimpleUserNode(Messages.TreeStrings_controller, UserNodeType.FORM_CONTROLLER, f,
-			uiActivator.loadImageFromBundle("controller.png"));
+			uiActivator().loadImageFromBundle("controller.png"));
 		functionsNode.parent = formNode;
 		node.add(functionsNode);
 
 		PlatformSimpleUserNode variables = new PlatformSimpleUserNode(Messages.TreeStrings_variables, UserNodeType.FORM_VARIABLES, f,
-			uiActivator.loadImageFromBundle("variables.png"));
+			uiActivator().loadImageFromBundle("variables.png"));
 		variables.parent = formNode;
 		node.add(variables);
 
 		PlatformSimpleUserNode elementsNode = new PlatformSimpleUserNode(Messages.TreeStrings_elements, UserNodeType.FORM_ELEMENTS, f,
-			uiActivator.loadImageFromBundle("elements.png"));
+			uiActivator().loadImageFromBundle("elements.png"));
 		elementsNode.parent = formNode;
 		node.add(elementsNode);
 		addFormElementsChildren(elementsNode);
@@ -3035,7 +3042,7 @@ public class SolutionExplorerTreeContentProvider
 		if (f.isResponsiveLayout())
 		{
 			PlatformSimpleUserNode containersNode = new PlatformSimpleUserNode(Messages.TreeStrings_containers, UserNodeType.FORM_CONTAINERS, f,
-				uiActivator.loadImageFromBundle("layoutcontainer.png"));
+				uiActivator().loadImageFromBundle("layoutcontainer.png"));
 			containersNode.parent = formNode;
 			node.add(containersNode);
 			addFormContainersChildren(containersNode);
@@ -3049,13 +3056,13 @@ public class SolutionExplorerTreeContentProvider
 //			try
 			{
 				columnsNode = new PlatformSimpleUserNode(Messages.TreeStrings_selectedrecord, UserNodeType.TABLE_COLUMNS, dsm.getDataSource(f.getDataSource()),
-					f, uiActivator.loadImageFromBundle("selected_record.png"));
+					f, uiActivator().loadImageFromBundle("selected_record.png"));
 				columnsNode.parent = formNode;
 				node.add(columnsNode);
 			}
 
 			PlatformSimpleUserNode relationsNode = new PlatformSimpleUserNode(Messages.TreeStrings_relations, UserNodeType.RELATIONS, f, f,
-				uiActivator.loadImageFromBundle("relations.png"));
+				uiActivator().loadImageFromBundle("relations.png"));
 			relationsNode.parent = formNode;
 			node.add(relationsNode);
 			addFormRelationsNodeChildren(relationsNode);
@@ -3115,7 +3122,7 @@ public class SolutionExplorerTreeContentProvider
 		for (String name : allLayoutNames)
 		{
 			PlatformSimpleUserNode node = new PlatformSimpleUserNode(name, UserNodeType.FORM_CONTAINERS_ITEM, (String)null, null,
-				uiActivator.loadImageFromBundle("layoutcontainer.png"));
+				uiActivator().loadImageFromBundle("layoutcontainer.png"));
 			node.setDeveloperFeedback(new SimpleDeveloperFeedback(name + ".", null, null));
 			elements.add(node);
 			node.parent = elementsNode;
@@ -3143,7 +3150,7 @@ public class SolutionExplorerTreeContentProvider
 				if (!inspectedForms.contains(parentForm))
 				{
 					parentElementsNode = new PlatformSimpleUserNode(parentForm.getName(), UserNodeType.FORM_ELEMENTS_INHERITED, null,
-						uiActivator.loadImageFromBundle("elements.png"));
+						uiActivator().loadImageFromBundle("elements.png"));
 
 					addFormElementsChildren(parentElementsNode, inspectedForms, originalForm, parentForm);
 				}
@@ -3190,7 +3197,7 @@ public class SolutionExplorerTreeContentProvider
 					node = new PlatformSimpleUserNode(groupLabel, UserNodeType.FORM_ELEMENTS_GROUP,
 						new Object[] { new FormElementGroup(element.getGroupID(),
 							ServoyModelManager.getServoyModelManager().getServoyModel().getFlattenedSolution(), (Form)element.getParent()), null },
-						originalForm, uiActivator.loadImageFromBundle("group.png"));
+						originalForm, uiActivator().loadImageFromBundle("group.png"));
 					node.setDeveloperFeedback(new SimpleDeveloperFeedback(element.getName() + ".", null, null));
 					elements.add(node);
 					node.parent = parentNode;
@@ -3234,7 +3241,7 @@ public class SolutionExplorerTreeContentProvider
 					}
 
 					node = new PlatformSimpleUserNode(displayName, UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { model, null }, originalForm,
-						uiActivator.loadImageFromBundle("element.png"));
+						uiActivator().loadImageFromBundle("element.png"));
 
 					WebObjectSpecification spec = null;
 					if (model instanceof IFormElement)
@@ -3281,7 +3288,7 @@ public class SolutionExplorerTreeContentProvider
 						if (portalElement.getName() != null && portalElement.getName().trim().length() > 0)
 						{
 							node = new PlatformSimpleUserNode(portalElement.getName(), UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { portalElement, null },
-								originalForm, uiActivator.loadImageFromBundle("element.png"));
+								originalForm, uiActivator().loadImageFromBundle("element.png"));
 							elements.add(node);
 							node.parent = parentNode;
 						}
@@ -3366,7 +3373,7 @@ public class SolutionExplorerTreeContentProvider
 				// show all sub-types
 				String className = beanClass.getSimpleName();
 				node = new PlatformSimpleUserNode(bean.getName() + " (" + className + ')', UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { bean, beanClass },
-					bean.getParent(), uiActivator.loadImageFromBundle("element.png"));
+					bean.getParent(), uiActivator().loadImageFromBundle("element.png"));
 				node.setDeveloperFeedback(new SimpleDeveloperFeedback(bean.getName() + ".", null, null));
 
 				Class< ? > superClass = beanClass.getSuperclass();
@@ -3376,7 +3383,7 @@ public class SolutionExplorerTreeContentProvider
 				{
 					className = superClass.getSimpleName();
 					currentClassNode = new PlatformSimpleUserNode(className, UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { bean, superClass },
-						bean.getParent(), uiActivator.loadImageFromBundle("element.png"));
+						bean.getParent(), uiActivator().loadImageFromBundle("element.png"));
 					currentClassNode.setDeveloperFeedback(new SimpleDeveloperFeedback(bean.getName() + ".", null, null));
 					currentClassNode.parent = parentClassNode;
 					parentClassNode.children = new PlatformSimpleUserNode[] { currentClassNode };
@@ -3388,7 +3395,7 @@ public class SolutionExplorerTreeContentProvider
 			{
 				// do not show subtypes
 				node = new PlatformSimpleUserNode(bean.getName(), UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { bean, null }, bean.getParent(),
-					uiActivator.loadImageFromBundle("element.png"));
+					uiActivator().loadImageFromBundle("element.png"));
 				node.setDeveloperFeedback(new SimpleDeveloperFeedback(bean.getName() + ".", null, null));
 			}
 
@@ -3416,7 +3423,7 @@ public class SolutionExplorerTreeContentProvider
 		{
 			ServoyLog.logWarning("Solution explorer cannot create bean " + bean.getName(), e);
 			node = new PlatformSimpleUserNode(bean.getName(), UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { bean, null }, bean.getParent(),
-				uiActivator.loadImageFromBundle("element.png"));
+				uiActivator().loadImageFromBundle("element.png"));
 			node.setDeveloperFeedback(new SimpleDeveloperFeedback(bean.getName() + ".", null, null));
 		}
 		return node;
@@ -3425,7 +3432,7 @@ public class SolutionExplorerTreeContentProvider
 	private PlatformSimpleUserNode createNodeForWebComponentBean(Bean bean)
 	{
 		PlatformSimpleUserNode node = new PlatformSimpleUserNode(bean.getName(), UserNodeType.FORM_ELEMENTS_ITEM, new Object[] { bean, null }, bean.getParent(),
-			uiActivator.loadImageFromBundle("element.png"));
+			uiActivator().loadImageFromBundle("element.png"));
 		node.setDeveloperFeedback(new SimpleDeveloperFeedback(bean.getName() + ".", null, null));
 		return node;
 	}
