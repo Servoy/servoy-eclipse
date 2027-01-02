@@ -20,112 +20,131 @@ package com.servoy.eclipse.notification.mylyn;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.swt.widgets.Shell;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.servoy.eclipse.notification.mylyn.AnimationUtil.FadeJob;
 import com.servoy.eclipse.notification.tests.utils.SwtTestSupport;
 
+/**
+ * {@link AnimationUtil} with a mocked {@link Shell} that remembers the alpha it is given. A real shell cannot be used: on Linux/GTK without a
+ * compositor (the Jenkins agent) setAlpha is ignored and getAlpha always answers 255. The fade jobs still run for real and reach the shell
+ * through the real {@code Display.syncExec}, so the events are pumped on the display of the test thread.
+ */
 public class AnimationUtilTest
 {
-	private Shell shell;
-	private final List<Integer> alphas = new CopyOnWriteArrayList<>();
+	private final Shell shell = mock(Shell.class);
+	private final AtomicInteger alpha = new AtomicInteger();
+	private final AtomicBoolean disposed = new AtomicBoolean();
+	private final List<Integer> faded = new CopyOnWriteArrayList<>();
 
 	@BeforeEach
-	void createShell()
+	void mockShell()
 	{
-		shell = new Shell(SwtTestSupport.display());
-		shell.open();
+		SwtTestSupport.display();
+		when(shell.getAlpha()).thenAnswer(invocation -> Integer.valueOf(alpha.get()));
+		doAnswer(invocation -> {
+			alpha.set(invocation.<Integer> getArgument(0).intValue());
+			return null;
+		}).when(shell).setAlpha(anyInt());
+		when(shell.isDisposed()).thenAnswer(invocation -> Boolean.valueOf(disposed.get()));
 	}
 
-	@AfterEach
-	void disposeShell()
+	private void record(Shell s, int value)
 	{
-		SwtTestSupport.disposeAllShells();
+		faded.add(Integer.valueOf(value));
 	}
 
-	private int lastAlpha()
+	private int lastFaded()
 	{
-		return alphas.isEmpty() ? -1 : alphas.get(alphas.size() - 1).intValue();
+		return faded.isEmpty() ? -1 : faded.get(faded.size() - 1).intValue();
 	}
 
 	@Test
 	void fadeInGoesUpInStepsTo255()
 	{
-		shell.setAlpha(0);
+		alpha.set(0);
 
-		AnimationUtil.fadeIn(shell, (s, alpha) -> alphas.add(Integer.valueOf(alpha)));
-		SwtTestSupport.pumpUntil(() -> lastAlpha() == 255, 10_000);
+		AnimationUtil.fadeIn(shell, this::record);
+		SwtTestSupport.pumpUntil(() -> lastFaded() == 255, 10_000);
 
-		assertEquals(AnimationUtil.FADE_IN_INCREMENT, alphas.get(0).intValue());
-		assertEquals(255, shell.getAlpha());
+		assertEquals(AnimationUtil.FADE_IN_INCREMENT, faded.get(0).intValue());
+		assertEquals(2 * AnimationUtil.FADE_IN_INCREMENT, faded.get(1).intValue());
+		assertEquals(255, alpha.get());
 	}
 
 	@Test
 	void fastFadeInUsesDoubleSteps()
 	{
-		shell.setAlpha(0);
+		alpha.set(0);
 
-		AnimationUtil.fastFadeIn(shell, (s, alpha) -> alphas.add(Integer.valueOf(alpha)));
-		SwtTestSupport.pumpUntil(() -> lastAlpha() == 255, 10_000);
+		AnimationUtil.fastFadeIn(shell, this::record);
+		SwtTestSupport.pumpUntil(() -> lastFaded() == 255, 10_000);
 
-		assertEquals(2 * AnimationUtil.FADE_IN_INCREMENT, alphas.get(0).intValue());
+		assertEquals(2 * AnimationUtil.FADE_IN_INCREMENT, faded.get(0).intValue());
 	}
 
 	@Test
 	void fadeOutGoesDownTo0()
 	{
-		shell.setAlpha(255);
+		alpha.set(255);
 
-		AnimationUtil.fadeOut(shell, (s, alpha) -> alphas.add(Integer.valueOf(alpha)));
-		SwtTestSupport.pumpUntil(() -> lastAlpha() == 0, 10_000);
+		AnimationUtil.fadeOut(shell, this::record);
+		SwtTestSupport.pumpUntil(() -> lastFaded() == 0, 10_000);
 
-		assertEquals(255 + AnimationUtil.FADE_OUT_INCREMENT, alphas.get(0).intValue());
-		assertEquals(0, shell.getAlpha());
+		assertEquals(255 + AnimationUtil.FADE_OUT_INCREMENT, faded.get(0).intValue());
+		assertEquals(0, alpha.get());
 	}
 
 	@Test
 	void fadeStopsWhenTheShellIsDisposed()
 	{
-		shell.setAlpha(0);
-		FadeJob job = AnimationUtil.fadeIn(shell, (s, alpha) -> alphas.add(Integer.valueOf(alpha)));
-		SwtTestSupport.pumpUntil(() -> !alphas.isEmpty(), 10_000);
+		alpha.set(0);
+		FadeJob job = AnimationUtil.fadeIn(shell, this::record);
+		SwtTestSupport.pumpUntil(() -> !faded.isEmpty(), 10_000);
 
-		shell.dispose();
-		int seen = alphas.size();
+		disposed.set(true);
+		int seen = faded.size();
 		SwtTestSupport.pumpFor(400);
 
-		assertEquals(seen, alphas.size());
+		assertEquals(seen, faded.size());
 		job.cancel();
 	}
 
 	@Test
 	void cancelAndWaitCanJumpToTheFinalAlpha()
 	{
-		shell.setAlpha(0);
+		alpha.set(0);
 		FadeJob job = AnimationUtil.fadeIn(shell, null);
 
 		job.cancelAndWait(true);
 
-		assertEquals(255, shell.getAlpha());
+		assertEquals(255, alpha.get());
 	}
 
 	@Test
-	void cancelAndWaitWithoutAlphaKeepsTheCurrentAlpha()
+	void cancelAndWaitWithoutAlphaLeavesTheShellAlone()
 	{
-		shell.setAlpha(0);
+		alpha.set(0);
 		FadeJob job = AnimationUtil.fadeOut(shell, null);
 
 		job.cancelAndWait(false);
 		SwtTestSupport.pumpFor(200);
 
-		assertEquals(0, shell.getAlpha());
+		verify(shell, never()).setAlpha(anyInt());
 	}
 
 	@Test

@@ -285,16 +285,19 @@ public class NotificationPopUpUITest
 	}
 
 	@Test
-	void fadingStartsFullyTransparent()
+	void fadingPopupFadesInAndThenClosesItself()
 	{
-		popup = new NotificationPopUpUI("t", false, SwtTestSupport.display(), new ArrayList<>(List.of(numbered(1))), null);
-		popup.setDelayClose(0);
+		// the alpha of a real shell cannot be asserted: Linux/GTK without a compositor ignores it (AnimationUtilTest checks the alpha steps);
+		// the close after the delay proves that the fade-in reached full opacity, its listener is what schedules the auto close
+		popup = new NotificationPopUpUI("t", false, SwtTestSupport.display(), new ArrayList<>(List.of(numbered(1))), closeCalls::incrementAndGet);
+		popup.setDelayClose(1);
 		popup.setFadingEnabled(true);
 		assertTrue(popup.isFadingEnabled());
 
 		popup.open();
+		SwtTestSupport.pumpUntil(() -> closeCalls.get() == 1, 15_000);
 
-		assertEquals(0, popup.getShell().getAlpha());
+		assertTrue(popup.getShell() == null || popup.getShell().isDisposed());
 	}
 
 	@Test
