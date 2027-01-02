@@ -177,7 +177,7 @@ public class NewOAuthApiPage extends WizardPage
 
 	private boolean refreshToken()
 	{
-		Provider provider = Provider.valueOf(apiCombo.getText());
+		Provider provider = OAuthApiConfiguration.provider(apiCombo.getText());
 		if (Provider.Google.equals(provider) || Provider.Microsoft.equals(provider))
 		{
 			Map<String, String> additionalParameters = wizard.getModel().get().getAdditionalParameters();
@@ -193,7 +193,7 @@ public class NewOAuthApiPage extends WizardPage
 
 	private void updateGetRefreshToken()
 	{
-		String provider = apiCombo.getText();
+		Provider provider = OAuthApiConfiguration.provider(apiCombo.getText());
 		//Google and Microsoft need the access_type parameter offline to return the refresh token
 		if (Provider.Google.equals(provider) || Provider.Microsoft.equals(provider))
 		{
@@ -210,7 +210,7 @@ public class NewOAuthApiPage extends WizardPage
 
 	private void updateApiSettings()
 	{
-		Provider provider = Provider.valueOf(apiCombo.getText());
+		Provider provider = OAuthApiConfiguration.provider(apiCombo.getText());
 		OAuthApiConfiguration model = wizard.getModel().orElseGet(() -> {
 			OAuthApiConfiguration newModel = new OAuthApiConfiguration();
 			wizard.setModel(newModel);
@@ -234,7 +234,7 @@ public class NewOAuthApiPage extends WizardPage
 		{
 			clearFieldsForCustomApi(model);
 		}
-		boolean isAPIChanged = !provider.equals(Provider.valueOf(model.getApi() != null ? model.getApi() : Provider.Custom.name()));
+		boolean isAPIChanged = !provider.equals(OAuthApiConfiguration.provider(model.getApi()));
 
 		if (isAPIChanged)
 		{

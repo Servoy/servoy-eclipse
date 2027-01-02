@@ -52,7 +52,7 @@ public class NewOAuthConfigJsonConfigPage extends WizardPage
 		warn_ = new Link(container, SWT.WRAP);
 		warn_.setLayoutData(data);
 		StringBuilder text = new StringBuilder("Adjustments to the configuration must be made according to the ");
-		Provider api = Provider.valueOf(wizard.getJSON().optString(OAuthParameters.api.name(), Provider.Custom.name()));
+		Provider api = OAuthApiConfiguration.provider(wizard.getJSON().optString(OAuthParameters.api.name(), null));
 		text.append(getDocumentationLink(api));
 		warn_.setText(text.toString());
 		warn_.addListener(SWT.Selection, event -> openLinkInBrowser());
@@ -70,7 +70,7 @@ public class NewOAuthConfigJsonConfigPage extends WizardPage
 
 	private void openLinkInBrowser()
 	{
-		Provider api = Provider.valueOf(wizard.getJSON().optString(OAuthParameters.api.name(), Provider.Custom.name()));
+		Provider api = OAuthApiConfiguration.provider(wizard.getJSON().optString(OAuthParameters.api.name(), null));
 		String url = api.getDocs();
 		if (url != null)
 		{
@@ -117,7 +117,7 @@ public class NewOAuthConfigJsonConfigPage extends WizardPage
 		super.setVisible(visible);
 		updateJsonContent();
 		StringBuilder text = new StringBuilder("New parameters and adjustments to the configuration must be made according to the ");
-		Provider api = Provider.valueOf(wizard.getJSON().optString(OAuthParameters.api.name(), Provider.Custom.name()));
+		Provider api = OAuthApiConfiguration.provider(wizard.getJSON().optString(OAuthParameters.api.name(), null));
 		text.append(getDocumentationLink(api));
 		warn_.setText(text.toString());
 	}

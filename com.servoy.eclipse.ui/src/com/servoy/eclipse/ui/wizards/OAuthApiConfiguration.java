@@ -92,12 +92,28 @@ public class OAuthApiConfiguration
 	{
 		if (jwksUri == null) return null;
 
-		String jwks = Provider.valueOf(this.api == null ? Provider.Custom.name() : this.api).getJwksUri();
+		String jwks = provider(this.api).getJwksUri();
 		if (jwks != null && jwks.contains("{"))
 		{
 			return replacePlaceholders(jwks);
 		}
 		return jwksUri;
+	}
+
+	/**
+	 * The provider with the given name; no name, or a name that is not a provider (for example a configuration edited by hand or written
+	 * by a newer version), is the custom provider.
+	 */
+	static Provider provider(String name)
+	{
+		if (name != null)
+		{
+			for (Provider provider : Provider.values())
+			{
+				if (provider.name().equals(name)) return provider;
+			}
+		}
+		return Provider.Custom;
 	}
 
 	private String replacePlaceholders(String jwks)
